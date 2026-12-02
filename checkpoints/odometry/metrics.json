@@ -1,0 +1,6 @@
+{
+  "val_cam_acc": 0.9947,
+  "val_player_acc": 0.9961,
+  "val_collision_recall": 0.9558,
+  "elapsed_sec": 20.1
+}

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CreativeGen — Editable World Model (WorldEdit)</title>
+  <style>
+    :root {
+      --bg: #0f1219;
+      --panel: #171c27;
+      --border: #2a3347;
+      --accent: #58a6ff;
+      --accent2: #a371f7;
+      --green: #3fb950;
+      --text: #e6edf3;
+      --muted: #8b949e;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header {
+      padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.2px; }
+    .hud-pills { display: flex; gap: 10px; font-size: 13px; }
+    .pill { background: #212838; border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; color: var(--text); }
+    .pill strong { color: var(--green); }
+    main { display: grid; grid-template-columns: 1fr 390px; gap: 16px; padding: 16px 20px; flex: 1; }
+    .viewport-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .canvas-row { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
+    .screen-wrap { position: relative; border: 2px solid var(--border); border-radius: 8px; overflow: hidden; background: #000; }
+    #mainCanvas { display: block; width: 768px; height: 512px; image-rendering: pixelated; cursor: crosshair; }
+    #mainCanvas.styled { image-rendering: auto; }
+    #canonImg { display: none; width: 384px; height: 256px; image-rendering: pixelated; border: 1px solid var(--border); border-radius: 8px; }
+    .controls-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%; }
+    button {
+      background: #242c3e; color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover { background: #2e3850; border-color: var(--accent); }
+    button.primary { background: #1f6feb; border-color: #388bfd; }
+    button.primary:hover { background: #388bfd; }
+    button.purple { background: #6e40c9; border-color: #8957e5; }
+    button.purple:hover { background: #8957e5; }
+    button.danger { background: #b62324; border-color: #f85149; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .side-panel { display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+    textarea, input[type="text"], input[type="number"] {
+      width: 100%; background: #0d1117; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 13px; resize: vertical;
+    }
+    .examples { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 11px; padding: 4px 8px; border-radius: 6px; background: #1e2536;
+      border: 1px solid var(--border); color: #c9d1d9; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: #fff; }
+    .log-box {
+      background: #0d1117; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 12px; font-family: monospace; color: #a5d6ff;
+      max-height: 130px; overflow-y: auto; white-space: pre-wrap;
+    }
+    .key-hint { font-size: 12px; color: var(--muted); }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .edit-item { font-size: 12px; background: #121722; border-left: 3px solid var(--accent); padding: 5px 8px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CreativeGen — Editable World Model (WorldEdit)</h1>
+    <div class="hud-pills">
+      <div class="pill">FPS: <strong id="fpsVal">--</strong> (<span id="msVal">--</span> ms)</div>
+      <div class="pill">Pose: <strong id="poseVal">0, 0</strong></div>
+      <div class="pill">Style: <strong id="styleVal">Pixel Art (Canonical)</strong></div>
+      <div class="pill">WorldMem: <strong id="memVal">ON</strong></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="viewport-card">
+      <div class="canvas-row">
+        <div class="screen-wrap">
+          <canvas id="mainCanvas" width="768" height="512"></canvas>
+        </div>
+        <img id="canonImg" alt="Canonical Stream 1" />
+      </div>
+
+      <div class="controls-bar">
+        <span class="key-hint">Controls: <b>WASD / Arrows</b> to explore | <b>Drag a box</b> on screen to select any object to edit (SAM snap)</span>
+      </div>
+
+      <div class="controls-bar">
+        <button onclick="sendStep(1)">↑ Up</button>
+        <button onclick="sendStep(3)">← Left</button>
+        <button onclick="sendStep(2)">↓ Down</button>
+        <button onclick="sendStep(4)">→ Right</button>
+        <button onclick="sendStep(0)">Idle</button>
+        <span style="width:12px"></span>
+        <label style="font-size:12px">Seed: <input id="seedInput" type="number" value="42" style="width:68px;display:inline-block" /></label>
+        <button onclick="resetWorld()">Reset (Noise Start)</button>
+        <button onclick="toggleMemory()">Toggle WorldMem</button>
+        <button onclick="toggleCanonView()">Split Dual-Stream</button>
+        <button id="recBtn" onclick="toggleRecord()">● Record MP4</button>
+      </div>
+    </div>
+
+    <div class="side-panel">
+      <!-- Phase 2 Object Editing -->
+      <div class="card">
+        <h2>Phase 2 — Object Editing (Box + SAM)</h2>
+        <div id="boxStatus" class="key-hint" style="color:#79c0ff">Step 1: Drag a box on the screen over an object (or leave blank for GroundingDINO auto-detect)</div>
+        <textarea id="editPrompt" rows="2" placeholder="Step 2: Target object (e.g., pumpkin, red sports car, medieval stone fortress)"></textarea>
+        <div class="examples">
+          <span class="chip" onclick="setEdit('pumpkin')">Pumpkin</span>
+          <span class="chip" onclick="setEdit('red sports car')">Red Car</span>
+          <span class="chip" onclick="setEdit('medieval stone fortress')">Medieval Fortress</span>
+          <span class="chip" onclick="setEdit('giant red mushroom')">Giant Mushroom</span>
+          <span class="chip" onclick="setEdit('futuristic laboratory')">Futuristic Lab</span>
+          <span class="chip" onclick="setEdit('glowing crystal fence')">Crystal Fence</span>
+        </div>
+        <div class="row">
+          <button id="editBtn" class="primary" style="flex:1" onclick="runEdit()">Apply Object Edit (~4s)</button>
+          <button onclick="clearBox()">Clear Box</button>
+        </div>
+        <div id="editList"></div>
+      </div>
+
+      <!-- Phase 3 Global World Restyling -->
+      <div class="card">
+        <h2>Phase 3 — Global Restyling (Style-Adapted SD2 Decoder)</h2>
+        <textarea id="stylePrompt" rows="2" placeholder="e.g., handcrafted miniature clay diorama with warm studio lighting"></textarea>
+        <div class="examples">
+          <span class="chip" onclick="setStyle('handcrafted miniature clay diorama with warm studio lighting')">Clay Diorama</span>
+          <span class="chip" onclick="setStyle('delicate watercolor painting on textured paper with soft ink washes')">Watercolor</span>
+          <span class="chip" onclick="setStyle('dark rainy futuristic neon cyberpunk city with glowing cyan and magenta lights')">Cyberpunk</span>
+          <span class="chip" onclick="setStyle('hand-drawn medieval fantasy storybook ink and parchment illustration')">Medieval Fantasy</span>
+          <span class="chip" onclick="setStyle('Return the world to its original pixel-art style')">Original Pixel Art</span>
+        </div>
+        <div class="row">
+          <label style="font-size:12px; white-space:nowrap">Strength: <span id="strVal">0.72</span></label>
+          <input id="strSlider" type="range" min="0.54" max="0.86" step="0.02" value="0.72" oninput="document.getElementById('strVal').textContent=this.value" style="flex:1" />
+        </div>
+        <button id="styleBtn" class="purple" onclick="runStyle()">Adapt Style Decoder (VGG+Gram, 21 FPS)</button>
+      </div>
+
+      <!-- Event Log -->
+      <div class="card">
+        <h2>Telemetry & Log</h2>
+        <div id="logBox" class="log-box">Ready. Press Reset or use WASD/Arrow keys to explore.</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const canonImg = document.getElementById('canonImg');
+    const CANON_W = 384, CANON_H = 256;
+    let ws = null;
+    let inFlight = false;
+    let inFlightSince = 0;
+    let isBusy = false;
+    let heldAction = 0;
+    let showCanon = false;
+    let recording = false;
+    let dragStart = null;
+    let customBox = null;
+    let lastFrameImg = new Image();
+    let isStyledMode = false;
+
+    function log(msg) {
+      const box = document.getElementById('logBox');
+      box.textContent = `[${new Date().toLocaleTimeString()}] ${msg}\n` + box.textContent;
+    }
+
+    function drawFrame(dataUrl) {
+      lastFrameImg.onload = () => {
+        ctx.imageSmoothingEnabled = isStyledMode;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(lastFrameImg, 0, 0, canvas.width, canvas.height);
+        if (customBox) {
+          const sx = canvas.width / CANON_W, sy = canvas.height / CANON_H;
+          ctx.strokeStyle = '#58a6ff';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(customBox[0]*sx, customBox[1]*sy, (customBox[2]-customBox[0])*sx, (customBox[3]-customBox[1])*sy);
+        }
+      };
+      lastFrameImg.src = dataUrl;
+    }
+
+    // Live interactive bounding-box selection in canonical 384x256 coordinates
+    function canvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      return [
+        Math.max(0, Math.min(CANON_W, Math.round((e.clientX - rect.left) * CANON_W / rect.width))),
+        Math.max(0, Math.min(CANON_H, Math.round((e.clientY - rect.top) * CANON_H / rect.height)))
+      ];
+    }
+    canvas.addEventListener('mousedown', e => {
+      if (document.activeElement) document.activeElement.blur();
+      dragStart = canvasCoords(e);
+    });
+    canvas.addEventListener('mousemove', e => {
+      if (!dragStart || !lastFrameImg.src) return;
+      const cur = canvasCoords(e);
+      const x0 = Math.min(dragStart[0], cur[0]), y0 = Math.min(dragStart[1], cur[1]);
+      const x1 = Math.max(dragStart[0], cur[0]), y1 = Math.max(dragStart[1], cur[1]);
+      const sx = canvas.width / CANON_W, sy = canvas.height / CANON_H;
+      ctx.imageSmoothingEnabled = isStyledMode;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(lastFrameImg, 0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#58a6ff';
+      ctx.fillStyle = 'rgba(88, 166, 255, 0.18)';
+      ctx.lineWidth = 3;
+      ctx.fillRect(x0*sx, y0*sy, (x1 - x0)*sx, (y1 - y0)*sy);
+      ctx.strokeRect(x0*sx, y0*sy, (x1 - x0)*sx, (y1 - y0)*sy);
+    });
+    canvas.addEventListener('mouseup', e => {
+      if (!dragStart) return;
+      const end = canvasCoords(e);
+      const x0 = Math.min(dragStart[0], end[0]), y0 = Math.min(dragStart[1], end[1]);
+      const x1 = Math.max(dragStart[0], end[0]), y1 = Math.max(dragStart[1], end[1]);
+      dragStart = null;
+      if (x1 - x0 >= 8 && y1 - y0 >= 8) {
+        customBox = [x0, y0, x1, y1];
+        document.getElementById('boxStatus').textContent = `Selected Box: [${customBox.join(', ')}] (SAM auto-snap active)`;
+        if (lastFrameImg.src) drawFrame(lastFrameImg.src);
+      }
+    });
+    function clearBox() {
+      customBox = null;
+      document.getElementById('boxStatus').textContent = 'Step 1: Drag a box on the screen over an object (or leave blank for GroundingDINO auto-detect)';
+      if (lastFrameImg.src) drawFrame(lastFrameImg.src);
+    }
+
+    function applyStepPayload(d) {
+      inFlight = false;
+      isStyledMode = !!d.active_style;
+      drawFrame(d.frame);
+      if (showCanon && d.canon_frame) canonImg.src = d.canon_frame;
+      document.getElementById('fpsVal').textContent = d.fps;
+      document.getElementById('msVal').textContent = d.latency_ms;
+      document.getElementById('poseVal').textContent = d.cam_pos.join(', ');
+      document.getElementById('styleVal').textContent = d.active_style || 'Pixel Art (Canonical)';
+      canvas.className = d.active_style ? 'styled' : '';
+    }
+
+    let initializedOnce = false;
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      try {
+        ws = new WebSocket(`${proto}://${location.host}/ws`);
+      } catch (e) {
+        ws = null;
+        return;
+      }
+      ws.onopen = () => {
+        inFlight = false;
+        log('WebSocket connected.');
+        if (!initializedOnce) { initializedOnce = true; resetWorld(); }
+      };
+      ws.onmessage = (ev) => {
+        applyStepPayload(JSON.parse(ev.data));
+      };
+      ws.onerror = () => { inFlight = false; };
+      ws.onclose = () => {
+        inFlight = false;
+        log('WebSocket disconnected — HTTP step fallback active, reconnecting...');
+        setTimeout(connectWS, 2000);
+      };
+    }
+
+    async function sendStep(action) {
+      if (isBusy) return;
+      // Watchdog: never allow inFlight to deadlock!
+      if (inFlight && (performance.now() - inFlightSince > 3500)) {
+        inFlight = false;
+      }
+      if (inFlight) return;
+      inFlight = true;
+      inFlightSince = performance.now();
+
+      if (ws && ws.readyState === 1) {
+        try {
+          ws.send(JSON.stringify({ action, show_canon: showCanon }));
+          return;
+        } catch (err) {
+          inFlight = false;
+        }
+      }
+      // Automatic HTTP fallback so movement NEVER breaks even if WS drops!
+      try {
+        const d = await fetch('/api/step', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ action, show_canon: showCanon })
+        }).then(r => r.json());
+        applyStepPayload(d);
+      } catch (err) {
+        inFlight = false;
+      }
+    }
+
+    // Smooth continuous keyboard loop (~25Hz request rate, synchronized to GPU responses)
+    const keyMap = { ArrowUp: 1, KeyW: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3, ArrowRight: 4, KeyD: 4 };
+    const pressedKeys = new Set();
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Escape' && document.activeElement) { document.activeElement.blur(); return; }
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (keyMap[e.code]) { e.preventDefault(); pressedKeys.add(e.code); heldAction = keyMap[e.code]; sendStep(heldAction); }
+    });
+    window.addEventListener('keyup', e => {
+      if (keyMap[e.code]) {
+        pressedKeys.delete(e.code);
+        heldAction = pressedKeys.size ? keyMap[[...pressedKeys][pressedKeys.size - 1]] : 0;
+      }
+    });
+    window.addEventListener('blur', () => { pressedKeys.clear(); heldAction = 0; });
+    setInterval(() => { if (heldAction > 0 && !isBusy) sendStep(heldAction); }, 35);
+
+    async function resetWorld() {
+      if (document.activeElement) document.activeElement.blur();
+      isBusy = true; inFlight = false;
+      const seed = parseInt(document.getElementById('seedInput').value || '42');
+      const useMem = document.getElementById('memVal').textContent === 'ON';
+      log(`Resetting world from pure noise (seed=${seed})...`);
+      try {
+        const res = await fetch('/api/reset', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ seed, use_memory: useMem })
+        }).then(r => r.json());
+        isStyledMode = false;
+        drawFrame(res.frame);
+        if (showCanon) canonImg.src = res.canon_frame;
+        document.getElementById('styleVal').textContent = 'Pixel Art (Canonical)';
+        canvas.className = '';
+        document.getElementById('editList').innerHTML = '';
+        log(`Zero-shot start frame generated in ${res.latency_ms} ms.`);
+      } catch (err) { log(`Reset failed: ${err}`); }
+      isBusy = false; inFlight = false;
+    }
+
+    function setEdit(txt) { document.getElementById('editPrompt').value = txt; }
+    function setStyle(txt) { document.getElementById('stylePrompt').value = txt; }
+
+    async function runEdit() {
+      const prompt = document.getElementById('editPrompt').value.trim();
+      if (!prompt) return;
+      if (document.activeElement) document.activeElement.blur();
+      const btn = document.getElementById('editBtn');
+      btn.disabled = true; btn.textContent = 'Editing object...';
+      isBusy = true; inFlight = false;
+      log(`Editing: "${prompt}" ...`);
+      try {
+        const res = await fetch('/api/edit', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ prompt, seed: parseInt(document.getElementById('seedInput').value || '42'), override_box: customBox })
+        }).then(r => r.json());
+        isStyledMode = !!res.active_style;
+        drawFrame(res.frame);
+        if (showCanon) canonImg.src = res.canon_frame;
+        clearBox();
+        document.getElementById('editList').innerHTML = res.edits.map(
+          e => `<div class="edit-item">#${e.id} <b>${e.target}</b> — ${e.prompt}</div>`
+        ).join('');
+        log(`Edit #${res.edit_id} done in ${res.total_sec}s (${res.loc_method}, box=${JSON.stringify(res.box_px)}). Pinned to WorldMem!`);
+      } catch (err) { log(`Edit failed: ${err}`); }
+      isBusy = false; inFlight = false;
+      btn.disabled = false; btn.textContent = 'Apply Object Edit (5-12s)';
+    }
+
+    async function runStyle() {
+      const prompt = document.getElementById('stylePrompt').value.trim();
+      if (!prompt) return;
+      if (document.activeElement) document.activeElement.blur();
+      const btn = document.getElementById('styleBtn');
+      btn.disabled = true; btn.textContent = 'Restyling world...';
+      isBusy = true; inFlight = false;
+      log(`Global restyling: "${prompt}" ...`);
+      try {
+        const res = await fetch('/api/style', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            prompt,
+            seed: parseInt(document.getElementById('seedInput').value || '42'),
+            strength: parseFloat(document.getElementById('strSlider').value)
+          })
+        }).then(r => r.json());
+        isStyledMode = !!res.active_style;
+        drawFrame(res.frame);
+        if (showCanon) canonImg.src = res.canon_frame;
+        document.getElementById('styleVal').textContent = res.active_style || 'Pixel Art (Canonical)';
+        canvas.className = res.active_style ? 'styled' : '';
+        log(`Style active: ${res.active_style || 'Pixel Art'} (${res.switch_sec}s, reused=${res.reused}).`);
+      } catch (err) { log(`Restyle failed: ${err}`); }
+      isBusy = false; inFlight = false;
+      btn.disabled = false; btn.textContent = 'Adapt Style Decoder (HD, ~20 FPS)';
+    }
+
+    async function toggleMemory() {
+      const res = await fetch('/api/toggle_memory', { method: 'POST' }).then(r => r.json());
+      document.getElementById('memVal').textContent = res.use_memory ? 'ON' : 'OFF';
+      log(`Spatial Memory toggled ${res.use_memory ? 'ON' : 'OFF'}.`);
+    }
+
+    function toggleCanonView() {
+      showCanon = !showCanon;
+      canonImg.style.display = showCanon ? 'block' : 'none';
+    }
+
+    async function toggleRecord() {
+      const btn = document.getElementById('recBtn');
+      if (!recording) {
+        await fetch('/api/record/start', { method: 'POST' });
+        recording = true;
+        btn.className = 'danger';
+        btn.textContent = '■ Stop & Save MP4';
+        log('Recording started...');
+      } else {
+        const res = await fetch('/api/record/stop', { method: 'POST' }).then(r => r.json());
+        recording = false;
+        btn.className = '';
+        btn.textContent = '● Record MP4';
+        log(`Saved ${res.frames} frames to ${res.path}`);
+      }
+    }
+
+    connectWS();
+    setTimeout(() => { if (!initializedOnce) { initializedOnce = true; resetWorld(); } }, 700);
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "init_val_psnr_db": 22.97,
+  "final_val_psnr_db": 34.5,
+  "steps": 1200,
+  "elapsed_sec": 272.8
+}

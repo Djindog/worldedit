@@ -1,0 +1,7 @@
+{
+  "base_model": "Manojb/stable-diffusion-2-base",
+  "rank": 16,
+  "steps": 800,
+  "num_pairs": 1997,
+  "elapsed_sec": 232.1
+}

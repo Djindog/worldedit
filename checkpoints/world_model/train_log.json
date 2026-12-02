@@ -1,0 +1,42 @@
+[
+  {
+    "clean_lat_mse": 0.0483,
+    "clean_rollout60_psnr": 24.99,
+    "aug_lat_mse": 0.0651,
+    "aug_rollout60_psnr": 22.81,
+    "step": 700,
+    "elapsed_sec": 539.7
+  },
+  {
+    "clean_lat_mse": 0.0153,
+    "clean_rollout60_psnr": 28.58,
+    "aug_lat_mse": 0.0574,
+    "aug_rollout60_psnr": 23.21,
+    "step": 1400,
+    "elapsed_sec": 971.7
+  },
+  {
+    "clean_lat_mse": 0.005,
+    "clean_rollout60_psnr": 32.9,
+    "aug_lat_mse": 0.0603,
+    "aug_rollout60_psnr": 23.02,
+    "step": 2100,
+    "elapsed_sec": 1401.1
+  },
+  {
+    "clean_lat_mse": 0.0748,
+    "clean_rollout60_psnr": 23.27,
+    "aug_lat_mse": 0.0281,
+    "aug_rollout60_psnr": 26.95,
+    "step": 2800,
+    "elapsed_sec": 1838.9
+  },
+  {
+    "clean_lat_mse": 0.0139,
+    "clean_rollout60_psnr": 28.51,
+    "aug_lat_mse": 0.0299,
+    "aug_rollout60_psnr": 26.5,
+    "step": 3500,
+    "elapsed_sec": 2270.8
+  }
+]

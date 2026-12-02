@@ -1,0 +1,53 @@
+{
+  "repo": "https://github.com/Tuxemon/Tuxemon",
+  "commit_sha": "4e63c45b436d372daae9f802bb5efa44232fe151",
+  "tilesets": [
+    {
+      "tsx": "core_city_and_country.tsx",
+      "img": "core_city_and_country.png"
+    },
+    {
+      "tsx": "core_outdoor.tsx",
+      "img": "core_outdoor.png"
+    },
+    {
+      "tsx": "core_set pieces.tsx",
+      "img": "core_set pieces.png"
+    },
+    {
+      "tsx": "core_buildings.tsx",
+      "img": "core_buildings.png"
+    },
+    {
+      "tsx": "core_outdoor_water.tsx",
+      "img": "core_outdoor_water.png"
+    },
+    {
+      "tsx": "core_outdoor_nature.tsx",
+      "img": "core_outdoor_nature.png"
+    }
+  ],
+  "player_sprite": "mods/tuxemon/gfx/sprites/player/adventurer.png",
+  "player_overworld_sprite": "mods/tuxemon/sprites/adventurer.png",
+  "multitown_lora_maps": [
+    "spyder_paper_town.tmx",
+    "spyder_cotton_town.tmx",
+    "spyder_candy_town.tmx",
+    "spyder_leather_town.tmx",
+    "spyder_timber_town.tmx",
+    "eclipse_crystal_town.tmx",
+    "eclipse_obsidian_town.tmx",
+    "azure_town.tmx",
+    "taba_town.tmx"
+  ],
+  "multitown_lora_tilesets": [
+    "Superpowers_Tilesheet.tsx",
+    "core_buildings.tsx",
+    "core_city_and_country.tsx",
+    "core_indoor_floors.tsx",
+    "core_outdoor.tsx",
+    "core_outdoor_nature.tsx",
+    "core_outdoor_water.tsx",
+    "core_set pieces.tsx"
+  ]
+}

@@ -1,0 +1,254 @@
+"""Interactive FastAPI + WebSocket (+ HTTP fallback) server for CreativeGen — WorldEdit.
+
+All heavy GPU calls run inside `asyncio.to_thread` so the event loop & WebSocket heartbeats
+never freeze during Phase 2 edits or Phase 3 style switches.
+
+Launch:
+  python ui/server.py --port 7860
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import argparse
+import asyncio
+import base64
+import os
+import time
+from typing import List, Optional
+
+import cv2
+import imageio.v2 as imageio
+import numpy as np
+import uvicorn
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
+
+from src.world_engine import WorldEditEngine
+
+from src.paths import project_path
+
+app = FastAPI(title="CreativeGen — WorldEdit Interactive Console")
+engine: Optional[WorldEditEngine] = None
+engine_lock = asyncio.Lock()
+
+# Recording state
+recording_active = False
+recorded_frames: List[np.ndarray] = []
+
+
+def encode_frame_b64(rgb: np.ndarray, quality: int = 94) -> str:
+    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    if not ok:
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+
+
+class ResetReq(BaseModel):
+    seed: int = 42
+    use_memory: bool = True
+
+
+class StepReq(BaseModel):
+    action: int = 0
+    show_canon: bool = False
+
+
+class EditReq(BaseModel):
+    prompt: str
+    seed: int = 42
+    override_box: Optional[List[int]] = None
+
+
+class StyleReq(BaseModel):
+    prompt: str
+    seed: int = 42
+    strength: float = 0.72
+
+
+@app.get("/")
+async def index():
+    return FileResponse(project_path('ui/index.html'))
+
+
+@app.post("/api/reset")
+async def api_reset(req: ResetReq):
+    async with engine_lock:
+        res = await asyncio.to_thread(engine.reset, req.seed, req.use_memory)
+        if recording_active:
+            recorded_frames.append(res["frame"].copy())
+        return JSONResponse(
+            {
+                "frame": encode_frame_b64(res["frame"]),
+                "canon_frame": encode_frame_b64(res["canon_frame"]),
+                "latency_ms": res["latency_ms"],
+                "fps": res["fps"],
+                "cam_pos": list(res["cam_pos"]),
+                "active_style": res["active_style"],
+                "use_memory": req.use_memory,
+                "edits": [],
+            }
+        )
+
+
+@app.post("/api/step")
+async def api_step(req: StepReq):
+    """HTTP fallback for movement when WebSocket is unavailable or reconnecting."""
+    async with engine_lock:
+        res = await asyncio.to_thread(engine.step, int(req.action), bool(req.show_canon))
+        if recording_active:
+            recorded_frames.append(res["frame"].copy())
+        payload = {
+            "frame": encode_frame_b64(res["frame"]),
+            "latency_ms": res["latency_ms"],
+            "fps": res["fps"],
+            "cam_pos": list(res["cam_pos"]),
+            "moved": res["moved"],
+            "active_style": res["active_style"],
+            "num_edits": res["num_edits"],
+        }
+        if req.show_canon and res["canon_frame"] is not None:
+            payload["canon_frame"] = encode_frame_b64(res["canon_frame"])
+        return JSONResponse(payload)
+
+
+@app.post("/api/edit")
+async def api_edit(req: EditReq):
+    async with engine_lock:
+        box = tuple(req.override_box) if req.override_box and len(req.override_box) == 4 else None
+        res = await asyncio.to_thread(engine.edit_object, req.prompt, req.seed, box)
+        if recording_active:
+            for _ in range(8):
+                recorded_frames.append(res["frame"].copy())
+        return JSONResponse(
+            {
+                "frame": encode_frame_b64(res["frame"]),
+                "canon_frame": encode_frame_b64(res["canon_frame"]),
+                "edit_id": res["edit_id"],
+                "source_query": res["source_query"],
+                "target_desc": res["target_desc"],
+                "loc_method": res["loc_method"],
+                "box_px": list(res["box_px"]),
+                "total_sec": res["total_sec"],
+                "active_style": res["active_style"],
+                "edits": [
+                    {"id": e.edit_id, "prompt": e.prompt, "target": e.target_desc}
+                    for e in engine.memory.edits
+                ],
+            }
+        )
+
+
+@app.post("/api/style")
+async def api_style(req: StyleReq):
+    async with engine_lock:
+        res = await asyncio.to_thread(engine.set_global_style, req.prompt, req.seed, req.strength)
+        if recording_active:
+            for _ in range(10):
+                recorded_frames.append(res["frame"].copy())
+        return JSONResponse(
+            {
+                "frame": encode_frame_b64(res["frame"]),
+                "canon_frame": encode_frame_b64(res["canon_frame"]),
+                "active_style": res["active_style"],
+                "switch_sec": res["switch_sec"],
+                "reused": res.get("reused", False),
+            }
+        )
+
+
+@app.post("/api/toggle_memory")
+async def api_toggle_memory():
+    async with engine_lock:
+        engine.use_memory = not engine.use_memory
+        return JSONResponse({"use_memory": engine.use_memory})
+
+
+@app.post("/api/record/start")
+async def api_record_start():
+    global recording_active, recorded_frames
+    recording_active = True
+    recorded_frames = []
+    if engine.current_display_rgb is not None:
+        recorded_frames.append(engine.current_display_rgb.copy())
+    return JSONResponse({"recording": True})
+
+
+@app.post("/api/record/stop")
+async def api_record_stop():
+    global recording_active, recorded_frames
+    recording_active = False
+    if not recorded_frames:
+        return JSONResponse({"recording": False, "path": None, "frames": 0})
+    out_dir = project_path('outputs/recordings')
+    os.makedirs(out_dir, exist_ok=True)
+    ts = int(time.time())
+    out_path = os.path.join(out_dir, f"worldedit_session_{ts}.mp4")
+    # Ensure consistent resolution if recording spanned canonical 384x256 and HD 768x512 style
+    max_h = max(f.shape[0] for f in recorded_frames)
+    max_w = max(f.shape[1] for f in recorded_frames)
+    norm_frames = [
+        f if (f.shape[0] == max_h and f.shape[1] == max_w)
+        else cv2.resize(f, (max_w, max_h), interpolation=cv2.INTER_NEAREST)
+        for f in recorded_frames
+    ]
+    imageio.mimsave(out_path, norm_frames, fps=15)
+    n = len(norm_frames)
+    recorded_frames = []
+    return JSONResponse({"recording": False, "path": out_path, "frames": n})
+
+
+@app.websocket("/ws")
+async def ws_endpoint(ws: WebSocket):
+    await ws.accept()
+    try:
+        while True:
+            msg = await ws.receive_json()
+            action = int(msg.get("action", 0))
+            show_canon = bool(msg.get("show_canon", False))
+            async with engine_lock:
+                res = await asyncio.to_thread(engine.step, action, show_canon)
+                if recording_active:
+                    recorded_frames.append(res["frame"].copy())
+                payload = {
+                    "frame": encode_frame_b64(res["frame"]),
+                    "latency_ms": res["latency_ms"],
+                    "fps": res["fps"],
+                    "cam_pos": list(res["cam_pos"]),
+                    "moved": res["moved"],
+                    "active_style": res["active_style"],
+                    "num_edits": res["num_edits"],
+                }
+                if show_canon and res["canon_frame"] is not None:
+                    payload["canon_frame"] = encode_frame_b64(res["canon_frame"])
+            await ws.send_json(payload)
+    except WebSocketDisconnect:
+        pass
+
+
+def main() -> None:
+    global engine
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=7860)
+    parser.add_argument("--no-compile", action="store_true")
+    parser.add_argument("--steps", type=int, default=3)
+    args = parser.parse_args()
+
+    print("Loading WorldEditEngine (Phases 1 + 2 + 3)...")
+    engine = WorldEditEngine(compile_fast_path=(not args.no_compile), num_steps=args.steps)
+    print("Warming up compiled CUDA graphs...")
+    engine.warmup()
+    engine.reset(seed=42)
+    print(f"WorldEdit Interactive UI ready on http://{args.host}:{args.port}")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+
+
+if __name__ == "__main__":
+    main()

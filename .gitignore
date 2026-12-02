@@ -1,0 +1,36 @@
+# Local Python environments and caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Secrets and local editor settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vscode/
+.idea/
+.DS_Store
+
+# Checkpoint metadata stays in Git; weights are GitHub Release assets.
+/checkpoints/**/*.pt
+/checkpoints/**/*.pth
+/checkpoints/**/*.bin
+/checkpoints/**/*.safetensors
+/checkpoints/**/*.ckpt
+
+# Generated datasets, results, and local release bundles
+/data/papertown_dataset/
+/data/sdxl_ortho_lora_dataset/
+/outputs/
+/dist/
+/build/
+/release-downloads/
+/.worldedit-checkpoints-*/
+*.log
