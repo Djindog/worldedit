@@ -1,5 +1,7 @@
 # cjm 개선 정리: 빠른 구역 편집 · 화풍 은행(Knob 2) · 배경 고정
 
+> 12/4 업데이트(카메라 고정, 문 안 실내, 미술관, 시험 서버)는 [CJM_WORLD_UPDATE.md](CJM_WORLD_UPDATE.md)에 있다.
+
 이 브랜치는 **새 파일만 추가**한다. 팀 파일은 하나도 고치지 않았다. 그래서 그대로 합쳐도 되고, 아래 설명만 보고 main에 직접 옮겨도 된다. 가중치(`*.pt`)와 실험 출력은 Git에 넣지 않았다. 학습한 가중치는 cjm KCLOUD 서버 `~/worldedit/outputs/style_bank/decoders/`에 있다.
 
 | 개선 | 효과 | 파일 |
