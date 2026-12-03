@@ -9,6 +9,7 @@
 | `scripts/train_phase3_style_bank.py` | Track B preset 학습 |
 | `scripts/train_phase3_openvocab.py`, `scripts/train_phase3_media.json` | Track A 학습, 매체 목록 |
 | `scripts/eval_phase3_presets.py`, `scripts/eval_phase3_openvocab.py` | 가이드 §6 검증 |
+| `scripts/eval_phase3_video.py` | 팀 adaptation 대 preset 비교 영상 |
 | `checkpoints/phase3_styles/*.pt`, `openvocab/model.pt` | 가중치(Git 제외, 아래 해시) |
 
 **실행 환경**
@@ -112,6 +113,33 @@ held-out 동네 99에서 잰 품질이다.
 
 ![open vocab](phase3/openvocab_grid.jpg)
 
+## 비교 영상: 팀 adaptation 대 preset
+
+`scripts/eval_phase3_video.py` → `outputs/phase3/video/phase3_before_after.mp4` (36 s, 15 fps, 1536×704)
+
+- held-out 동네 99를 420걸음 걸으며 만든 world-model latent 하나를 두 디코더로 디코딩했다.
+  - 왼쪽: 요청한 순간의 화면으로 교사를 만들어 적응하는 기존 경로(`activate_style(..., use_preset=False, use_openvocab=False)`)
+  - 오른쪽: 같은 매체의 preset
+  - 매체(수채화·점토·유화)마다 105걸음씩 보여 준다. 마지막 105걸음은 open-vocab으로 프롬프트 6개를 바꿔 가며 걷는다.
+- 시간은 버리는 adaptation을 한 번 돌린 뒤 쟀다. 이걸 빼면 첫 매체가 117 s까지 나왔다(동네 42 시험 렌더). 공유 vGPU라 시간은 부하에 따라 달라진다.
+
+| 매체 | 팀: 적응 시간 / 캐릭터 오차 | preset: 전환 시간 / 캐릭터 오차 |
+|---|---|---|
+| watercolor | 67.3 s / 57.3 | 0.22 s / 7.0 |
+| clay | 65.2 s / 56.5 | 0.15 s / 6.9 |
+| oil | 62.4 s / 58.8 | 0.14 s / 7.2 |
+
+- 캐릭터 오차는 그 프레임 픽셀 스프라이트 마스크 안의 평균 절대 차이(0~255)이고, 105프레임 평균이다.
+- open-vocab은 프롬프트에서 첫 HD 프레임까지 0.26~0.32 s 걸렸다.
+- **보이는 차이:** 팀 경로에서는 캐릭터가 흐린 덩어리가 되거나 굴뚝·작은 물체로 바뀌어 사라진다. preset은 픽셀 스프라이트를 그대로 둔다.
+- **약점:**
+  - preset은 팀 경로보다 붓질 질감이 많아서 문·창문이 일부 뭉개진다. 유화 잔디에는 반복 무늬가 생길 때가 있다.
+  - 울타리·기둥 일부는 픽셀아트 검은 외곽선이 그대로 남는다.
+  - open-vocab의 겨울·네온은 캐릭터 둘레에 풀색 얼룩이나 빛번짐이 생긴다.
+  - 지붕 위로 캐릭터 머리만 보이는 장면이 있다. 두 디코더가 같은 latent를 쓰므로 world model 쪽 가림으로 보이지만, 픽셀 화면과 직접 대조하지는 않았다.
+
+![before after](phase3/before_after.jpg)
+
 ## 아직 못 한 것
 
 - **4×4 Structure × Style:** v2 world model과 theme cache가 cjm 서버에 없어서 Original 행만 만들었다. 메인 서버에서 `scripts/eval_phase3_presets.py`의 그리드 부분을 v2 구조 latent로 돌리면 된다. Strategy C 출력도 같은 SD2 latent라 preset은 그대로 쓸 수 있다.
@@ -133,6 +161,8 @@ python scripts/eval_phase3_presets.py --data <data>/outputs/style_bank --holdout
 # Track A
 python scripts/train_phase3_openvocab.py --roots <data>/outputs/style_bank --towns 42,7,2024 --steps 10000
 python scripts/eval_phase3_openvocab.py --data <data>/outputs/style_bank --holdout 99
+# 비교 영상 (동네 99, 약 10분)
+python scripts/eval_phase3_video.py --out outputs/phase3/video
 ```
 
 ## 가중치 (Git 제외, cjm KCLOUD 서버 `~/worldedit_p3/checkpoints/phase3_styles/`, 합계 875 MB)
