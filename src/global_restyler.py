@@ -26,6 +26,8 @@ Strict CreativeGen Rule Compliance:
 from __future__ import annotations
 
 import contextlib
+import glob
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -40,7 +42,7 @@ import torchvision.models as tv_models
 from diffusers import AutoencoderKL, DPMSolverMultistepScheduler, StableDiffusionXLImg2ImgPipeline
 from PIL import Image
 
-from src.paths import pretrained_snapshot
+from src.paths import pretrained_snapshot, project_path
 from src.spatial_memory import SpatialMemoryBank
 
 
@@ -90,6 +92,78 @@ def decode_sd2_with_features(vae: AutoencoderKL, z_unscaled: torch.Tensor) -> Tu
     feat = dec.conv_act(h)
     rgb_256 = dec.conv_out(feat)
     return feat, rgb_256
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Phase 3 Track A: open-vocabulary HD decoder. A frozen SD2 OpenCLIP text embedding of the style prompt drives FiLM
+# (per-channel scale / bias) after a fixed set of convolutions; since FiLM follows a convolution, it folds exactly into
+# that convolution's weight and bias, so a new prompt becomes three ordinary state dicts (same names and shapes as a
+# preset) and the engine's captured CUDA graph is reused unchanged.
+# ---------------------------------------------------------------------------------------------------------------------
+FILM_DECODER_CONVS = [f"up_blocks.{i}.resnets.{j}.conv2" for i in range(4) for j in range(3)] + ["conv_out"]
+FILM_HEAD_CONVS = ["stem.0", "res.0", "res.2", "up.1", "up.4", "up.6"]
+
+
+class FiLMHyperNet(nn.Module):
+    """text embedding (1024) -> (gamma, beta) for every FiLM channel; zero-initialised output = identity FiLM"""
+
+    def __init__(self, channels: List[int], emb_dim: int = 1024, hidden: int = 512) -> None:
+        super().__init__()
+        self.channels = list(channels)
+        self.mlp = nn.Sequential(nn.Linear(emb_dim, hidden), nn.SiLU(), nn.Linear(hidden, hidden), nn.SiLU(),
+                                 nn.Linear(hidden, 2 * sum(self.channels)))
+        nn.init.zeros_(self.mlp[-1].weight)
+        nn.init.zeros_(self.mlp[-1].bias)
+
+    def forward(self, emb: torch.Tensor) -> List[Tuple[torch.Tensor, torch.Tensor]]:
+        out = self.mlp(emb)
+        g, b = out.chunk(2, dim=-1)
+        g = 1.0 + 0.75 * torch.tanh(g)
+        res, k = [], 0
+        for c in self.channels:
+            res.append((g[:, k:k + c], b[:, k:k + c]))
+            k += c
+        return res
+
+
+def fold_film(sd: Dict[str, torch.Tensor], convs: List[str], films: List[Tuple[torch.Tensor, torch.Tensor]]) -> Dict[str, torch.Tensor]:
+    """W' = gamma * W (per output channel), b' = gamma * b + beta: exact for FiLM applied right after the conv"""
+    out = dict(sd)
+    for name, (g, b) in zip(convs, films):
+        w, bias = sd[name + ".weight"].float(), sd[name + ".bias"].float()
+        g, b = g.reshape(-1).float().to(w.device), b.reshape(-1).float().to(w.device)
+        out[name + ".weight"] = (w * g.view(-1, 1, 1, 1)).to(sd[name + ".weight"].dtype)
+        out[name + ".bias"] = (bias * g + b).to(sd[name + ".bias"].dtype)
+    return out
+
+
+class OpenVocabHD:
+    """Loads checkpoints/phase3_styles/openvocab/model.pt and turns any style prompt into a ready StyleDecoderSession."""
+
+    def __init__(self, path: str, sd2_snapshot: str) -> None:
+        from transformers import CLIPTextModel, CLIPTokenizer
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        self.base_dec, self.base_pq, self.base_hd = ck["decoder_sd"], ck["post_quant_sd"], ck["hd_head_sd"]
+        self.hyper = FiLMHyperNet(ck["channels"]).eval()
+        self.hyper.load_state_dict(ck["hyper_sd"])
+        self.n_dec = len(FILM_DECODER_CONVS)
+        self.seed = int(ck.get("seed", 42))
+        self.tok = CLIPTokenizer.from_pretrained(sd2_snapshot, subfolder="tokenizer")
+        self.text = CLIPTextModel.from_pretrained(sd2_snapshot, subfolder="text_encoder", torch_dtype=torch.float32).eval()
+
+    @torch.no_grad()
+    def embed(self, prompt: str) -> torch.Tensor:
+        ids = self.tok([prompt], padding="max_length", max_length=self.tok.model_max_length, truncation=True,
+                       return_tensors="pt").input_ids
+        return self.text(ids).pooler_output
+
+    @torch.no_grad()
+    def session(self, prompt: str) -> StyleDecoderSession:
+        films = self.hyper(self.embed(prompt))
+        dec = fold_film(self.base_dec, FILM_DECODER_CONVS, films[:self.n_dec])
+        hd = fold_film(self.base_hd, FILM_HEAD_CONVS, films[self.n_dec:])
+        return StyleDecoderSession(style_prompt=prompt, seed=self.seed, decoder_sd=dec, post_quant_sd=self.base_pq,
+                                   hd_head_sd=hd, switch_sec=0.0, num_teacher_tiles=0)
 
 
 class _PnPAttnProcessor:
@@ -259,6 +333,46 @@ class GlobalWorldRestyler:
         self.sessions: Dict[str, StyleDecoderSession] = {}
         self.active_style: Optional[str] = None
         self.last_teacher_tile0: Optional[np.ndarray] = None
+        # Phase 3 HD presets: checkpoints/phase3_styles/<name>.pt, read lazily on first use
+        self.preset_paths: Dict[str, str] = {}
+        self._preset_cache: Dict[str, StyleDecoderSession] = {}
+        self.last_preset_load_sec: float = 0.0
+        self.load_phase3_presets()
+        self._openvocab: Optional[OpenVocabHD] = None
+        self.openvocab_path = project_path("checkpoints/phase3_styles/openvocab/model.pt")
+
+    def load_phase3_presets(self, preset_dir: Optional[str] = None) -> List[str]:
+        """Index every `<preset_dir>/<name>.pt` (payload `{decoder_sd, post_quant_sd, hd_head_sd, style_prompt, seed}`).
+
+        A preset answers to its file name and to its `style_prompt` (case-insensitive). Weights are read from disk the
+        first time the preset is used, then kept on CPU like an adapted session. Returns the preset names found.
+        """
+        preset_dir = preset_dir or project_path("checkpoints/phase3_styles")
+        names = []
+        for path in sorted(glob.glob(os.path.join(preset_dir, "*.pt"))):
+            name = os.path.splitext(os.path.basename(path))[0]
+            self.preset_paths[name.lower()] = path
+            try:      # memory-mapped: reads the prompt string, not the weights
+                prompt = str(torch.load(path, map_location="cpu", mmap=True, weights_only=False)["style_prompt"])
+                self.preset_paths.setdefault(prompt.strip().lower(), path)
+            except Exception:
+                pass
+            names.append(name)
+        return names
+
+    def get_preset(self, prompt: str) -> Optional[StyleDecoderSession]:
+        """Ready session for a preset name or preset style_prompt, or None. Disk read time -> `last_preset_load_sec`."""
+        path = self.preset_paths.get(prompt.strip().lower())
+        if path is None:
+            return None
+        if path not in self._preset_cache:
+            t0 = time.perf_counter()
+            payload = torch.load(path, map_location="cpu", weights_only=False)
+            self._preset_cache[path] = StyleDecoderSession(**payload, switch_sec=0.0, num_teacher_tiles=0)
+            self.last_preset_load_sec = round(time.perf_counter() - t0, 3)
+        else:
+            self.last_preset_load_sec = 0.0
+        return self._preset_cache[path]
 
     def set_sdxl_pipe(self, pipe: StableDiffusionXLImg2ImgPipeline) -> None:
         self._sdxl_pipe = pipe
@@ -777,8 +891,15 @@ class GlobalWorldRestyler:
         adapt_lr: float = 3.2e-4,
         force_rebuild: bool = False,
         use_memory_views: bool = True,
+        use_preset: bool = True,
+        use_openvocab: bool = True,
     ) -> Dict[str, object]:
-        """Adapt the clean Base SD2 VAE Decoder + HD Head to `style_prompt` (~11-15s warm, ~20+ FPS HD 768x512!)."""
+        """Adapt the clean Base SD2 VAE Decoder + HD Head to `style_prompt` (~11-15s warm, ~20+ FPS HD 768x512!).
+
+        A Phase 3 preset with this name / style_prompt is used as is (no teacher, no adaptation), also when the engine
+        asks for a rebuild on its cache miss. Otherwise, if the open-vocabulary decoder is installed, the prompt is
+        turned into decoder weights directly (text embedding -> FiLM folded into the convolutions, no teacher).
+        `use_preset=False, use_openvocab=False` forces the teacher path."""
         clean_prompt = style_prompt.strip()
         cl = clean_prompt.lower()
         if cl in ("", "pixel art", "pixel-art", "original", "default", "none", "reset") or any(
@@ -786,6 +907,31 @@ class GlobalWorldRestyler:
         ):
             self.active_style = None
             return {"active_style": None, "switch_sec": 0.0, "reused": True}
+
+        preset = self.get_preset(clean_prompt) if use_preset else None
+        if preset is not None:
+            self.sessions[clean_prompt] = preset
+            self.active_style = clean_prompt
+            return {
+                "active_style": clean_prompt,
+                "switch_sec": 0.0,
+                "num_teacher_tiles": 0,
+                "reused": True,
+                "preset": True,
+                "preset_load_sec": self.last_preset_load_sec,
+                "session": preset,
+            }
+
+        if use_openvocab and os.path.exists(self.openvocab_path):
+            t_ov = time.perf_counter()
+            if self._openvocab is None:
+                self._openvocab = OpenVocabHD(self.openvocab_path, self.sd2_snapshot)
+            sess = self._openvocab.session(clean_prompt)
+            sess.switch_sec = round(time.perf_counter() - t_ov, 3)
+            self.sessions[clean_prompt] = sess
+            self.active_style = clean_prompt
+            return {"active_style": clean_prompt, "switch_sec": sess.switch_sec, "num_teacher_tiles": 0,
+                    "reused": False, "openvocab": True, "session": sess}
 
         if (not force_rebuild) and clean_prompt in self.sessions:
             self.active_style = clean_prompt
