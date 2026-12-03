@@ -46,7 +46,7 @@ def main() -> None:
     os.makedirs(out_dir, exist_ok=True)
 
     print("Initializing WorldEditEngine with Step A 2-Knob Latent Semantic Transformer...")
-    engine = WorldEditEngine(num_steps=3, compile_fast_path=True)
+    engine = WorldEditEngine(use_strategy_c=False, num_steps=3, compile_fast_path=True)
     engine.warmup()
 
     res0 = engine.reset(seed=42)

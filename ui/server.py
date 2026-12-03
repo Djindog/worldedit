@@ -104,6 +104,8 @@ async def api_reset(req: ResetReq):
                 "worldmem_attn": res.get("worldmem_attn", False),
                 "use_memory": req.use_memory,
                 "edits": [],
+                "strategy_c": engine.use_strategy_c,
+                "memory_mode": engine.memory_mode,
             }
         )
 
@@ -159,7 +161,7 @@ async def api_edit(req: EditReq):
 
 @app.post("/api/arch")
 async def api_arch(req: ArchReq):
-    """Knob 1: Instant 4-step generative World Architecture transformation (Modern / Medieval / Edo / Cyberpunk)."""
+    """Apply a preset or free-text architecture to the current world."""
     async with engine_lock:
         res = await asyncio.to_thread(engine.set_world_architecture, req.prompt, req.seed)
         if recording_active:
@@ -169,6 +171,8 @@ async def api_arch(req: ArchReq):
             {
                 "frame": encode_frame_b64(res["frame"]),
                 "canon_frame": encode_frame_b64(res["canon_frame"]),
+                "mode": res.get("mode", "legacy"),
+                "reused": res.get("reused", False),
                 "active_arch": res["active_arch"],
                 "active_style": res["active_style"],
                 "switch_sec": res["switch_sec"],
@@ -208,7 +212,8 @@ async def api_memory_mode(req: MemModeReq):
     valid = ("soft_worldmem", "cross_attn_only", "hard_repaint")
     mode = req.mode if req.mode in valid else "soft_worldmem"
     async with engine_lock:
-        engine.memory_mode = mode
+        if not engine.use_strategy_c:
+            engine.memory_mode = mode
         return JSONResponse({"memory_mode": engine.memory_mode, "use_memory": engine.use_memory})
 
 

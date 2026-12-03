@@ -776,6 +776,7 @@ class GlobalWorldRestyler:
         polish_steps: int = 55,
         adapt_lr: float = 3.2e-4,
         force_rebuild: bool = False,
+        use_memory_views: bool = True,
     ) -> Dict[str, object]:
         """Adapt the clean Base SD2 VAE Decoder + HD Head to `style_prompt` (~11-15s warm, ~20+ FPS HD 768x512!)."""
         clean_prompt = style_prompt.strip()
@@ -827,7 +828,7 @@ class GlobalWorldRestyler:
 
         # 2) Teacher tiles 1..2: previously explored memory views (prioritizing Phase 2 edited objects!)
         ys, xs = torch.where(memory_bank.valid[0] > 0.5)
-        if len(ys) > 0:
+        if use_memory_views and len(ys) > 0:
             min_x, max_x = int(xs.min().item()), int(xs.max().item())
             min_y, max_y = int(ys.min().item()), int(ys.max().item())
             candidate_views: List[Tuple[int, int]] = []

@@ -1,0 +1,147 @@
+"""Exercise the live engine from Gaussian noise and measure synchronized, host-frame timings."""
+import json
+import shutil
+import sys
+from pathlib import Path
+from time import perf_counter
+
+import cv2
+import imageio.v2 as imageio
+import numpy as np
+import torch
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from src.world_engine import WorldEditEngine
+
+OUT = ROOT / "outputs/strategy_c"
+STEAM = "steampunk copper crystal dome"
+LAVA = "medieval stone castle with volcanic magma rivers"
+ARCHES = ["original", "medieval_stone", "chinese_imperial", "mediterranean_coast", STEAM, LAVA]
+NAMES = {STEAM: "Steampunk Crystal [Unseen]", LAVA: "Medieval Lava [Unseen]"}
+STYLES = {"HD Watercolor": "delicate watercolor painting on textured paper with soft ink washes",
+          "HD Clay Diorama": "handcrafted miniature clay diorama with warm studio lighting"}
+WALK = [4]*5 + [1]*5 + [3]*5 + [2]*5
+
+
+def disk_check():
+    assert shutil.disk_usage("/").free >= 4 * 2**30
+
+
+def main():
+    disk_check()
+    OUT.mkdir(exist_ok=True, parents=True)
+    torch.manual_seed(42)
+    engine = WorldEditEngine(num_steps=3, compile_fast_path=True)
+    assert engine.use_strategy_c and not engine.use_worldmem_attn
+    engine.warmup()
+    assert engine._trans_graph_b1 and engine._trans_graph_b2
+    metrics = dict(walk_fps={}, switch_ms={}, cached_switch_ms={}, hd_walk_fps={}, hd_adapt_sec={})
+    video = OUT / "worldedit_v3_strategy_c_showcase.mp4"
+    matrix = Image.new("RGB", (3*384, 4*284))
+    draw = ImageDraw.Draw(matrix)
+    count = 0
+
+    def walk(actions, surface, switch_ms, writer, edit_label=""):
+        nonlocal count
+        elapsed = 0
+        positions = []
+        for action in actions:
+            t = perf_counter()
+            result = engine.step(action)
+            elapsed += perf_counter() - t
+            positions.append(result["cam_pos"])
+            rgb = result["frame"]
+            if surface.startswith("HD"):
+                assert rgb.shape == (512, 768, 3)
+            assert rgb.std() > 1
+            canvas = np.zeros((560, 768, 3), np.uint8)
+            canvas[:512] = cv2.resize(rgb, (768, 512), interpolation=cv2.INTER_NEAREST)
+            arch = engine.active_arch
+            label = NAMES.get(arch, arch.replace("_", " ").title())
+            cv2.putText(canvas, f"World: {label}   |   Surface: {surface}", (10, 532),
+                        cv2.FONT_HERSHEY_SIMPLEX, .55, (245, 245, 245), 1, cv2.LINE_AA)
+            cv2.putText(canvas, f"Walk {result['fps']:.1f} FPS   |   Architecture switch {switch_ms:.1f} ms{edit_label}",
+                        (10, 553), cv2.FONT_HERSHEY_SIMPLEX, .52, (140, 225, 255), 1, cv2.LINE_AA)
+            writer.append_data(canvas)
+            count += 1
+        disk_check()
+        return round(len(actions)/elapsed, 3), positions
+
+    with imageio.get_writer(video, fps=15, codec="libx264", macro_block_size=1) as writer:
+        for arch in ARCHES:
+            start = engine.reset(seed=42)
+            assert not engine.memory.edits and not engine.memory.valid.any()
+            metrics["start_ms"] = start["latency_ms"]
+            z = engine.hist[0].clone()
+            res = engine.set_world_architecture(arch)
+            assert torch.equal(z, engine.hist[0])
+            ms = round(res["switch_sec"]*1000, 3)
+            metrics["switch_ms"][arch] = ms
+            cached = engine.set_world_architecture(arch)
+            assert np.array_equal(cached["frame"], res["frame"])
+            metrics["cached_switch_ms"][arch] = round(cached["switch_sec"]*1000, 3)
+            fps, _ = walk(WALK, "16-bit Pixel Art", ms, writer)
+            metrics["walk_fps"][arch] = fps
+            if arch == "original":
+                reference_latent = engine.hist[0].clone()
+            assert torch.equal(reference_latent, engine.hist[0])
+            print(arch, fps, ms, flush=True)
+
+        for row, arch in enumerate(["original", "chinese_imperial", LAVA, STEAM]):
+            for col, (label, prompt) in enumerate([("16-bit Pixel Art", ""), *STYLES.items()]):
+                start = engine.reset(seed=42)
+                if row == col == 0:
+                    scene = start["frame"].copy()
+                assert np.array_equal(start["frame"], scene)
+                res = engine.set_world_architecture(arch)
+                rgb = res["frame"]
+                if col:
+                    styled = engine.set_global_style(prompt)
+                    rgb = styled["frame"]
+                    assert rgb.shape == (512, 768, 3)
+                    cross = engine.set_world_architecture(arch)
+                    assert cross["frame"].shape == rgb.shape and cross["active_style"] == prompt
+                    key = f"{arch} / {label}"
+                    fps, _ = walk(WALK[:10], label, cross["switch_sec"]*1000, writer)
+                    metrics["hd_walk_fps"][key] = fps
+                    metrics["hd_adapt_sec"][key] = styled["switch_sec"]
+                    print(key, fps, "peak GB", torch.cuda.max_memory_allocated()/1e9, flush=True)
+                x, y = col*384, row*284
+                matrix.paste(Image.fromarray(rgb).resize((384, 256), Image.Resampling.LANCZOS), (x, y+28))
+                draw.text((x+6, y+6), f"{NAMES.get(arch, arch.replace('_',' ').title())}  /  {label}", fill="white")
+        matrix.save(OUT / "strategy_c_4x3_disentanglement.png")
+        engine.reset(seed=42)
+        res = engine.set_world_architecture("chinese_imperial")
+        t = perf_counter()
+        edit = engine.edit_object("orange pumpkin", seed=44, override_box_px=(6, 97, 32, 122))
+        metrics["edit_sec"] = round(perf_counter()-t, 3)
+        assert len(engine.memory.edits) == 1 and engine._z_trans_prev is not None
+        origin = engine.memory.cam_x, engine.memory.cam_y
+        _, path = walk([4]*6+[1]*6+[3]*6+[2]*6, "16-bit Pixel Art", res["switch_sec"]*1000, writer,
+                       edit_label="   |   Edit: orange pumpkin")
+        pin, mask = engine.memory.query_pinned()
+        assert mask.any() and torch.equal(engine.hist[0]*mask, pin*mask)
+        distances = [abs(cx-origin[0])+abs(cy-origin[1]) for cx, cy in path]
+        record = engine.memory.edits[0]
+        offscreen = sum(record.x1 <= cx or record.y1 <= cy or record.x0 >= cx+engine.latent_w
+                        or record.y0 >= cy+engine.latent_h for cx, cy in path)
+        assert offscreen and path[-1] == origin, "The edit must leave the viewport and return"
+
+        metrics["revisit"] = dict(origin=origin, path=path, max_distance=max(distances),
+                                  final_distance=distances[-1], offscreen_frames=offscreen, visible_pinned_cells=int(mask.sum()),
+                                  box=edit["box_px"], localization=edit["loc_method"])
+    cap = cv2.VideoCapture(str(video))
+    assert cap.isOpened() and int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == count
+    assert (int(cap.get(3)), int(cap.get(4))) == (768, 560)
+    cap.release()
+    metrics.update(video_frames=count, peak_vram_gb=round(torch.cuda.max_memory_allocated()/1e9, 4),
+                   peak_reserved_gb=round(torch.cuda.max_memory_reserved()/1e9, 4))
+    (OUT / "e2e_metrics.json").write_text(json.dumps(metrics, indent=2)+"\n")
+    assert metrics["peak_vram_gb"] <= 18.5
+    disk_check()
+
+
+if __name__ == "__main__":
+    main()
