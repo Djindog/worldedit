@@ -80,8 +80,9 @@
     <div class="hud-pills">
       <div class="pill">FPS: <strong id="fpsVal">--</strong> (<span id="msVal">--</span> ms)</div>
       <div class="pill">Pose: <strong id="poseVal">0, 0</strong></div>
+      <div class="pill">Arch: <strong id="archVal">original</strong></div>
       <div class="pill">Style: <strong id="styleVal">Pixel Art (Canonical)</strong></div>
-      <div class="pill">WorldMem: <strong id="memVal">ON</strong></div>
+      <div class="pill">WorldMem: <strong id="memVal">ON</strong> (<span id="memModeVal">soft_worldmem</span>)</div>
     </div>
   </header>
 
@@ -108,6 +109,7 @@
         <label style="font-size:12px">Seed: <input id="seedInput" type="number" value="42" style="width:68px;display:inline-block" /></label>
         <button onclick="resetWorld()">Reset (Noise Start)</button>
         <button onclick="toggleMemory()">Toggle WorldMem</button>
+        <button id="memModeBtn" onclick="cycleMemoryMode()">Mode: Soft WorldMem</button>
         <button onclick="toggleCanonView()">Split Dual-Stream</button>
         <button id="recBtn" onclick="toggleRecord()">● Record MP4</button>
       </div>
@@ -134,9 +136,28 @@
         <div id="editList"></div>
       </div>
 
-      <!-- Phase 3 Global World Restyling -->
+      <!-- Knob 1: World Architecture (Built-in 70ms + Open-Vocabulary Prior-to-World Distillation) -->
       <div class="card">
-        <h2>Phase 3 — Global Restyling (Style-Adapted SD2 Decoder)</h2>
+        <h2>Knob 1 — World Architecture (Instant ~70ms / Open-Vocab HD)</h2>
+        <div class="key-hint" style="color:#79c0ff">Built-in presets switch in ~70ms; custom or Open-Vocab prompts distill Frozen SDXL Prior into 20 FPS World-Model LoRA + HD Decoder!</div>
+        <div class="examples">
+          <span class="chip" onclick="runArch('original')">Original Modern Town</span>
+          <span class="chip" onclick="runArch('medieval')">🏰 Medieval Castle Kingdom</span>
+          <span class="chip" onclick="runArch('edo')">⛩️ Ancient Edo Town</span>
+          <span class="chip" onclick="runArch('cyberpunk')">🌆 Cyberpunk Megacity</span>
+          <span class="chip" onclick="runArch('snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, rich painterly top-down RPG game art, crisp details')">🏔️ Winter Alpine (Open-Vocab HD)</span>
+          <span class="chip" onclick="runArch('ancient Egyptian desert sandstone pyramid town with golden obelisks, palm trees, sandy plazas, and sunlit turquoise oasis, rich painterly top-down RPG game art, crisp architectural details')">🏜️ Egypt Desert (Open-Vocab HD)</span>
+          <span class="chip" onclick="runArch('underwater Atlantis coral palace city with pearlescent sea-shell domes, glowing bioluminescent kelp gardens, and sunken marble walkways, rich painterly top-down RPG game art, luminous details')">🌊 Atlantis Coral (Open-Vocab HD)</span>
+        </div>
+        <div class="row">
+          <input id="archPrompt" type="text" placeholder="Any custom architecture prompt (EN/KO, e.g. 사막 피라미드)..." style="flex:1; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:6px 8px; font-size:12px;" />
+          <button id="archBtn" class="primary" onclick="runArch(document.getElementById('archPrompt').value)">Switch Arch</button>
+        </div>
+      </div>
+
+      <!-- Knob 2: Global Surface Style (HD 768x512 SD2 VAE Decoder) -->
+      <div class="card">
+        <h2>Knob 2 — Surface Texture / Style (HD 768×512 SD2 Decoder)</h2>
         <textarea id="stylePrompt" rows="2" placeholder="e.g., handcrafted miniature clay diorama with warm studio lighting"></textarea>
         <div class="examples">
           <span class="chip" onclick="setStyle('handcrafted miniature clay diorama with warm studio lighting')">Clay Diorama</span>
@@ -250,6 +271,7 @@
       document.getElementById('fpsVal').textContent = d.fps;
       document.getElementById('msVal').textContent = d.latency_ms;
       document.getElementById('poseVal').textContent = d.cam_pos.join(', ');
+      if (d.active_arch) document.getElementById('archVal').textContent = d.active_arch;
       document.getElementById('styleVal').textContent = d.active_style || 'Pixel Art (Canonical)';
       canvas.className = d.active_style ? 'styled' : '';
     }
@@ -340,6 +362,7 @@
         isStyledMode = false;
         drawFrame(res.frame);
         if (showCanon) canonImg.src = res.canon_frame;
+        document.getElementById('archVal').textContent = res.active_arch || 'original';
         document.getElementById('styleVal').textContent = 'Pixel Art (Canonical)';
         canvas.className = '';
         document.getElementById('editList').innerHTML = '';
@@ -350,6 +373,30 @@
 
     function setEdit(txt) { document.getElementById('editPrompt').value = txt; }
     function setStyle(txt) { document.getElementById('stylePrompt').value = txt; }
+
+    async function runArch(prompt) {
+      const p = (prompt || '').trim();
+      if (!p) return;
+      if (document.activeElement) document.activeElement.blur();
+      const btn = document.getElementById('archBtn');
+      btn.disabled = true; btn.textContent = 'Transforming...';
+      isBusy = true; inFlight = false;
+      log(`Knob 1 Architecture Transform: "${p}" ...`);
+      try {
+        const res = await fetch('/api/arch', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ prompt: p, seed: parseInt(document.getElementById('seedInput').value || '42') })
+        }).then(r => r.json());
+        isStyledMode = !!res.active_style;
+        drawFrame(res.frame);
+        if (showCanon && res.canon_frame) canonImg.src = res.canon_frame;
+        document.getElementById('archVal').textContent = res.active_arch || 'original';
+        document.getElementById('styleVal').textContent = res.active_style || 'Pixel Art (Canonical)';
+        log(`Architecture active: ${res.active_arch} in ${(res.switch_sec * 1000).toFixed(0)} ms!`);
+      } catch (err) { log(`Arch switch failed: ${err}`); }
+      isBusy = false; inFlight = false;
+      btn.disabled = false; btn.textContent = 'Switch Arch';
+    }
 
     async function runEdit() {
       const prompt = document.getElementById('editPrompt').value.trim();
@@ -409,6 +456,21 @@
       const res = await fetch('/api/toggle_memory', { method: 'POST' }).then(r => r.json());
       document.getElementById('memVal').textContent = res.use_memory ? 'ON' : 'OFF';
       log(`Spatial Memory toggled ${res.use_memory ? 'ON' : 'OFF'}.`);
+    }
+
+    const MEM_MODES = ['soft_worldmem', 'cross_attn_only', 'hard_repaint'];
+    const MEM_LABELS = { soft_worldmem: 'Soft WorldMem', cross_attn_only: 'CrossAttn Only', hard_repaint: 'Hard RePaint' };
+    let memModeIdx = 0;
+    async function cycleMemoryMode() {
+      memModeIdx = (memModeIdx + 1) % MEM_MODES.length;
+      const mode = MEM_MODES[memModeIdx];
+      const res = await fetch('/api/memory_mode', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ mode })
+      }).then(r => r.json());
+      document.getElementById('memModeVal').textContent = res.memory_mode;
+      document.getElementById('memModeBtn').textContent = `Mode: ${MEM_LABELS[res.memory_mode] || res.memory_mode}`;
+      log(`Memory guidance mode switched to: ${res.memory_mode}`);
     }
 
     function toggleCanonView() {

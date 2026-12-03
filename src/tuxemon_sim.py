@@ -90,6 +90,7 @@ class PaperTownSimulator:
         viewport_h_native: int = 128,
         scale: int = 2,
         step_native: int = 4,
+        map_stack: Optional[List[str]] = None,
     ) -> None:
         self.assets_dir = assets_dir
         self.viewport_w_native = viewport_w_native
@@ -99,22 +100,25 @@ class PaperTownSimulator:
         self.viewport_h = viewport_h_native * scale
         self.step_native = step_native
 
-        tmx_path = os.path.join(assets_dir, "maps", "spyder_paper_town.tmx")
-        self._load_map(tmx_path)
+        if map_stack is None:
+            map_stack = ["spyder_paper_town.tmx"]
+        self.map_stack = list(map_stack)
+        tmx_paths = [os.path.join(assets_dir, "maps", m) for m in self.map_stack]
+        self._load_stitched_maps(tmx_paths)
         self._load_player_sprites(
             os.path.join(assets_dir, "sprites", "adventurer_overworld.png")
         )
         self._build_walkable_positions()
 
-    def _load_map(self, tmx_path: str) -> None:
+    def _load_single_map(self, tmx_path: str) -> Tuple[np.ndarray, np.ndarray, np.ndarray, int, int, int, int]:
         tree = ET.parse(tmx_path)
         root = tree.getroot()
-        self.map_tiles_w = int(root.attrib["width"])
-        self.map_tiles_h = int(root.attrib["height"])
-        self.tile_w = int(root.attrib["tilewidth"])
-        self.tile_h = int(root.attrib["tileheight"])
-        self.map_w = self.map_tiles_w * self.tile_w
-        self.map_h = self.map_tiles_h * self.tile_h
+        map_tiles_w = int(root.attrib["width"])
+        map_tiles_h = int(root.attrib["height"])
+        tile_w = int(root.attrib["tilewidth"])
+        tile_h = int(root.attrib["tileheight"])
+        map_w = map_tiles_w * tile_w
+        map_h = map_tiles_h * tile_h
 
         # Load tilesets sorted by descending firstgid for lookup + per-tile enter_from collision metadata
         tilesets = []
@@ -127,7 +131,7 @@ class PaperTownSimulator:
             img_name = os.path.basename(img_el.attrib["source"])
             img_path = os.path.join(self.assets_dir, "tilesets", img_name)
             sheet = np.array(Image.open(img_path).convert("RGBA"))
-            columns = int(ts_root.attrib.get("columns", sheet.shape[1] // self.tile_w))
+            columns = int(ts_root.attrib.get("columns", sheet.shape[1] // tile_w))
             tile_props: Dict[int, Dict[str, str]] = {}
             for tile_el in ts_root.findall("tile"):
                 tid = int(tile_el.attrib["id"])
@@ -150,8 +154,8 @@ class PaperTownSimulator:
                 if gid >= firstgid:
                     lid = gid - firstgid
                     r, c = divmod(lid, cols)
-                    y0, x0 = r * self.tile_h, c * self.tile_w
-                    tile = sheet[y0 : y0 + self.tile_h, x0 : x0 + self.tile_w]
+                    y0, x0 = r * tile_h, c * tile_w
+                    tile = sheet[y0 : y0 + tile_h, x0 : x0 + tile_w]
                     if fd:
                         tile = np.transpose(tile, (1, 0, 2))
                     if fh:
@@ -161,12 +165,11 @@ class PaperTownSimulator:
                     return tile, tile_props.get(lid, {}), tsx_name
             return None, {}, ""
 
-        # Composite ground layers (1..4) and above-player layer (5)
-        ground = np.zeros((self.map_h, self.map_w, 4), dtype=np.uint8)
+        ground = np.zeros((map_h, map_w, 4), dtype=np.uint8)
         ground[..., 3] = 255
-        above = np.zeros((self.map_h, self.map_w, 4), dtype=np.uint8)
-        tile_blocked = np.zeros((self.map_tiles_h, self.map_tiles_w), dtype=bool)
-        tile_has_bridge = np.zeros((self.map_tiles_h, self.map_tiles_w), dtype=bool)
+        above = np.zeros((map_h, map_w, 4), dtype=np.uint8)
+        tile_blocked = np.zeros((map_tiles_h, map_tiles_w), dtype=bool)
+        tile_has_bridge = np.zeros((map_tiles_h, map_tiles_w), dtype=bool)
 
         for layer in root.findall("layer"):
             name = layer.attrib.get("name", "")
@@ -175,18 +178,16 @@ class PaperTownSimulator:
             raw = base64.b64decode(data_el.text.strip())
             if data_el.attrib.get("compression") == "zlib":
                 raw = zlib.decompress(raw)
-            gids = struct.unpack(f"<{self.map_tiles_w * self.map_tiles_h}I", raw)
+            gids = struct.unpack(f"<{map_tiles_w * map_tiles_h}I", raw)
             target = above if is_above else ground
 
             for idx, raw_gid in enumerate(gids):
                 tile, props, tsx_name = decode_tile(raw_gid)
                 if tile is None:
                     continue
-                ty, tx = divmod(idx, self.map_tiles_w)
-                y0, x0 = ty * self.tile_h, tx * self.tile_w
+                ty, tx = divmod(idx, map_tiles_w)
+                y0, x0 = ty * tile_h, tx * tile_w
 
-                # Check tile-level Tuxemon collision rules across all layers
-                # Bridges (core_city_and_country) sit over water and remain walkable
                 if "city_and_country" in tsx_name and "enter_from" in props:
                     dirs = {d.strip() for d in props["enter_from"].split(",") if d.strip()}
                     if "up" in dirs and "down" in dirs:
@@ -201,36 +202,28 @@ class PaperTownSimulator:
                 elif "water" in tsx_name:
                     tile_blocked[ty, tx] = True
 
-                # Alpha-composite tile onto target
                 alpha = tile[..., 3:4].astype(np.float32) / 255.0
                 if target is ground:
-                    dst = target[y0 : y0 + self.tile_h, x0 : x0 + self.tile_w, :3].astype(np.float32)
+                    dst = target[y0 : y0 + tile_h, x0 : x0 + tile_w, :3].astype(np.float32)
                     src = tile[..., :3].astype(np.float32)
-                    target[y0 : y0 + self.tile_h, x0 : x0 + self.tile_w, :3] = np.clip(
+                    target[y0 : y0 + tile_h, x0 : x0 + tile_w, :3] = np.clip(
                         src * alpha + dst * (1.0 - alpha), 0, 255
                     ).astype(np.uint8)
                 else:
-                    dst_a = target[y0 : y0 + self.tile_h, x0 : x0 + self.tile_w, 3:4].astype(np.float32) / 255.0
+                    dst_a = target[y0 : y0 + tile_h, x0 : x0 + tile_w, 3:4].astype(np.float32) / 255.0
                     out_a = alpha + dst_a * (1.0 - alpha)
-                    dst_rgb = target[y0 : y0 + self.tile_h, x0 : x0 + self.tile_w, :3].astype(np.float32)
+                    dst_rgb = target[y0 : y0 + tile_h, x0 : x0 + tile_w, :3].astype(np.float32)
                     src_rgb = tile[..., :3].astype(np.float32)
                     safe_a = np.where(out_a > 1e-6, out_a, 1.0)
                     out_rgb = (src_rgb * alpha + dst_rgb * dst_a * (1.0 - alpha)) / safe_a
-                    target[y0 : y0 + self.tile_h, x0 : x0 + self.tile_w, :3] = np.clip(out_rgb, 0, 255).astype(np.uint8)
-                    target[y0 : y0 + self.tile_h, x0 : x0 + self.tile_w, 3:4] = np.clip(out_a * 255.0, 0, 255).astype(np.uint8)
+                    target[y0 : y0 + tile_h, x0 : x0 + tile_w, :3] = np.clip(out_rgb, 0, 255).astype(np.uint8)
+                    target[y0 : y0 + tile_h, x0 : x0 + tile_w, 3:4] = np.clip(out_a * 255.0, 0, 255).astype(np.uint8)
 
-        self.ground_rgb = ground[..., :3].copy()  # (320, 640, 3) uint8
-        self.above_rgba = above.copy()  # (320, 640, 4) uint8
-
-        # Build pixel-level collision mask from both tile properties and explicit Collision objects
-        self.collision_mask = np.zeros((self.map_h, self.map_w), dtype=bool)
-        for ty in range(self.map_tiles_h):
-            for tx in range(self.map_tiles_w):
+        col = np.zeros((map_h, map_w), dtype=bool)
+        for ty in range(map_tiles_h):
+            for tx in range(map_tiles_w):
                 if tile_blocked[ty, tx] and not tile_has_bridge[ty, tx]:
-                    self.collision_mask[
-                        ty * self.tile_h : (ty + 1) * self.tile_h,
-                        tx * self.tile_w : (tx + 1) * self.tile_w,
-                    ] = True
+                    col[ty * tile_h : (ty + 1) * tile_h, tx * tile_w : (tx + 1) * tile_w] = True
 
         for og in root.findall("objectgroup"):
             if og.attrib.get("name", "").lower() == "collisions":
@@ -240,14 +233,47 @@ class PaperTownSimulator:
                     w = int(round(float(obj.attrib.get("width", 16))))
                     h = int(round(float(obj.attrib.get("height", 16))))
                     x0, y0 = max(0, x), max(0, y)
-                    x1, y1 = min(self.map_w, x + w), min(self.map_h, y + h)
-                    self.collision_mask[y0:y1, x0:x1] = True
+                    x1, y1 = min(map_w, x + w), min(map_h, y + h)
+                    col[y0:y1, x0:x1] = True
 
-        # Keep player inside outer border
+        return ground[..., :3].copy(), above.copy(), col, map_tiles_w, map_tiles_h, tile_w, tile_h
+
+    def _load_stitched_maps(self, tmx_paths: List[str]) -> None:
+        """Stitch one or more vertically adjacent Tuxemon maps into one seamless continuous world."""
+        grounds, aboves, cols = [], [], []
+        self.zone_y_ranges: List[Tuple[str, int, int]] = []
+        y_off_tiles = 0
+        for p in tmx_paths:
+            g, a, c, tw_n, th_n, tw, th = self._load_single_map(p)
+            grounds.append(g)
+            aboves.append(a)
+            cols.append(c)
+            self.zone_y_ranges.append((os.path.basename(p), y_off_tiles, y_off_tiles + th_n))
+            y_off_tiles += th_n
+            self.map_tiles_w = tw_n
+            self.tile_w = tw
+            self.tile_h = th
+
+        self.map_tiles_h = y_off_tiles
+        self.map_w = self.map_tiles_w * self.tile_w
+        self.map_h = self.map_tiles_h * self.tile_h
+        self.ground_rgb = np.concatenate(grounds, axis=0)
+        self.above_rgba = np.concatenate(aboves, axis=0)
+        self.collision_mask = np.concatenate(cols, axis=0)
+
+        # Keep player inside the OUTER world border only (internal map-to-map roads stay 100% seamless & walkable!)
         self.collision_mask[: self.tile_h, :] = True
         self.collision_mask[self.map_h - self.tile_h :, :] = True
         self.collision_mask[:, : self.tile_w] = True
         self.collision_mask[:, self.map_w - self.tile_w :] = True
+
+        # Default spawn: Paper Town central road (always the bottom zone if Paper Town is stacked!)
+        paper_y0 = 0
+        for name, zy0, _ in self.zone_y_ranges:
+            if "paper_town" in name:
+                paper_y0 = zy0
+                break
+        self.default_spawn_tile = (14, paper_y0 + 9)
 
     def _load_player_sprites(self, sprite_path: str) -> None:
         sheet = np.array(Image.open(sprite_path).convert("RGBA"))
@@ -258,9 +284,8 @@ class PaperTownSimulator:
                 self.sprites[(row, col)] = sheet[row * 32 : (row + 1) * 32, col * 16 : (col + 1) * 16].copy()
 
     def _build_walkable_positions(self) -> None:
-        """Precompute valid tile-aligned spawn positions reachable from Paper Town main road."""
-        # BFS from central road tile (14, 9) so unreachable fenced enclosures are excluded
-        start = (14, 9)
+        """Precompute valid tile-aligned spawn positions reachable via BFS from Paper Town main road."""
+        start = self.default_spawn_tile
         visited = set()
         queue = [start]
         visited.add(start)
@@ -293,8 +318,8 @@ class PaperTownSimulator:
     def reset(self, x: Optional[int] = None, y: Optional[int] = None, facing: int = FACING_DOWN, rng: Optional[np.random.Generator] = None) -> SimState:
         if x is None or y is None:
             if rng is None:
-                # Default central town road spawn near houses
-                x, y = 14 * self.tile_w, 9 * self.tile_h
+                # Default central Paper Town road spawn near houses
+                x, y = self.default_spawn_tile[0] * self.tile_w, self.default_spawn_tile[1] * self.tile_h
                 if self.collides(x, y):
                     x, y = self.walkable_spawns[len(self.walkable_spawns) // 2]
             else:

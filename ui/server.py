@@ -72,6 +72,15 @@ class StyleReq(BaseModel):
     strength: float = 0.72
 
 
+class ArchReq(BaseModel):
+    prompt: str
+    seed: int = 42
+
+
+class MemModeReq(BaseModel):
+    mode: str = "soft_worldmem"
+
+
 @app.get("/")
 async def index():
     return FileResponse(project_path('ui/index.html'))
@@ -90,7 +99,9 @@ async def api_reset(req: ResetReq):
                 "latency_ms": res["latency_ms"],
                 "fps": res["fps"],
                 "cam_pos": list(res["cam_pos"]),
+                "active_arch": res.get("active_arch", "original"),
                 "active_style": res["active_style"],
+                "worldmem_attn": res.get("worldmem_attn", False),
                 "use_memory": req.use_memory,
                 "edits": [],
             }
@@ -110,6 +121,7 @@ async def api_step(req: StepReq):
             "fps": res["fps"],
             "cam_pos": list(res["cam_pos"]),
             "moved": res["moved"],
+            "active_arch": res.get("active_arch", "original"),
             "active_style": res["active_style"],
             "num_edits": res["num_edits"],
         }
@@ -145,6 +157,25 @@ async def api_edit(req: EditReq):
         )
 
 
+@app.post("/api/arch")
+async def api_arch(req: ArchReq):
+    """Knob 1: Instant 4-step generative World Architecture transformation (Modern / Medieval / Edo / Cyberpunk)."""
+    async with engine_lock:
+        res = await asyncio.to_thread(engine.set_world_architecture, req.prompt, req.seed)
+        if recording_active:
+            for _ in range(10):
+                recorded_frames.append(res["frame"].copy())
+        return JSONResponse(
+            {
+                "frame": encode_frame_b64(res["frame"]),
+                "canon_frame": encode_frame_b64(res["canon_frame"]),
+                "active_arch": res["active_arch"],
+                "active_style": res["active_style"],
+                "switch_sec": res["switch_sec"],
+            }
+        )
+
+
 @app.post("/api/style")
 async def api_style(req: StyleReq):
     async with engine_lock:
@@ -156,6 +187,7 @@ async def api_style(req: StyleReq):
             {
                 "frame": encode_frame_b64(res["frame"]),
                 "canon_frame": encode_frame_b64(res["canon_frame"]),
+                "active_arch": res.get("active_arch", engine.active_arch),
                 "active_style": res["active_style"],
                 "switch_sec": res["switch_sec"],
                 "reused": res.get("reused", False),
@@ -167,7 +199,17 @@ async def api_style(req: StyleReq):
 async def api_toggle_memory():
     async with engine_lock:
         engine.use_memory = not engine.use_memory
-        return JSONResponse({"use_memory": engine.use_memory})
+        return JSONResponse({"use_memory": engine.use_memory, "memory_mode": engine.memory_mode})
+
+
+@app.post("/api/memory_mode")
+async def api_memory_mode(req: MemModeReq):
+    """Switch live memory guidance mode: 'soft_worldmem' | 'cross_attn_only' | 'hard_repaint'."""
+    valid = ("soft_worldmem", "cross_attn_only", "hard_repaint")
+    mode = req.mode if req.mode in valid else "soft_worldmem"
+    async with engine_lock:
+        engine.memory_mode = mode
+        return JSONResponse({"memory_mode": engine.memory_mode, "use_memory": engine.use_memory})
 
 
 @app.post("/api/record/start")
@@ -222,6 +264,7 @@ async def ws_endpoint(ws: WebSocket):
                     "fps": res["fps"],
                     "cam_pos": list(res["cam_pos"]),
                     "moved": res["moved"],
+                    "active_arch": res.get("active_arch", "original"),
                     "active_style": res["active_style"],
                     "num_edits": res["num_edits"],
                 }

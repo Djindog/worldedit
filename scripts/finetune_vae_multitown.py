@@ -42,11 +42,17 @@ def main() -> None:
     ckpt_path = project_path('checkpoints/vae_decoder_pixelart/decoder_fp16.pt')
     backup_path = project_path('checkpoints/vae_decoder_pixelart/decoder_fp16_papertown_only.pt')
 
-    # Load Paper Town RGB frames (2,400 x 256x384)
-    pt_data = np.load(project_path('data/papertown_dataset/vae_finetune_frames.npz'))
+    # Load primary world RGB frames (3-zone expanded world if present, else Paper Town)
+    default_frames = (
+        project_path("data/expanded_world_dataset/vae_finetune_frames.npz")
+        if os.path.exists(project_path("data/expanded_world_dataset/vae_finetune_frames.npz"))
+        else project_path("data/papertown_dataset/vae_finetune_frames.npz")
+    )
+    frames_path = os.environ.get("VAE_PRIMARY_FRAMES", default_frames)
+    pt_data = np.load(frames_path)
     pt_key = list(pt_data.keys())[0]
     pt_frames = pt_data[pt_key]  # (M, 256, 384, 3) uint8
-    print(f"Loaded Paper Town frames: {pt_frames.shape}")
+    print(f"Loaded primary world frames from {frames_path}: {pt_frames.shape}")
 
     # Load 9-town Tuxemon rendered crops (544 x 512x512 -> resize to 256x256 exact 2x pixel scale!)
     mt_dir = project_path('data/sdxl_ortho_lora_dataset')

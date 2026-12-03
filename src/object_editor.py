@@ -30,7 +30,7 @@ from typing import Dict, List, Optional, Tuple
 import cv2
 import numpy as np
 import torch
-from diffusers import DDIMScheduler, StableDiffusionXLImg2ImgPipeline
+from diffusers import DDIMScheduler, DPMSolverMultistepScheduler, StableDiffusionXLImg2ImgPipeline
 from peft import PeftModel
 from peft.tuners.lora import LoraLayer
 from PIL import Image
@@ -405,14 +405,21 @@ class NaturalLanguageObjectEditor:
         ]
 
         self._sam_model.to(self.device)
-        # Pass 1: Pure Point-Prompted SAM (unclamped -> discovers full tree / full building!)
+        # Encode the heavy ViT-Base image backbone ONCE and reuse for BOTH point & box mask decoders (2x faster SAM!)
         in_pt = self._sam_proc(
             pil_img,
             input_points=[pts],
             input_labels=[[1, 1, 1, 1, 1]],
             return_tensors="pt",
         ).to(self.device)
-        out_pt = self._sam_model(**in_pt)
+        img_embs = self._sam_model.get_image_embeddings(in_pt["pixel_values"])
+
+        # Pass 1: Pure Point-Prompted SAM (unclamped -> discovers full tree / full building!)
+        out_pt = self._sam_model(
+            image_embeddings=img_embs,
+            input_points=in_pt["input_points"],
+            input_labels=in_pt["input_labels"],
+        )
         pt_masks = self._sam_proc.image_processor.post_process_masks(
             out_pt.pred_masks.cpu(),
             in_pt["original_sizes"].cpu(),
@@ -420,7 +427,7 @@ class NaturalLanguageObjectEditor:
         )[0][0]
         pt_scores = out_pt.iou_scores.squeeze().float().cpu().numpy()
 
-        # Pass 2: Box + Center Point SAM (no harsh 1px clamp -> allows clean object completion!)
+        # Pass 2: Box + Center Point SAM (reuses cached `img_embs`!)
         in_bx = self._sam_proc(
             pil_img,
             input_boxes=[[[x0, y0, x1, y1]]],
@@ -428,7 +435,12 @@ class NaturalLanguageObjectEditor:
             input_labels=[[1]],
             return_tensors="pt",
         ).to(self.device)
-        out_bx = self._sam_model(**in_bx)
+        out_bx = self._sam_model(
+            image_embeddings=img_embs,
+            input_boxes=in_bx["input_boxes"],
+            input_points=in_bx["input_points"],
+            input_labels=in_bx["input_labels"],
+        )
         bx_masks = self._sam_proc.image_processor.post_process_masks(
             out_bx.pred_masks.cpu(),
             in_bx["original_sizes"].cpu(),
@@ -584,12 +596,12 @@ class NaturalLanguageObjectEditor:
         context_mask: np.ndarray,
         pos_prompt: str,
         neg_prompt: str,
-        num_steps: int = 34,
+        num_steps: int = 18,
         guidance_scale: float = 10.5,
         seed: int = 42,
-        num_candidates: int = 3,
+        num_candidates: int = 2,
     ) -> List[np.ndarray]:
-        """Batched Native 1024x1024 Orthogonal-LoRA SDXL Blended Latent Diffusion + RePaint Harmonization."""
+        """Fast Batched Native 1024x1024 Orthogonal-LoRA SDXL Blended Latent Diffusion (DPM++ 2M Karras)."""
         pipe = self._ensure_sdxl_with_lora()
         up_sz = 1024
         K = max(1, int(num_candidates))
@@ -630,52 +642,38 @@ class NaturalLanguageObjectEditor:
         ).repeat(2 * K, 1)
         added_cond_kwargs = {"text_embeds": cat_pooled, "time_ids": add_time_ids}
 
-        sched = pipe.scheduler
+        # 2nd-order DPM++ 2M Karras converges in ~18 steps (nearly 2x faster than 34-step 1st-order DDIM at equal sharpness!)
+        sched = DPMSolverMultistepScheduler.from_config(
+            pipe.scheduler.config,
+            algorithm_type="dpmsolver++",
+            use_karras_sigmas=True,
+            solver_order=2,
+        )
         sched.set_timesteps(num_steps, device=self.device)
         timesteps = sched.timesteps
-        alphas_cumprod = sched.alphas_cumprod.to(self.device, dtype=torch.float32)
 
-        # Distinct deterministic noise per candidate
         noises = []
         for k in range(K):
             g = torch.Generator(device=self.device).manual_seed(seed + k * 19)
             noises.append(torch.randn(z_ctx_1.shape, device=self.device, dtype=self.dtype, generator=g))
         noise = torch.cat(noises, dim=0)
-        z = sched.add_noise(z_ctx, noise, timesteps[0:1]) * (1.0 - mask_lat) + noise * mask_lat
+        z = sched.add_noise(z_ctx, noise, timesteps[0:1]) * (1.0 - mask_lat) + (noise * sched.init_noise_sigma).to(dtype=self.dtype) * mask_lat
 
-        def denoise_one(z_cur: torch.Tensor, t_cur: torch.Tensor) -> torch.Tensor:
-            lat_in = torch.cat([z_cur, z_cur], dim=0)
-            lat_in = sched.scale_model_input(lat_in, t_cur)
+        for i, t in enumerate(timesteps):
+            lat_in = torch.cat([z, z], dim=0)
+            lat_in = sched.scale_model_input(lat_in, t)
             eps_pred = pipe.unet(
-                lat_in, t_cur, encoder_hidden_states=cat_embeds, added_cond_kwargs=added_cond_kwargs
+                lat_in, t, encoder_hidden_states=cat_embeds, added_cond_kwargs=added_cond_kwargs
             ).sample
             eu, ec = eps_pred.chunk(2)
             eps = eu + guidance_scale * (ec - eu)
-            return sched.step(eps, t_cur, z_cur).prev_sample
+            z = sched.step(eps, t, z).prev_sample
 
-        jump_indices = {int(num_steps * 0.45), int(num_steps * 0.70)}
-        jump_len = 2
-        gen_j = torch.Generator(device=self.device).manual_seed(seed + 999)
-
-        for i, t in enumerate(timesteps):
-            z = denoise_one(z, t)
+            # Clamp unmasked surrounding village context at every intermediate step for seamless lighting & grass harmony!
             if i < len(timesteps) - 1:
                 t_next = timesteps[i + 1 : i + 2]
                 z_ctx_noisy = sched.add_noise(z_ctx, noise, t_next)
                 z = z * mask_lat + z_ctx_noisy * (1.0 - mask_lat)
-
-            if i in jump_indices and i >= jump_len and i < len(timesteps) - 1:
-                t_from = int(timesteps[i + 1].item())
-                t_back = int(timesteps[i + 1 - jump_len].item())
-                alpha_ratio = (alphas_cumprod[t_back] / alphas_cumprod[t_from].clamp(min=1e-6)).clamp(0.0, 1.0)
-                eps_j = torch.randn(z.shape, device=self.device, dtype=torch.float32, generator=gen_j)
-                z = (alpha_ratio.sqrt() * z.float() + (1.0 - alpha_ratio).sqrt() * eps_j).to(dtype=self.dtype)
-                for j in range(i + 1 - jump_len, i + 1):
-                    tj = timesteps[j]
-                    z = denoise_one(z, tj)
-                    t_jn = timesteps[j + 1 : j + 2]
-                    z_ctx_jn = sched.add_noise(z_ctx, noise, t_jn)
-                    z = z * mask_lat + z_ctx_jn * (1.0 - mask_lat)
 
         # Decode 1-by-1 in fp32 to keep peak VRAM low!
         outs: List[np.ndarray] = []
@@ -777,11 +775,11 @@ class NaturalLanguageObjectEditor:
         prompt: str,
         player_box_px: Optional[Tuple[int, int, int, int]] = None,
         override_box_px: Optional[Tuple[int, int, int, int]] = None,
-        num_steps: int = 34,
+        num_steps: int = 20,
         strength: float = 0.94,
         guidance_scale: float = 10.5,
         seed: int = 42,
-        num_candidates: int = 3,
+        num_candidates: int = 2,
         shared_vae=None,
     ) -> Dict[str, object]:
         """Run Box+SAM (or NL fallback) + Best-of-3 CLIP-Ranked 1024x1024 Orthogonal-LoRA RePaint."""

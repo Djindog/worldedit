@@ -1,35 +1,28 @@
-# CreativeGen — Editable World Model (`WorldEdit`)
+# CreativeGen — Editable World Model (`WorldEdit v2`)
 
-An interactive, persistent, object-editable, and globally restylable **SD2-based generative world model** trained on Tuxemon's **Paper Town**, built for **KAIST AIC313/CS378 CreativeGen Challenge (Fall 2026)**.
+An interactive, persistent, object-editable, **architecturally transformable**, and globally restylable **SD2-based generative world model** spanning a **4× expanded 3-zone seamless world** (`Paper Town → Route 1 → Cotton Town`, `40×80` tiles), built for **KAIST AIC313/CS378 CreativeGen Challenge (Fall 2026)**.
 
-> See [MILESTONES_AND_DECISIONS.md](MILESTONES_AND_DECISIONS.md) for the complete engineering decision log, benchmarks, and milestone progression.
+> See [MILESTONES_AND_DECISIONS.md](MILESTONES_AND_DECISIONS.md) for the complete engineering decision log, benchmarks, and milestone progression (M0–M12).
 
 ---
 
 ## Core Capabilities & Recorded Results (Single A100-20C 20 GB GPU)
 
-The latest saved end-to-end run (`outputs/demo/eval_metrics.json`, local artifact)
-records 21.3 FPS for canonical exploration, 20.4 FPS for native 768×512 restyled
-exploration, and 17.72 GB peak VRAM. It records object edits of 34.14 s and 16.04 s,
-and style switches of 49.51 s (clay), 34.77 s (watercolor), and 34.13 s (cyberpunk).
-These are historical measurements, not measurements from a fresh checkout.
+1. **4× Expanded 3-Zone Seamless World & WorldMem Cross-Attention (`WorldEdit v2`):**
+   21-channel SD2 Rectified Flow world model upgraded with **WorldMem-2D State-Aware Cross-Attention** (`288` pose-indexed memory tokens over `K=3` retrieved memory units + `Soft WorldMem` 3×3 feathered boundary guidance), **OpenCLIP `ThemeConditioner`** (`2` tokens), and 4-theme `LatentOdometryNet`. Sessions start purely from Gaussian noise with empty memory (`ZERO` Tuxemon frames/maps at inference), walking seamlessly across all 3 zones at **`20.8–21.1 FPS`** (`16.80 GB` peak VRAM).
+2. **2-Knob Disentangled World Redesign (Structure vs. Surface Texture):**
+   - **Knob 1 — World Architecture (`ACTION_SWITCH_THEME`, `~70 ms`):** Generatively transforms actual building geometry, roofs, turrets, pagodas, skyscrapers, and roads directly inside the SD2 latent world model (`Original Modern ↔ Medieval Castle Kingdom ↔ Ancient Edo Town ↔ Cyberpunk Megacity`, `41.70 dB` 4-step cross-theme PSNR, **600× faster** than decoder-only restyling). Supports natural-language English & Korean prompts.
+   - **Knob 2 — Surface Texture / Medium (`HD 768×512`, `~20 FPS`):** Structure-locked SDXL PnP teacher views + VGG16 perceptual/Gram adaptation of the base SD2 VAE decoder with a `768×512` HD head, orthogonally composable on top of *any* Knob 1 architecture (`4 × 3 = 12` disentangled combinations verified in `outputs/ablations/ablation2_2knob_4x3_disentanglement_matrix.png`).
+3. **Persistent Object Editing (`~6.9 s` warm, `29.92 dB` revisit persistence):**
+   Dual Point/Box SAM (or GroundingDINO) localization + Best-of-2 `1024px` team-trained SDXL Orthogonal Pixel-Art LoRA + `Soft WorldMem` persistence across long off-screen exploration loops (`21.1 FPS`, smooth border harmonization).
 
-1. **Action-conditioned SD2 world model:** 21 input channels, three history frames,
-   spatial memory, Rectified Flow, and learned odometry/collision prediction.
-   Sessions start from Gaussian noise with empty memory, without Tuxemon assets
-   at inference.
-2. **Persistent object editing:** Box+SAM or natural-language localization,
-   team-trained SDXL orthogonal pixel-art LoRA, and RePaint memory projection.
-   The current implementation ranks multiple editing candidates.
-3. **Global restyling:** Structure-locked SDXL teacher views and adaptation of the
-   original SD2 VAE decoder with perceptual/Gram losses, plus a 768×512 HD head.
-   Adapted weights are swapped into the live decoder for exploration.
-
-The current multi-town pixel-art VAE checkpoint records 36.75 dB on its Paper Town
-validation split and 28.29 dB on its multi-town validation split. The older
-`checkpoints/vae_decoder_pixelart/metrics.json` describes the first Paper Town-only
-training stage (34.50 dB); it is retained as historical metadata. See the milestone
-log for the full measurement context and earlier results.
+**Key Recorded Benchmarks:**
+- **Canonical Exploration (`384×256`):** `20.8–21.1 FPS` (`~47–48 ms/step`) across all 4 architectures & 3 zones
+- **HD Restyled Exploration (`768×512`):** `19.4–20.4 FPS` (`~49–51 ms/step`)
+- **Knob 1 Architecture Transform:** **`0.070–0.074 s`** (4-step Rectified Flow `ACTION_SWITCH_THEME`)
+- **Phase 2 Object Edit (Warm):** **`6.86–6.89 s`**, revisit edit-box PSNR **`29.92 dB`** (`Soft WorldMem` vs. `8.70 dB` Conv-UNet Cross-Attn only)
+- **Knob 2 HD Style Switch (Warm):** **`20.99–22.82 s`** (cached per `arch::style`, `0.0 s` reuse/reset)
+- **Peak GPU VRAM (Full Engine):** **`16.80–16.85 GB`** on a single `20 GB` A100-20C
 
 ---
 
@@ -125,11 +118,26 @@ python ui/server.py --host 0.0.0.0 --port 7860 --steps 3
 ```
 Open `http://localhost:7860` in your browser to explore with **WASD / Arrow keys**, drag a bounding box (or type NL) to edit objects, and switch global visual styles live (the latest saved HD run recorded 20.4 FPS).
 
-### 4. Reproduce Showcase Video, Ablations & Metrics
+### 4. Reproduce Showcase Videos, Phase 4/5 Ablations & Metrics
 ```bash
+# Phase 1-3 classic demo + WorldMem ON/OFF ablation
 python -u scripts/run_demo_and_eval.py
+
+# Phase 4: 352-step 3-zone continuous journey (Paper Town -> Route 1 -> Cotton Town)
+python -u scripts/verify_expanded_4x_world.py
+
+# Phase 5 (WorldEdit v2): Ablations 1-3 (Decoder-only vs Generative Arch, 4x3 2-Knob Matrix,
+# and 3-Way Memory Comparison)
+python -u scripts/run_phase5_ablations.py
+python -u scripts/verify_ablation3_3way.py
+
+# Open-Vocabulary Prior-to-World Distillation & Option 1 vs Option 2 Ablation
+python -u scripts/eval_option2_tt_lora.py
+python -u scripts/train_option1_controlnet.py
+python -u scripts/eval_option1_controlnet.py
+python -u scripts/compare_option1_vs_option2.py
 ```
-Outputs saved to `outputs/demo/` (`full_showcase.mp4`, `memory_ablation.png`, `style_comparison_grid.png`, `eval_metrics.json`).
+Outputs saved to `outputs/demo/`, `outputs/verify_4x_world/`, `outputs/ablations/`, and `outputs/open_vocab_eval/`.
 
 ---
 

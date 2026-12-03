@@ -62,8 +62,6 @@ def main() -> None:
             lookahead_fn=engine._generate_self_lookahead_views,
             seed=42,
             strength=strength,
-            adapt_steps=adapt_steps,
-            adapt_lr=adapt_lr,
             force_rebuild=True,
         )
         engine._activate_active_style_decoder()

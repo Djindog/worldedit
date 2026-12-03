@@ -43,8 +43,8 @@ class SpatialMemoryBank:
         self,
         latent_h: int = 32,
         latent_w: int = 48,
-        canvas_h: int = 256,
-        canvas_w: int = 320,
+        canvas_h: int = 768,
+        canvas_w: int = 512,
         device: torch.device = torch.device("cuda"),
         dtype: torch.dtype = torch.float16,
     ) -> None:
@@ -86,6 +86,97 @@ class SpatialMemoryBank:
 
         self.edits: List[EditRecord] = []
         self._next_edit_id = 1
+        self.has_arch_anchor: bool = False
+        # WorldMem-2D dynamic keyframe & edit unit pool for State-Aware Cross-Attention retrieval!
+        self.memory_units: List[dict] = []
+        self._last_kf_cam: Optional[Tuple[int, int]] = None
+
+    def record_memory_unit(
+        self,
+        z_frame: torch.Tensor,
+        is_edit: bool = False,
+        edit_mask_lat: Optional[torch.Tensor] = None,
+        min_cam_dist: int = 6,
+        max_units: int = 64,
+    ) -> None:
+        """Record a self-generated keyframe or Phase 2 edited frame into the WorldMem unit pool."""
+        cur_pos = (self.cam_x, self.cam_y)
+        if (not is_edit) and self._last_kf_cam is not None:
+            dist = abs(cur_pos[0] - self._last_kf_cam[0]) + abs(cur_pos[1] - self._last_kf_cam[1])
+            if dist < min_cam_dist:
+                return
+
+        z_clean = z_frame.detach().squeeze(0).to(device=self.device, dtype=self.dtype).clone()
+        # Mask out player sprite box in non-edit keyframes so past player silhouettes never ghost!
+        if not is_edit:
+            py0, px0, py1, px1 = self._player_box_in_viewport(pad=1)
+            m_ed = torch.zeros((1, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype)
+            # Lightly zero player center only if canvas has valid background underneath; else leave z_clean
+            cy, cx = self.cam_y, self.cam_x
+            bg_v = self.valid[:, cy + py0 : cy + py1, cx + px0 : cx + px1]
+            bg_c = self.canvas[:, cy + py0 : cy + py1, cx + px0 : cx + px1]
+            z_clean[:, py0:py1, px0:px1] = torch.where(bg_v > 0.5, bg_c, z_clean[:, py0:py1, px0:px1])
+        else:
+            if edit_mask_lat is not None:
+                m_ed = edit_mask_lat.detach().reshape(1, self.latent_h, self.latent_w).to(device=self.device, dtype=self.dtype)
+            else:
+                m_ed = torch.ones((1, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype)
+
+        self.memory_units.append(
+            {
+                "z": z_clean,
+                "edit_mask": m_ed,
+                "cam_x": self.cam_x,
+                "cam_y": self.cam_y,
+                "is_edit": bool(is_edit),
+                "step_idx": len(self.memory_units),
+            }
+        )
+        if not is_edit:
+            self._last_kf_cam = cur_pos
+
+        # Evict oldest non-edit keyframes if pool exceeds max_units (NEVER evict edited units!)
+        if len(self.memory_units) > max_units:
+            for idx, u in enumerate(self.memory_units):
+                if not u["is_edit"]:
+                    self.memory_units.pop(idx)
+                    break
+
+    def query_memory_units(
+        self, max_k: int = 3
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Dynamically retrieve top-K overlapping Memory Units (prioritizing Phase 2 edits!) for WorldMem Cross-Attention."""
+        lh, lw = self.latent_h, self.latent_w
+        mem_z = torch.zeros((1, max_k, 4, lh, lw), device=self.device, dtype=self.dtype)
+        mem_em = torch.zeros((1, max_k, 1, lh, lw), device=self.device, dtype=self.dtype)
+        mem_xy = torch.zeros((1, max_k, 2), device=self.device, dtype=torch.float32)
+        mem_v = torch.zeros((1, max_k), device=self.device, dtype=self.dtype)
+
+        if not self.memory_units:
+            return mem_z, mem_em, mem_xy, mem_v
+
+        scored = []
+        for u in self.memory_units:
+            dx = u["cam_x"] - self.cam_x
+            dy = u["cam_y"] - self.cam_y
+            ov_w = max(0, lw - abs(dx))
+            ov_h = max(0, lh - abs(dy))
+            ov_frac = (ov_w * ov_h) / float(lh * lw)
+            if ov_frac <= 0.04:
+                continue
+            # Edit units overlapping FOV ALWAYS take priority!
+            score = ov_frac + (10.0 if u["is_edit"] else 0.0) + 0.001 * u["step_idx"]
+            scored.append((score, dx, dy, u))
+
+        scored.sort(key=lambda item: item[0], reverse=True)
+        for slot, (_, dx, dy, u) in enumerate(scored[:max_k]):
+            mem_z[0, slot] = u["z"]
+            mem_em[0, slot] = u["edit_mask"]
+            mem_xy[0, slot, 0] = float(dx)
+            mem_xy[0, slot, 1] = float(dy)
+            mem_v[0, slot] = 1.0
+
+        return mem_z, mem_em, mem_xy, mem_v
 
     def _player_box_in_viewport(self, pad: int = 1) -> Tuple[int, int, int, int]:
         y0 = max(0, self.player_vy - pad)
@@ -172,6 +263,9 @@ class SpatialMemoryBank:
         if rgb_frame is not None:
             self._write_rgb(rgb_frame, write_mask_lat=can_write.squeeze(0).cpu())
 
+        # Record spaced keyframes into the WorldMem State-Aware Cross-Attention pool
+        self.record_memory_unit(z_frame, is_edit=False)
+
     def write_edit(
         self,
         z_edited: torch.Tensor,
@@ -215,6 +309,8 @@ class SpatialMemoryBank:
         )
         self._next_edit_id += 1
         self.edits.append(rec)
+        # Always register edited frame as a high-priority WorldMem Cross-Attention memory unit!
+        self.record_memory_unit(z_edited, is_edit=True, edit_mask_lat=m.to(dtype=self.dtype))
         return rec
 
     def _write_rgb(self, rgb_frame: torch.Tensor, write_mask_lat: torch.Tensor, force: bool = False) -> None:
@@ -325,3 +421,91 @@ def build_training_memory_view(
     z_mem[:, py0:py1, px0:px1] = 0
 
     return z_mem, m_mem
+
+
+def build_training_memory_units(
+    ep_latents: torch.Tensor,
+    ep_cam_x: torch.Tensor,
+    ep_cam_y: torch.Tensor,
+    t: int,
+    is_aug: bool = False,
+    edit_bbox_native: Optional[Tuple[int, int, int, int]] = None,
+    max_k: int = 3,
+    step_native: int = 4,
+    drop_units_prob: float = 0.10,
+    rng=None,
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Retrieve K=3 earlier overlapping frames (s <= t - 4) with relative pose (dx, dy) for WorldMem Cross-Attention training!
+
+    Applies optional lighting/color-jitter harmonization augmentation on augmented-edit episodes so
+    Cross-Attention learns smooth border/shadow blending instead of brittle patch copying.
+    """
+    H, W = ep_latents.shape[-2], ep_latents.shape[-1]
+    mem_z = torch.zeros((max_k, 4, H, W), dtype=torch.float32)
+    mem_em = torch.zeros((max_k, 1, H, W), dtype=torch.float32)
+    mem_xy = torch.zeros((max_k, 2), dtype=torch.float32)
+    mem_v = torch.zeros((max_k,), dtype=torch.float32)
+
+    if t < 4 or (rng is not None and (not is_aug) and rng.random() < drop_units_prob):
+        return mem_z, mem_em, mem_xy, mem_v
+
+    target_cx = int(ep_cam_x[t]) // step_native
+    target_cy = int(ep_cam_y[t]) // step_native
+
+    # Find overlapping earlier frames (s <= t - 4 so Cross-Attention learns genuine memory retrieval, not trivial t-1 copy!)
+    cands = []
+    # Check strided past frames (every 4 steps, plus frame 0) for fast O(T/4) retrieval
+    past_s = list(range(0, max(1, t - 3), 4))
+    if (t - 4) not in past_s and t >= 4:
+        past_s.append(t - 4)
+
+    for s in past_s:
+        scx = int(ep_cam_x[s]) // step_native
+        scy = int(ep_cam_y[s]) // step_native
+        dx = scx - target_cx
+        dy = scy - target_cy
+        ov_w = max(0, W - abs(dx))
+        ov_h = max(0, H - abs(dy))
+        ov_frac = (ov_w * ov_h) / float(H * W)
+        if ov_frac <= 0.08:
+            continue
+        # Check whether frame s sees the synthetic edit bbox (if is_aug)
+        sees_edit = False
+        if is_aug and edit_bbox_native is not None and edit_bbox_native[2] > edit_bbox_native[0]:
+            ex0, ey0, ex1, ey1 = edit_bbox_native
+            sx0, sy0 = int(ep_cam_x[s]), int(ep_cam_y[s])
+            sx1, sy1 = sx0 + W * step_native, sy0 + H * step_native
+            if ex1 > sx0 and ex0 < sx1 and ey1 > sy0 and ey0 < sy1:
+                sees_edit = True
+        score = ov_frac + (2.0 if sees_edit else 0.0)
+        if rng is not None:
+            score += float(rng.uniform(0.0, 0.25))  # diversity across training steps!
+        cands.append((score, s, dx, dy, sees_edit))
+
+    if not cands:
+        return mem_z, mem_em, mem_xy, mem_v
+
+    cands.sort(key=lambda item: item[0], reverse=True)
+    for slot, (_, s, dx, dy, sees_edit) in enumerate(cands[:max_k]):
+        z_s = ep_latents[s].float().clone()
+        # Dynamic harmonization augmentation: slight scale/offset/noise jitter teaches smooth border/lighting blending!
+        if rng is not None and rng.random() < 0.35:
+            scale_j = float(rng.uniform(0.95, 1.05))
+            shift_j = float(rng.uniform(-0.04, 0.04))
+            z_s = z_s * scale_j + shift_j + torch.randn_like(z_s) * 0.025
+        mem_z[slot] = z_s
+        mem_xy[slot, 0] = float(dx)
+        mem_xy[slot, 1] = float(dy)
+        mem_v[slot] = 1.0
+
+        if sees_edit and edit_bbox_native is not None:
+            ex0, ey0, ex1, ey1 = edit_bbox_native
+            sx0, sy0 = int(ep_cam_x[s]), int(ep_cam_y[s])
+            mx0 = max(0, (ex0 - sx0) // step_native)
+            my0 = max(0, (ey0 - sy0) // step_native)
+            mx1 = min(W, (ex1 - sx0 + step_native - 1) // step_native)
+            my1 = min(H, (ey1 - sy0 + step_native - 1) // step_native)
+            if mx1 > mx0 and my1 > my0:
+                mem_em[slot, 0, my0:my1, mx0:mx1] = 1.0
+
+    return mem_z, mem_em, mem_xy, mem_v

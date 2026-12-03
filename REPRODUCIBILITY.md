@@ -8,19 +8,20 @@
 
 ---
 
-## 1. 시스템 구조 한눈에 보기 (Unified Framework A)
+## 1. 시스템 구조 한눈에 보기 (WorldEdit v2 — 2-Knob + WorldMem)
 
 ```mermaid
 flowchart LR
     Noise["Pure Gaussian Noise + Seed (t=0)"] --> WM["21-ch SD2 Rectified Flow World Model (3 Euler steps, CUDAGraph)"]
-    Action["User Action (WASD / Arrows)"] --> Odo["LatentOdometryNet (Pose & Collision)"]
-    Odo --> Mem["Self-Generated 2D Spatial Memory (WorldMem, RePaint Pinning)"]
+    Action["User Action (WASD / Arrows)"] --> Odo["LatentOdometryNet (4-Theme Pose & Collision)"]
+    Arch["Knob 1: World Architecture (OpenCLIP ThemeConditioner, 70ms)"] --> WM
+    Odo --> Mem["Self-Generated 2D Spatial Memory (WorldMem-2D Cross-Attn + Soft Guidance)"]
     Mem --> WM
     WM --> Z["Canonical World Latent z_t (4x32x48)"]
-    Z --> DecP["Pixel-Art SD2 VAE Decoder (384x256, ~21.3 FPS)"]
-    Z --> DecS["Style-Adapted Base SD2 VAE Decoder + HD Head (768x512 HD, ~20.4 FPS)"]
-    Edit["Phase 2: Dual Point/Box SAM (or GDINO) + Best-of-3 1024px Ortho-LoRA SDXL RePaint"] --> Mem
-    Style["Phase 3: PnP Structure-Locked Pure SDXL + VGG16 Perceptual/Gram Adaptation"] --> DecS
+    Z --> DecP["Pixel-Art SD2 VAE Decoder (384x256, ~21.1 FPS)"]
+    Z --> DecS["Style-Adapted Base SD2 VAE Decoder + HD Head (768x512 HD, ~20 FPS)"]
+    Edit["Phase 2: Dual Point/Box SAM (or GDINO) + Best-of-2 1024px Ortho-LoRA SDXL"] --> Mem
+    Style["Knob 2: PnP Structure-Locked Pure SDXL + VGG16 Perceptual/Gram Adaptation"] --> DecS
 ```
 
 - **추론 시 원본 게임 엔진/스크린샷/타일셋 미사용:** 세션 시작(`reset`)은 항상 순수 가우시안 노이즈 + 시드(`ACTION_START`)와 빈 `SpatialMemoryBank`에서 출발합니다.
@@ -231,11 +232,11 @@ Step 7 완료 후, **섹션 4.2(`run_demo_and_eval.py`)** 및 **섹션 4.3(`ui/s
 | **60-step Autoregressive Rollout PSNR** | `32.90 dB` | ≥ `31.5 dB` |
 | **Multi-Town Pixel-Art VAE PSNR (PT / OOD)** | `36.75 dB` / `28.29 dB` | ≥ `34.0 dB` / ≥ `27.0 dB` |
 | **Odometry (Cam / Player / Collision Recall)** | `99.47%` / `99.61%` / `95.58%` | ≥ `98%` / ≥ `98%` / ≥ `93%` |
-| **Canonical Exploration FPS (`384×256`)** | `21.3 FPS` (`47.05 ms/frame`) | ≥ `18 FPS` |
-| **HD Restyled Exploration FPS (`768×512`)** | `20.4 FPS` (`49.04 ms/frame`) | ≥ `16 FPS` |
-| **Phase 2 Edit (Warm, Best-of-3 `1024px`)** | `16.04 s` (콜드 1회차 `34.14 s`) | `12–20 s` (단일 후보 시 `7–9 s`) |
-| **Phase 3 HD Style Switch (Warm)** | `34.13 s` (Cyberpunk) / `34.77 s` (Watercolor) / `0.0 s` (복귀) | `28–40 s` |
-| **Peak GPU VRAM (Full Phase 1+2+3)** | `17.72 GB` | ≤ `19.5 GB` |
+| **Canonical Exploration FPS (`384×256`)** | `21.1 FPS` (`47.41 ms/frame`) | ≥ `18 FPS` |
+| **HD Restyled Exploration FPS (`768×512`)** | `20.2 FPS` (`49.46 ms/frame`) | ≥ `16 FPS` |
+| **Phase 2 Edit (Warm, Best-of-2 `1024px` DPM++)** | **`6.86 s`** (콜드 1회차 `29.12 s`) | `5–10 s` |
+| **Phase 3 HD Style Switch (Warm, 2-Phase DPM++ PnP)** | **`20.99 s`** (Cyberpunk) / **`22.82 s`** (Watercolor) / `0.0 s` (복귀) | `18–26 s` |
+| **Peak GPU VRAM (Full Phase 1+2+3)** | **`16.84 GB`** | ≤ `19.0 GB` |
 
 ### 선택적 기능별 단위 시각 검증 스크립트
 
@@ -244,6 +245,36 @@ python -u scripts/verify_sdxl_ortho_lora.py   # Base SDXL vs Ortho LoRA 4종 직
 python -u scripts/test_partial_box_sam.py     # 소나무 일부 등 부분 박스 선택 시 전체 객체 확장 검증
 python -u scripts/verify_phase2_v3.py         # Phase 2 5종 오브젝트 편집 그리드
 python -u scripts/verify_phase3_hd.py         # Phase 3 4종 HD 768x512 (t=0 & 20스텝 미탐색 이동)
+```
+
+---
+
+## 6.5. Phase 4 (4× 3-Zone) 및 Phase 5 (`WorldEdit v2`: 2-Knob + WorldMem) 재현
+
+`WorldEdit v2`는 기존 Paper Town(`40×20`)을 `Paper Town → Route 1 → Cotton Town`(`40×80`, 4.6× 이동 면적)으로 확장하고, **Knob 1(생성형 잠재 건축 변환 `ACTION_SWITCH_THEME`, ~70 ms)** + **Knob 2(HD 768×512 표면 질감 디코더)** 2축 분리 및 **WorldMem-2D Cross-Attention + Soft Feathered Guidance (`soft_worldmem`)** 를 통합합니다.
+
+### 오프라인 학습 파이프라인 (Phase 4 → Phase 5)
+```bash
+# 1. 3-Band MultiDiffusion 기반 무이음 40×80 4-테마(Original/Medieval/Edo/Cyberpunk) 맵 생성 (~53s)
+python -u scripts/generate_multitheme_maps.py
+
+# 2. 76,800 프레임 + 480 교차-테마 앵커 포즈 수집 (~9.2m)
+python -u scripts/collect_multitheme_data.py
+
+# 3. 4-테마 + 9-타운 OOD Pixel-Art VAE 디코더 고도화 & 4-테마 Odometry 재학습
+VAE_MT_STEPS=900 python -u scripts/finetune_vae_multitown.py
+python -u scripts/train_odometry.py
+
+# 4. WorldEdit v2 (WorldMem-2D Cross-Attention + OpenCLIP ThemeConditioner, 10,000 steps, ~3.6h)
+python -u scripts/train_worldmem_multitheme.py
+# -> checkpoints/world_model/world_model_worldmem_v2.pt (4-step switch PSNR 41.70 dB)
+```
+
+### Phase 4 & 5 어블레이션 재현
+```bash
+python -u scripts/verify_expanded_4x_world.py       # Phase 4: 352스텝 3-Zone 연속 탐험
+python -u scripts/run_phase5_ablations.py           # Ablation 1 (Decoder-Only vs Latent Arch) & Ablation 2 (4×3 2-Knob Matrix)
+python -u scripts/verify_ablation3_3way.py          # Ablation 3: Hard RePaint vs CrossAttn Only vs Soft WorldMem 3-Way 비교
 ```
 
 ---

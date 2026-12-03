@@ -28,6 +28,10 @@ venv/
 # Generated datasets, results, and local release bundles
 /data/papertown_dataset/
 /data/sdxl_ortho_lora_dataset/
+/data/expanded_world_dataset/
+/data/multitheme_world_dataset/
+/data/themed_maps_4x/
+/data/strategy_c_dataset/
 /outputs/
 /dist/
 /build/

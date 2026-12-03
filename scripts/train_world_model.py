@@ -23,7 +23,7 @@ import json
 import math
 import os
 import time
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import imageio.v2 as imageio
 import numpy as np
@@ -192,8 +192,9 @@ def evaluate_rollout(
     step_num: int,
     out_dir: str,
     device: torch.device,
+    eval_episodes: Optional[Dict[str, int]] = None,
 ) -> Dict[str, float]:
-    """Run (1) zero-shot start frame generation, (2) 60-step autoregressive rollout on held-out clean & aug episodes."""
+    """Run (1) zero-shot start frame generation, (2) 60-step autoregressive rollout across held-out episodes."""
     model.eval()
     gen = torch.Generator(device=device).manual_seed(1234)
     H, W = latents.shape[-2], latents.shape[-1]
@@ -211,9 +212,12 @@ def evaluate_rollout(
     start_img = decode_latents_to_uint8(vae, z_start, scaling_factor)[0]
     Image.fromarray(start_img).save(os.path.join(out_dir, f"step_{step_num:05d}_zeroshot_start.png"))
 
-    # 2. Autoregressive rollout on held-out clean episode (ep=90) & augmented episode (ep=158)
+    # 2. Autoregressive rollout across held-out clean & augmented episodes (all 3 zones when expanded!)
+    if eval_episodes is None:
+        eval_episodes = {"clean": 90, "aug": 158}
     metrics: Dict[str, float] = {}
-    for label, ep in [("clean", 90), ("aug", 158)]:
+    psnr_list: List[float] = []
+    for label, ep in eval_episodes.items():
         roll_len = 60
         mem = SpatialMemoryBank(latent_h=H, latent_w=W, device=device, dtype=torch.bfloat16)
         # Initialize pose relative to frame 0 of held-out eval episode (memory still starts EMPTY!)
@@ -273,6 +277,7 @@ def evaluate_rollout(
         psnr = float(10.0 * np.log10(255.0 ** 2 / max(rgb_mse, 1e-6)))
         metrics[f"{label}_lat_mse"] = round(lat_mse, 4)
         metrics[f"{label}_rollout60_psnr"] = round(psnr, 2)
+        psnr_list.append(psnr)
 
         # Save side-by-side GIF (GT left | Generated right) and 4-frame strip PNG
         side_by_side = [np.concatenate([gt_imgs[k], pred_imgs[k]], axis=1) for k in range(roll_len)]
@@ -280,6 +285,7 @@ def evaluate_rollout(
         strip = np.concatenate([side_by_side[k] for k in [0, 19, 39, 59]], axis=0)
         Image.fromarray(strip).save(os.path.join(out_dir, f"step_{step_num:05d}_strip_{label}.png"))
 
+    metrics["avg_rollout60_psnr"] = round(float(np.mean(psnr_list)), 2)
     model.train()
     return metrics
 
@@ -290,9 +296,15 @@ def main() -> None:
     torch.backends.cudnn.allow_tf32 = True
     torch.backends.cudnn.benchmark = True
 
-    data_dir = project_path('data/papertown_dataset')
+    default_ds = (
+        project_path("data/expanded_world_dataset")
+        if os.path.exists(project_path("data/expanded_world_dataset/dataset_info.json"))
+        else project_path("data/papertown_dataset")
+    )
+    data_dir = os.environ.get("WORLD_DATA_DIR", default_ds)
     ckpt_dir = project_path('checkpoints/world_model')
-    out_dir = project_path('outputs/world_model_eval')
+    out_dir = os.environ.get("WORLD_MODEL_OUT_DIR", project_path('outputs/world_model_eval'))
+    init_ckpt = os.environ.get("WORLD_MODEL_INIT_CKPT", "")
     os.makedirs(ckpt_dir, exist_ok=True)
     os.makedirs(out_dir, exist_ok=True)
 
@@ -301,16 +313,21 @@ def main() -> None:
     scaling_factor = float(ds_info["scaling_factor"])
     snap = pretrained_snapshot("sd2")
 
-    print("Loading RAM-resident fp16 latents...")
-    latents = np.load(os.path.join(data_dir, "latents.npy"))  # (160, 300, 4, 32, 48)
+    print(f"Loading RAM-resident fp16 latents from {data_dir}...")
+    latents = np.load(os.path.join(data_dir, "latents.npy"))
     meta = dict(np.load(os.path.join(data_dir, "meta.npz")))
     E = latents.shape[0]
-    val_eps = set(list(range(88, 96)) + list(range(156, 160)))
+    val_eps = set(ds_info.get("val_eps", list(range(88, 96)) + list(range(156, 160))))
+    eval_rollout_eps = ds_info.get("eval_rollout_eps", {"clean": 90, "aug": 158})
     train_eps = [e for e in range(E) if e not in val_eps]
-    print(f"Loaded latents {latents.shape} ({latents.nbytes/1e6:.1f} MB). Train eps: {len(train_eps)}, Val eps: {len(val_eps)}")
+    print(f"Loaded latents {latents.shape} ({latents.nbytes/1e6:.1f} MB). Train eps: {len(train_eps)}, Val eps: {len(val_eps)}, Eval rollouts: {eval_rollout_eps}")
 
     device = torch.device("cuda")
-    model = EditableWorldModel(sd2_snapshot=snap).to(device)
+    model = EditableWorldModel(sd2_snapshot=snap)
+    if init_ckpt and os.path.exists(init_ckpt):
+        model.load_checkpoint(init_ckpt, map_location="cpu")
+        print(f"Warm-started EditableWorldModel from {init_ckpt}!")
+    model = model.to(device)
     model.unet.enable_gradient_checkpointing()
 
     # Load fine-tuned pixel-art VAE decoder on CPU (moved to GPU only during periodic eval to save VRAM!)
@@ -454,11 +471,12 @@ def main() -> None:
 
             with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 eval_m = evaluate_rollout(
-                    model, vae, latents, meta, scaling_factor, step, out_dir, device
+                    model, vae, latents, meta, scaling_factor, step, out_dir, device,
+                    eval_episodes=eval_rollout_eps,
                 )
 
             vae.to("cpu")
-            avg_psnr = 0.5 * (eval_m["clean_rollout60_psnr"] + eval_m["aug_rollout60_psnr"])
+            avg_psnr = float(eval_m["avg_rollout60_psnr"])
             eval_m["step"] = step
             eval_m["elapsed_sec"] = round(time.perf_counter() - t_start, 1)
             history_log.append(eval_m)

@@ -27,12 +27,20 @@ from src.paths import project_path
 
 def main() -> None:
     t0 = time.perf_counter()
-    data_dir = project_path('data/papertown_dataset')
+    default_ds = (
+        project_path("data/expanded_world_dataset")
+        if os.path.exists(project_path("data/expanded_world_dataset/dataset_info.json"))
+        else project_path("data/papertown_dataset")
+    )
+    data_dir = os.environ.get("WORLD_DATA_DIR", default_ds)
     ckpt_dir = project_path('checkpoints/odometry')
     os.makedirs(ckpt_dir, exist_ok=True)
+    print(f"Training LatentOdometryNet on dataset: {data_dir}")
 
-    latents = np.load(os.path.join(data_dir, "latents.npy"))  # (E, T, 4, 32, 48) fp16 (~590 MB in RAM!)
+    latents = np.load(os.path.join(data_dir, "latents.npy"))  # (E, T, 4, 32, 48) fp16
     meta = np.load(os.path.join(data_dir, "meta.npz"))
+    info_path = os.path.join(data_dir, "dataset_info.json")
+    ds_info = json.load(open(info_path)) if os.path.exists(info_path) else {}
     actions = meta["actions"]
     x = meta["x"]
     y = meta["y"]
@@ -54,15 +62,16 @@ def main() -> None:
         cam_cls[(d_cam_x == dx) & (d_cam_y == dy)] = cid
         pl_cls[(d_pl_x == dx) & (d_pl_y == dy)] = cid
 
-    # Hold out 8 clean + 4 augmented episodes for validation
-    val_eps = list(range(88, 96)) + list(range(156, 160))
-    train_eps = [e for e in range(E) if e not in val_eps]
+    # Hold out validation episodes from dataset_info.json (or legacy fallback)
+    val_eps = ds_info.get("val_eps", list(range(88, 96)) + list(range(156, 160)))
+    val_set = set(val_eps)
+    train_eps = [e for e in range(E) if e not in val_set]
     print(f"Odometry train eps: {len(train_eps)}, val eps: {len(val_eps)}")
 
     device = torch.device("cuda")
     model = LatentOdometryNet().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
-    total_steps = 2500
+    total_steps = int(os.environ.get("ODOM_STEPS", "3500" if E > 200 else "2500"))
     batch_size = 128
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=total_steps, eta_min=1e-5)
 

@@ -1,0 +1,7 @@
+{
+  "steps": 1000,
+  "final_loss_100": 0.15954,
+  "train_sec": 467.6,
+  "peak_vram_gb": 10.93,
+  "ckpt_path": "/root/worldedit/checkpoints/option1_controlnet/controlnet_fp16.pt"
+}

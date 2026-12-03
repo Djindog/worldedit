@@ -49,5 +49,10 @@
     "core_outdoor_nature.tsx",
     "core_outdoor_water.tsx",
     "core_set pieces.tsx"
+  ],
+  "phase4_expanded_maps": [
+    "spyder_cotton_town.tmx",
+    "spyder_route1.tmx",
+    "spyder_paper_town.tmx"
   ]
 }
