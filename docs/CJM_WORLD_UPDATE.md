@@ -117,6 +117,7 @@ python scripts/eval_world_fixes.py --towns 42,7 --steps 500      # 카메라 고
 python scripts/eval_interiors.py --strength 0.95                  # 방 4종 들어가기·나오기·재방문
 python scripts/eval_gallery.py --town 42 --explore 220            # 미술관
 python scripts/room_sweep.py                                      # 방 스케치 × 세기 비교
+python scripts/showcase_video.py --out outputs/showcase           # 전체 기능 영상 (약 1분 30초, 약 12분 소요)
 ```
 
 ## 6. v3 Strategy C에서의 차이 (검증 범위)
