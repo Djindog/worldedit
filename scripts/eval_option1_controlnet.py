@@ -134,7 +134,7 @@ def main() -> None:
 
     # 1) Record canonical zero-shot trajectory cleanly (t=0, RIGHT 12 -> LEFT 12 -> UP 16)
     print("Recording canonical zero-shot layout trajectory via WorldEditEngine...")
-    engine = WorldEditEngine(num_steps=3, compile_fast_path=True, memory_mode="soft_worldmem")
+    engine = WorldEditEngine(use_strategy_c=False, num_steps=3, compile_fast_path=True, memory_mode="soft_worldmem")
     engine.warmup()
     r0 = engine.reset(seed=42, use_memory=True, arch_theme="original")
 

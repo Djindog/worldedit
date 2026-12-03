@@ -79,10 +79,10 @@
     <h1>CreativeGen — Editable World Model (WorldEdit)</h1>
     <div class="hud-pills">
       <div class="pill">FPS: <strong id="fpsVal">--</strong> (<span id="msVal">--</span> ms)</div>
-      <div class="pill">Pose: <strong id="poseVal">0, 0</strong></div>
+      <div class="pill">Edit-memory pose: <strong id="poseVal">0, 0</strong></div>
       <div class="pill">Arch: <strong id="archVal">original</strong></div>
-      <div class="pill">Style: <strong id="styleVal">Pixel Art (Canonical)</strong></div>
-      <div class="pill">WorldMem: <strong id="memVal">ON</strong> (<span id="memModeVal">soft_worldmem</span>)</div>
+      <div class="pill">Style: <strong id="styleVal">16-bit Pixel Art</strong></div>
+      <div class="pill">Memory: <strong id="memVal">ON</strong> (<span id="memModeVal">soft_worldmem</span>)</div>
     </div>
   </header>
 
@@ -108,7 +108,7 @@
         <span style="width:12px"></span>
         <label style="font-size:12px">Seed: <input id="seedInput" type="number" value="42" style="width:68px;display:inline-block" /></label>
         <button onclick="resetWorld()">Reset (Noise Start)</button>
-        <button onclick="toggleMemory()">Toggle WorldMem</button>
+        <button onclick="toggleMemory()">Toggle memory</button>
         <button id="memModeBtn" onclick="cycleMemoryMode()">Mode: Soft WorldMem</button>
         <button onclick="toggleCanonView()">Split Dual-Stream</button>
         <button id="recBtn" onclick="toggleRecord()">● Record MP4</button>
@@ -136,18 +136,20 @@
         <div id="editList"></div>
       </div>
 
-      <!-- Knob 1: World Architecture (Built-in 70ms + Open-Vocabulary Prior-to-World Distillation) -->
       <div class="card">
-        <h2>Knob 1 — World Architecture (Instant ~70ms / Open-Vocab HD)</h2>
-        <div class="key-hint" style="color:#79c0ff">Built-in presets switch in ~70ms; custom or Open-Vocab prompts distill Frozen SDXL Prior into 20 FPS World-Model LoRA + HD Decoder!</div>
+        <h2>Knob 1 — World Architecture</h2>
+        <div class="key-hint">Choose a world or describe its architecture. Cached prompts switch in about 0.1 s.</div>
         <div class="examples">
-          <span class="chip" onclick="runArch('original')">Original Modern Town</span>
-          <span class="chip" onclick="runArch('medieval')">🏰 Medieval Castle Kingdom</span>
-          <span class="chip" onclick="runArch('edo')">⛩️ Ancient Edo Town</span>
-          <span class="chip" onclick="runArch('cyberpunk')">🌆 Cyberpunk Megacity</span>
-          <span class="chip" onclick="runArch('snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, rich painterly top-down RPG game art, crisp details')">🏔️ Winter Alpine (Open-Vocab HD)</span>
-          <span class="chip" onclick="runArch('ancient Egyptian desert sandstone pyramid town with golden obelisks, palm trees, sandy plazas, and sunlit turquoise oasis, rich painterly top-down RPG game art, crisp architectural details')">🏜️ Egypt Desert (Open-Vocab HD)</span>
-          <span class="chip" onclick="runArch('underwater Atlantis coral palace city with pearlescent sea-shell domes, glowing bioluminescent kelp gardens, and sunken marble walkways, rich painterly top-down RPG game art, luminous details')">🌊 Atlantis Coral (Open-Vocab HD)</span>
+          <span class="chip" onclick="runArch('original')">Original</span>
+          <span class="chip" onclick="runArch('medieval_stone')">Medieval Stone</span>
+          <span class="chip" onclick="runArch('edo_sakura')">Edo Sakura</span>
+          <span class="chip" onclick="runArch('cyberpunk_neon')">Cyberpunk Neon</span>
+          <span class="chip" onclick="runArch('roman_marble')">Roman Marble</span>
+          <span class="chip" onclick="runArch('chinese_imperial')">Chinese Imperial</span>
+          <span class="chip" onclick="runArch('mediterranean_coast')">Mediterranean Coast</span>
+          <span class="chip" onclick="runArch('volcanic_obsidian')">Volcanic Obsidian</span>
+          <span class="chip" onclick="runArch('steampunk copper crystal dome')">Steampunk Crystal [Unseen]</span>
+          <span class="chip" onclick="runArch('medieval stone castle with volcanic magma rivers')">Medieval Lava [Unseen]</span>
         </div>
         <div class="row">
           <input id="archPrompt" type="text" placeholder="Any custom architecture prompt (EN/KO, e.g. 사막 피라미드)..." style="flex:1; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:6px 8px; font-size:12px;" />
@@ -157,20 +159,19 @@
 
       <!-- Knob 2: Global Surface Style (HD 768x512 SD2 VAE Decoder) -->
       <div class="card">
-        <h2>Knob 2 — Surface Texture / Style (HD 768×512 SD2 Decoder)</h2>
+        <h2>Knob 2 — Surface Medium</h2>
         <textarea id="stylePrompt" rows="2" placeholder="e.g., handcrafted miniature clay diorama with warm studio lighting"></textarea>
         <div class="examples">
-          <span class="chip" onclick="setStyle('handcrafted miniature clay diorama with warm studio lighting')">Clay Diorama</span>
-          <span class="chip" onclick="setStyle('delicate watercolor painting on textured paper with soft ink washes')">Watercolor</span>
-          <span class="chip" onclick="setStyle('dark rainy futuristic neon cyberpunk city with glowing cyan and magenta lights')">Cyberpunk</span>
-          <span class="chip" onclick="setStyle('hand-drawn medieval fantasy storybook ink and parchment illustration')">Medieval Fantasy</span>
-          <span class="chip" onclick="setStyle('Return the world to its original pixel-art style')">Original Pixel Art</span>
+          <span class="chip" onclick="setStyle('handcrafted miniature clay diorama with warm studio lighting')">HD Clay Diorama</span>
+          <span class="chip" onclick="setStyle('delicate watercolor painting on textured paper with soft ink washes')">HD Watercolor</span>
+          <span class="chip" onclick="setStyle('oil painting with visible brushstrokes')">HD Oil Painting</span>
+          <span class="chip" onclick="setStyle('pixel art')">16-bit Pixel Art</span>
         </div>
         <div class="row">
           <label style="font-size:12px; white-space:nowrap">Strength: <span id="strVal">0.72</span></label>
           <input id="strSlider" type="range" min="0.54" max="0.86" step="0.02" value="0.72" oninput="document.getElementById('strVal').textContent=this.value" style="flex:1" />
         </div>
-        <button id="styleBtn" class="purple" onclick="runStyle()">Adapt Style Decoder (VGG+Gram, 21 FPS)</button>
+        <button id="styleBtn" class="purple" onclick="runStyle()">Apply Surface Medium</button>
       </div>
 
       <!-- Event Log -->
@@ -272,7 +273,7 @@
       document.getElementById('msVal').textContent = d.latency_ms;
       document.getElementById('poseVal').textContent = d.cam_pos.join(', ');
       if (d.active_arch) document.getElementById('archVal').textContent = d.active_arch;
-      document.getElementById('styleVal').textContent = d.active_style || 'Pixel Art (Canonical)';
+      document.getElementById('styleVal').textContent = d.active_style || '16-bit Pixel Art';
       canvas.className = d.active_style ? 'styled' : '';
     }
 
@@ -360,11 +361,16 @@
           body: JSON.stringify({ seed, use_memory: useMem })
         }).then(r => r.json());
         isStyledMode = false;
+        document.getElementById('memModeBtn').hidden = res.strategy_c;
+        document.getElementById('memModeVal').textContent = res.strategy_c ? 'local edit recall' : res.memory_mode;
         drawFrame(res.frame);
         if (showCanon) canonImg.src = res.canon_frame;
         document.getElementById('archVal').textContent = res.active_arch || 'original';
-        document.getElementById('styleVal').textContent = 'Pixel Art (Canonical)';
+        document.getElementById('styleVal').textContent = '16-bit Pixel Art';
         canvas.className = '';
+        document.getElementById('fpsVal').textContent = res.fps;
+        document.getElementById('msVal').textContent = res.latency_ms;
+        document.getElementById('poseVal').textContent = res.cam_pos.join(', ');
         document.getElementById('editList').innerHTML = '';
         log(`Zero-shot start frame generated in ${res.latency_ms} ms.`);
       } catch (err) { log(`Reset failed: ${err}`); }
@@ -391,7 +397,7 @@
         drawFrame(res.frame);
         if (showCanon && res.canon_frame) canonImg.src = res.canon_frame;
         document.getElementById('archVal').textContent = res.active_arch || 'original';
-        document.getElementById('styleVal').textContent = res.active_style || 'Pixel Art (Canonical)';
+        document.getElementById('styleVal').textContent = res.active_style || '16-bit Pixel Art';
         log(`Architecture active: ${res.active_arch} in ${(res.switch_sec * 1000).toFixed(0)} ms!`);
       } catch (err) { log(`Arch switch failed: ${err}`); }
       isBusy = false; inFlight = false;
@@ -418,7 +424,7 @@
         document.getElementById('editList').innerHTML = res.edits.map(
           e => `<div class="edit-item">#${e.id} <b>${e.target}</b> — ${e.prompt}</div>`
         ).join('');
-        log(`Edit #${res.edit_id} done in ${res.total_sec}s (${res.loc_method}, box=${JSON.stringify(res.box_px)}). Pinned to WorldMem!`);
+        log(`Edit #${res.edit_id} done in ${res.total_sec}s (${res.loc_method}, box=${JSON.stringify(res.box_px)}). Saved to edit memory.`);
       } catch (err) { log(`Edit failed: ${err}`); }
       isBusy = false; inFlight = false;
       btn.disabled = false; btn.textContent = 'Apply Object Edit (5-12s)';
@@ -444,12 +450,12 @@
         isStyledMode = !!res.active_style;
         drawFrame(res.frame);
         if (showCanon) canonImg.src = res.canon_frame;
-        document.getElementById('styleVal').textContent = res.active_style || 'Pixel Art (Canonical)';
+        document.getElementById('styleVal').textContent = res.active_style || '16-bit Pixel Art';
         canvas.className = res.active_style ? 'styled' : '';
         log(`Style active: ${res.active_style || 'Pixel Art'} (${res.switch_sec}s, reused=${res.reused}).`);
       } catch (err) { log(`Restyle failed: ${err}`); }
       isBusy = false; inFlight = false;
-      btn.disabled = false; btn.textContent = 'Adapt Style Decoder (HD, ~20 FPS)';
+      btn.disabled = false; btn.textContent = 'Apply Surface Medium';
     }
 
     async function toggleMemory() {

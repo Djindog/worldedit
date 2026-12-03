@@ -127,7 +127,7 @@ def main() -> None:
     torch.cuda.reset_peak_memory_stats()
 
     print("Loading WorldEditEngine + SDXL pipeline for Option 2 evaluation...")
-    engine = WorldEditEngine(num_steps=3, compile_fast_path=True, memory_mode="soft_worldmem")
+    engine = WorldEditEngine(use_strategy_c=False, num_steps=3, compile_fast_path=True, memory_mode="soft_worldmem")
     engine.warmup()
     sdxl_pipe = engine._ensure_shared_sdxl()
     distiller = OpenVocabArchDistiller(device=engine.device, dtype=engine.dtype)

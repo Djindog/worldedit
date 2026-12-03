@@ -63,7 +63,7 @@ def main() -> None:
     os.makedirs(out_dir, exist_ok=True)
 
     print("Loading WorldEditEngine (4x Expanded 3-Zone World Model)...")
-    engine = WorldEditEngine(num_steps=3, compile_fast_path=True)
+    engine = WorldEditEngine(use_strategy_c=False, num_steps=3, compile_fast_path=True)
     engine.warmup()
 
     frames_video: List[np.ndarray] = []

@@ -38,6 +38,7 @@ from src.global_restyler import GlobalWorldRestyler, HDStyleDecoderHead, decode_
 from src.object_editor import NaturalLanguageObjectEditor
 from src.odometry import DELTA_TO_CLASS, LatentOdometryNet
 from src.open_vocab_arch import OpenVocabArchDistiller, OpenVocabArchSession
+from src.pixel_translator import OpenVocabPixelTranslator
 from src.paths import pretrained_snapshot, project_path
 from src.spatial_memory import SpatialMemoryBank
 from src.world_model import (
@@ -48,8 +49,61 @@ from src.world_model import (
 )
 
 
+STRATEGY_C_PROMPTS = {
+    "original": "txm_ortho_rpg, modern Paper Town, colorful shop roofs, sandy lanes, green lawns, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "medieval_stone": "txm_ortho_rpg, medieval stone borough, gray crenellated keeps, cobblestone lanes, clipped hedges, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "edo_sakura": "txm_ortho_rpg, Edo sakura town, dark curved tile roofs, pale garden paths, pink cherry trees, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "cyberpunk_neon": "txm_ortho_rpg, neon cyberpunk district, cyan and magenta towers, dark panel walkways, glowing circuit gardens, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "autumn_timber": "txm_ortho_rpg, autumn timber hamlet, oak beam cottages, ochre dirt tracks, rust red maples, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "tropical_bamboo": "txm_ortho_rpg, tropical bamboo village, thatched bamboo huts, warm sand paths, lush palm groves, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "volcanic_obsidian": "txm_ortho_rpg, volcanic obsidian town, black glass halls, basalt paths with magma seams, ember red scrub, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "steampunk_brass": "txm_ortho_rpg, steampunk brass borough, riveted copper workshops, iron rail lanes, verdigris planters, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "elven_forest": "txm_ortho_rpg, elven forest settlement, carved living wood halls, mossy root paths, emerald fern beds, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "arabian_sandstone": "txm_ortho_rpg, Arabian sandstone town, honey stone domes, buff flagstone alleys, date palm courts, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "nordic_viking": "txm_ortho_rpg, Norse Viking village, tarred timber longhouses, plank lanes, dark pine groves, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "gothic_vampire": "txm_ortho_rpg, gothic vampire borough, black spired manors, dusky slate lanes, blood red rose beds, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "mushroom_fairy": "txm_ortho_rpg, fairy mushroom hamlet, scarlet toadstool cottages, pebble trails, soft moss gardens, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "roman_marble": "txm_ortho_rpg, Roman marble town, ivory columned villas, travertine roads, cypress gardens, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "western_frontier": "txm_ortho_rpg, western frontier town, cedar storefronts, dusty wagon tracks, sagebrush patches, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "crystal_arcane": "txm_ortho_rpg, arcane crystal enclave, amethyst spires, quartz paving, violet gem gardens, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "industrial_ruins": "txm_ortho_rpg, ruined industrial quarter, rusted brick factories, cracked asphalt lanes, weedy lots, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "pastel_candy": "txm_ortho_rpg, pastel candy village, pink wafer cottages, butterscotch paths, mint drop shrubs, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "chinese_imperial": "txm_ortho_rpg, imperial Chinese town, vermilion halls with gold tile roofs, gray courtyard paving, jade green pines, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "space_lunar": "txm_ortho_rpg, lunar research base, silver habitat domes, gray regolith tracks, sealed green grow beds, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "swamp_bayou": "txm_ortho_rpg, bayou swamp village, weathered stilt homes, cypress boardwalks, olive reed beds, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "inca_jungle": "txm_ortho_rpg, Inca jungle settlement, fitted stone terrace houses, stepped granite lanes, broadleaf jungle gardens, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "dwarven_forge": "txm_ortho_rpg, dwarven forge town, iron clad furnace halls, soot dark flagstones, copper leaf shrubs, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines",
+    "mediterranean_coast": "txm_ortho_rpg, Mediterranean coastal village, white stucco villas with terracotta roofs, limestone lanes, olive groves, 16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, zero isometric tilt, crisp dark pixel outlines"
+}
+
+STRATEGY_C_ALIASES = {
+    **{key.split("_", 1)[0]: key for key in STRATEGY_C_PROMPTS},
+    "medieval": "medieval_stone",
+    "중세": "medieval_stone",
+    "edo": "edo_sakura",
+    "에도": "edo_sakura",
+    "벚꽃": "edo_sakura",
+    "cyberpunk": "cyberpunk_neon",
+    "사이버펑크": "cyberpunk_neon",
+    "roman": "roman_marble",
+    "로마": "roman_marble",
+    "중국": "chinese_imperial",
+    "지중해": "mediterranean_coast",
+    "화산": "volcanic_obsidian",
+    "로마_대리석": "roman_marble",
+    "중국_황궁": "chinese_imperial",
+    "에도_벚꽃": "edo_sakura",
+    "중세_석조": "medieval_stone",
+    "지중해_해안": "mediterranean_coast",
+    "화산_흑요석": "volcanic_obsidian",
+    "사이버펑크_네온": "cyberpunk_neon",
+    "에도_시대": "edo_sakura",
+    "사막": "arabian_sandstone"
+}
+
+
 class WorldEditEngine:
-    """Single Unified Framework Engine (WorldEdit v2 — Multi-Theme + WorldMem Cross-Attention + HD 2-Knob Style)."""
+    """Canonical world dynamics, optional recurrent architecture translation and surface decoding."""
 
     def __init__(
         self,
@@ -62,6 +116,7 @@ class WorldEditEngine:
         use_repaint: Optional[bool] = None,
         memory_mode: Optional[str] = None,
         device: str = "cuda",
+        use_strategy_c: Optional[bool] = None,
     ) -> None:
         self.device = torch.device(device)
         self.dtype = torch.float16
@@ -73,6 +128,17 @@ class WorldEditEngine:
             sd2_snapshot = pretrained_snapshot("sd2")
         self.sd2_snapshot = sd2_snapshot
 
+        translator_path = project_path("checkpoints/pixel_translator_v3/translator_best.pt")
+        self.use_strategy_c = (world_model_ckpt is None and os.path.isfile(translator_path)
+                               if use_strategy_c is None else use_strategy_c)
+        if self.use_strategy_c:
+            world_model_ckpt = project_path("checkpoints/world_model/world_model_papertown_v1.pt")
+            odometry_ckpt = project_path("checkpoints/odometry/odometry_papertown_v1.pt")
+            decoder = project_path("checkpoints/vae_decoder_pixelart/decoder_strategy_c_fp16.pt")
+            vae_decoder_ckpt = decoder if os.path.isfile(decoder) else project_path("checkpoints/vae_decoder_pixelart/decoder_fp16.pt")
+            for path in (world_model_ckpt, odometry_ckpt, vae_decoder_ckpt, translator_path):
+                if not os.path.isfile(path):
+                    raise FileNotFoundError(path)
         if world_model_ckpt is None:
             v2_path = project_path("checkpoints/world_model/world_model_worldmem_v2.pt")
             world_model_ckpt = v2_path if os.path.exists(v2_path) else project_path("checkpoints/world_model/world_model_best.pt")
@@ -90,6 +156,8 @@ class WorldEditEngine:
             use_worldmem_attn = False
             max_mem_k = 3
 
+        if self.use_strategy_c and use_worldmem_attn:
+            raise ValueError("Strategy C requires the Paper Town model without WorldMem attention")
         self.use_worldmem_attn = use_worldmem_attn
         self.max_mem_k = max_mem_k
         # Memory fusion mode:
@@ -106,7 +174,7 @@ class WorldEditEngine:
             self.memory_mode = "soft_worldmem" if use_worldmem_attn else "hard_repaint"
         self.use_repaint = self.memory_mode == "hard_repaint"
 
-        torch.backends.cudnn.benchmark = True
+        torch.backends.cudnn.benchmark = not self.use_strategy_c
 
         # 1) Unified SD2 VAE (encoder ALWAYS frozen SD2; decoder swaps in-place between Pixel-Art & HD Global Styles!)
         self.vae = AutoencoderKL.from_pretrained(sd2_snapshot, subfolder="vae", torch_dtype=self.dtype)
@@ -136,7 +204,7 @@ class WorldEditEngine:
         # Load cached SD2 OpenCLIP theme embeddings for instant 0.06s architectural switching!
         self.theme_cache: Dict[str, torch.Tensor] = {}
         cache_path = project_path("checkpoints/world_model/theme_clip_cache.pt")
-        if os.path.exists(cache_path):
+        if not self.use_strategy_c and os.path.exists(cache_path):
             tc = torch.load(cache_path, map_location="cpu", weights_only=False)
             for idx, name in enumerate(tc["theme_names"]):
                 self.theme_cache[name] = tc["embeddings"][idx : idx + 1].to(device=self.device, dtype=self.dtype)
@@ -146,6 +214,20 @@ class WorldEditEngine:
         self._active_theme_emb: torch.Tensor = self.theme_cache.get(
             "original", torch.zeros((1, 1024), device=self.device, dtype=self.dtype)
         )
+
+        self._z_trans_prev: Optional[torch.Tensor] = None
+        self._trans_graph_b1 = self._trans_graph_b2 = None
+        self._trans_buffers = {}
+        if self.use_strategy_c:
+            self.translator = OpenVocabPixelTranslator(sd2_snapshot=sd2_snapshot, load_pretrained=False)
+            self.translator.load_checkpoint(translator_path, map_location="cpu")
+            self.translator = self.translator.to(self.device, dtype=self.dtype).eval()
+            self.translator.unet = self.translator.unet.to(memory_format=torch.channels_last)
+            self._seq_cache = {}
+            self._clip_tok = CLIPTokenizer.from_pretrained(sd2_snapshot, subfolder="tokenizer")
+            self._clip_txt = CLIPTextModel.from_pretrained(sd2_snapshot, subfolder="text_encoder").eval()
+            self._sequence("")
+            self._trans_gen = torch.Generator(device=self.device)
 
         # 3) Engine-free Learned Odometry/Collision Predictor
         self.odometry = LatentOdometryNet().to(self.device)
@@ -197,13 +279,106 @@ class WorldEditEngine:
         self._active_ov_session: Optional[OpenVocabArchSession] = None
         self._prev_cam_xy: Optional[Tuple[int, int]] = None
 
+    @torch.no_grad()
+    def _sequence(self, prompt):
+        if prompt not in self._seq_cache:
+            ids = self._clip_tok(prompt, padding="max_length", max_length=77,
+                                 truncation=True, return_tensors="pt").input_ids
+            self._seq_cache[prompt] = self._clip_txt(ids).last_hidden_state.half()
+        return self._seq_cache[prompt]
+
+    def _strategy_prompt(self, prompt):
+        raw = prompt.strip()
+        key = raw.lower().replace(" ", "_")
+        if key in ("", "original", "default", "reset", "기본", "modern", "원래"):
+            return "original", ""
+        key = STRATEGY_C_ALIASES.get(key, key)
+        if key in STRATEGY_C_PROMPTS:
+            return key, STRATEGY_C_PROMPTS[key]
+        for key, canonical in STRATEGY_C_PROMPTS.items():
+            if raw == canonical:
+                return key, canonical
+        if any("가" <= char <= "힣" for char in raw):
+            return raw, self._korean_architecture_prompt(raw)
+        return raw, raw
+
+    @torch.no_grad()
+    def _korean_architecture_prompt(self, raw):
+        if not hasattr(self, "_ko_text_cache"):
+            from transformers import MarianMTModel, MarianTokenizer
+
+            model = "Helsinki-NLP/opus-mt-ko-en"
+            revision = "e42d1f41b66194e6d10512f8a27bebc1f4f5097e"
+            self._ko_tokenizer = MarianTokenizer.from_pretrained(model, revision=revision)
+            self._ko_model = MarianMTModel.from_pretrained(model, revision=revision).eval()
+            self._ko_text_cache = {}
+        if raw not in self._ko_text_cache:
+            inputs = self._ko_tokenizer(raw, return_tensors="pt", truncation=True)
+            output = self._ko_model.generate(**inputs, max_new_tokens=96)
+            self._ko_text_cache[raw] = self._ko_tokenizer.decode(output[0], skip_special_tokens=True)
+        return self._ko_text_cache[raw]
+
+    def _capture_translator(self, batch):
+        x = torch.zeros((batch, 12, 32, 48), device=self.device, dtype=self.dtype).contiguous(memory_format=torch.channels_last)
+        t = torch.ones(batch, device=self.device)
+        context = x.new_zeros(batch, 80, 1024)
+        stream = torch.cuda.Stream()
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            self.translator.unet(x, t, encoder_hidden_states=context)
+        torch.cuda.current_stream().wait_stream(stream)
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph):
+            out = self.translator.unet(x, t, encoder_hidden_states=context).sample
+        self._trans_buffers[batch] = (x, t, context, out)
+        return graph
+
+    def _trans_unet_step(self, x, t, context):
+        graph = self._trans_graph_b1 if len(x) == 1 else self._trans_graph_b2
+        if graph is None:
+            return self.translator.unet(x, t, encoder_hidden_states=context).sample
+        gx, gt, gc, out = self._trans_buffers[len(x)]
+        gx.copy_(x)
+        gt.copy_(t)
+        gc.copy_(context)
+        graph.replay()
+        return out
+
+    def _invalidate_graphs(self):
+        torch.cuda.synchronize()
+        self._unet_graph = self._dec_graph = self._hd_dec_graph = None
+        self._trans_graph_b1 = self._trans_graph_b2 = None
+        self._trans_buffers.clear()
+        self._g_x_in = self._g_t = self._g_enc = self._g_v_out = None
+        self._g_z_dec = self._g_img_out = self._g_hd_img_out = None
+
+    def _translate(self, z, action=5, previous=None, generator=None):
+        known = self.active_arch in STRATEGY_C_PROMPTS
+        cfg = 1.0 if known else (2.5 if previous is None else 1.5)
+        return self.translator.sample_step(
+            z, torch.zeros_like(z) if previous is None else previous,
+            self._active_seq, self._empty_seq, action=action, has_prev=int(previous is not None),
+            num_steps=4 if previous is None else 2, cfg_scale=cfg,
+            generator=self._trans_gen if generator is None else generator, unet_step=self._trans_unet_step)
+
     def _ensure_shared_sdxl(self) -> StableDiffusionXLImg2ImgPipeline:
         if self._shared_sdxl is None:
             snapshot = pretrained_snapshot("sdxl")
             pipe = StableDiffusionXLImg2ImgPipeline.from_pretrained(
                 snapshot, torch_dtype=self.dtype, variant="fp16"
-            ).to(self.device)
-            pipe.vae.to(torch.float32)
+            )
+            if self.use_strategy_c:
+                from accelerate import cpu_offload
+
+                # Diffusers infers pipeline.device from the first encoder. Stage
+                # the larger second encoder independently between teacher prompts.
+                pipe.text_encoder.to(self.device)
+                cpu_offload(pipe.text_encoder_2, execution_device=self.device)
+                pipe.unet.to(self.device)
+                pipe.vae.to(self.device, dtype=torch.float32)
+            else:
+                pipe.to(self.device)
+                pipe.vae.to(torch.float32)
             pipe.scheduler = DDIMScheduler.from_config(pipe.scheduler.config)
             pipe.set_progress_bar_config(disable=True)
             self._shared_sdxl = pipe
@@ -357,6 +532,10 @@ class WorldEditEngine:
                 self._g_hd_img_out = self.hd_head(_gf, _gr)
             torch.cuda.synchronize()
 
+            if self.use_strategy_c:
+                self._trans_graph_b1 = self._capture_translator(1)
+                self._trans_graph_b2 = self._capture_translator(2)
+
     @torch.no_grad()
     def _run_unet_step(self, x_in: torch.Tensor, t_tensor: torch.Tensor, enc_hidden: torch.Tensor) -> torch.Tensor:
         if self._unet_graph is not None:
@@ -384,6 +563,7 @@ class WorldEditEngine:
         mem_edit_mask: Optional[torch.Tensor] = None,
         mem_rel_xy: Optional[torch.Tensor] = None,
         mem_valid: Optional[torch.Tensor] = None,
+        generator: Optional[torch.Generator] = None,
     ) -> torch.Tensor:
         """Zero-overhead CUDAGraph Euler Rectified Flow sampler (WorldMem Cross-Attention OR legacy RePaint)."""
         act_t = torch.tensor([action], device=self.device, dtype=torch.long)
@@ -404,7 +584,7 @@ class WorldEditEngine:
         ).to(dtype=self.dtype)
 
         cond_cat = torch.cat([hist_z, z_mem, m_mem], dim=1)
-        eps = torch.randn((1, 4, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype, generator=self._gen)
+        eps = torch.randn((1, 4, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype, generator=self._gen if generator is None else generator)
         z = eps.clone()
 
         has_pinned = (z_pinned is not None) and (m_pinned is not None) and (self.memory_mode in ("hard_repaint", "soft_worldmem"))
@@ -442,17 +622,23 @@ class WorldEditEngine:
         views: List[Tuple[torch.Tensor, np.ndarray]] = []
         z_zero = torch.zeros((1, 4, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype)
         m_zero = torch.zeros((1, 1, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype)
+        generator = self._gen.clone_state() if self.use_strategy_c else self._gen
+        trans_gen = self._trans_gen.clone_state() if self.use_strategy_c else None
         for actions in ([4] * 18, [2] * 12 + [3] * 14, [1] * 10 + [4] * 10):
             tmp_hist = [h.clone() for h in self.hist]
             for a in actions:
-                dcx, dcy, _, _ = self.odometry.predict_deltas(tmp_hist[0], tmp_hist[1], a)
-                sh = DELTA_TO_CLASS.get((dcx, dcy), 0)
+                sh = a
+                if not self.use_strategy_c:
+                    dcx, dcy, _, _ = self.odometry.predict_deltas(tmp_hist[0], tmp_hist[1], a)
+                    sh = DELTA_TO_CLASS.get((dcx, dcy), 0)
                 z_n = self._fast_sample(
-                    torch.cat(tmp_hist, dim=1), z_zero, m_zero, a, sh, 0, steps=self.num_steps
+                    torch.cat(tmp_hist, dim=1), z_zero, m_zero, a, sh, 0, steps=self.num_steps, generator=generator
                 )
                 tmp_hist = [z_n, tmp_hist[0], tmp_hist[1]]
-            rgb_n = self._decode_canonical(tmp_hist[0])
-            views.append((tmp_hist[0], rgb_n))
+            view = tmp_hist[0]
+            if self._z_trans_prev is not None:
+                view = self._translate(view, generator=trans_gen)
+            views.append((view, self._decode_canonical(view)))
         return views
 
     @torch.no_grad()
@@ -473,7 +659,12 @@ class WorldEditEngine:
         self.step_count = 0
         self._gen.manual_seed(seed)
 
-        self.active_arch, self._active_theme_emb = self._resolve_theme_embedding(arch_theme)
+        self._z_trans_prev = None
+        if self.use_strategy_c:
+            self.active_arch = "original"
+            self._trans_gen.manual_seed(seed)
+        else:
+            self.active_arch, self._active_theme_emb = self._resolve_theme_embedding(arch_theme)
 
         h0 = torch.zeros((1, 12, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype)
         zm0 = torch.zeros((1, 4, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype)
@@ -483,14 +674,16 @@ class WorldEditEngine:
         canon_rgb = self._decode_active(z_init)
 
         self.hist = [z_init, z_init.clone(), z_init.clone()]
-        if self.use_memory:
+        if self.use_memory and not self.use_strategy_c:
             self.memory.write_observation(z_init, rgb_frame=None, ema_alpha=0.0)
 
         self.current_canon_rgb = canon_rgb
         self.current_display_rgb = canon_rgb
+        if self.use_strategy_c and self._strategy_prompt(arch_theme)[0] != "original":
+            self.set_world_architecture(arch_theme, seed)
         ms = (time.perf_counter() - t0) * 1000.0
         return {
-            "frame": canon_rgb,
+            "frame": self.current_display_rgb,
             "canon_frame": canon_rgb,
             "latency_ms": round(ms, 2),
             "fps": round(1000.0 / max(ms, 0.1), 1),
@@ -503,12 +696,14 @@ class WorldEditEngine:
 
     @torch.no_grad()
     def step(self, action: int, return_canon: bool = False) -> Dict[str, object]:
-        """Advance the unified World Model by one smooth action step (~19-22 FPS across ALL architectures & styles!)."""
+        """Advance canonical physics, apply the active architecture, and decode the surface."""
         assert self.hist, "Call reset() before step()."
         t0 = time.perf_counter()
 
         sess = self._active_ov_session
-        if sess is not None and sess.z_grid_orig is not None:
+        if self.use_strategy_c and not (self.use_memory and self.memory.edits):
+            dcx = dcy = dpx = dpy = 0
+        elif sess is not None and sess.z_grid_orig is not None:
             ox, oy = sess.anchor_origin_xy
             gh, gw = sess.z_grid_orig.shape[:2]
             cx, cy = self.memory.cam_x, self.memory.cam_y
@@ -530,7 +725,13 @@ class WorldEditEngine:
         z_zero = torch.zeros((1, 4, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype)
         m_zero = torch.zeros((1, 1, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype)
 
-        if self.use_worldmem_attn:
+        if self.use_strategy_c:
+            shift_cls = action
+            z_mem, m_mem = z_zero, m_zero
+            has_mem_flag = 0
+            mem_z = mem_em = mem_xy = mem_v = None
+            z_pin, m_pin = self.memory.query_pinned() if self.use_memory and self.memory.edits else (None, None)
+        elif self.use_worldmem_attn:
             # WorldEdit v2: WorldMem-2D State-Aware Cross-Attention Dynamic Memory!
             if self.use_memory:
                 mem_z, mem_em, mem_xy, mem_v = self.memory.query_memory_units(max_k=self.max_mem_k)
@@ -575,10 +776,14 @@ class WorldEditEngine:
         )
 
         # Single Unified VAE Decode (Pixel-Art Decoder OR HD Style-Adapted Base SD2 VAE Decoder, CUDAGraph!)
-        disp_rgb = self._decode_active(z_next)
+        display_z = z_next
+        if self._z_trans_prev is not None:
+            self._z_trans_prev = self._translate(z_next, action, self._z_trans_prev)
+            display_z = self._z_trans_prev
+        disp_rgb = self._decode_active(display_z)
 
         self.hist = [z_next, self.hist[0], self.hist[1]]
-        if self.use_memory:
+        if self.use_memory and not self.use_strategy_c:
             self.memory.write_observation(z_next, rgb_frame=None, ema_alpha=0.10)
 
         torch.cuda.synchronize()
@@ -586,7 +791,7 @@ class WorldEditEngine:
         self.step_count += 1
         self.current_display_rgb = disp_rgb
 
-        if self.restyler.active_style is None:
+        if self.restyler.active_style is None and self._z_trans_prev is None:
             canon_rgb = disp_rgb
             self.current_canon_rgb = canon_rgb
         elif return_canon:
@@ -654,6 +859,25 @@ class WorldEditEngine:
         """
         assert self.hist, "Call reset() before set_world_architecture()."
         t0 = time.perf_counter()
+
+        if self.use_strategy_c:
+            key, prompt = self._strategy_prompt(arch_prompt)
+            reused = prompt in self._seq_cache
+            self.active_arch = key
+            self._z_trans_prev = None
+            z = self.hist[0]
+            if key != "original":
+                self._active_seq = self._sequence(prompt).to(self.device)
+                self._empty_seq = self._sequence("").to(self.device)
+                self._trans_gen.manual_seed(seed)
+                self._z_trans_prev = self._translate(z)
+            self.current_canon_rgb = self._decode_canonical(z)
+            self.current_display_rgb = self._decode_active(z if self._z_trans_prev is None else self._z_trans_prev)
+            style = self.restyler.active_style
+            return dict(active_arch=key, active_style=style.split("::")[-1] if style else None,
+                        switch_sec=0.0 if key == "original" else time.perf_counter()-t0,
+                        frame=self.current_display_rgb, canon_frame=self.current_canon_rgb,
+                        reused=reused, mode="strategy_c_odometry_free")
 
         is_builtin, arch_key, full_prompt = self._normalize_open_vocab_arch(arch_prompt)
         if not is_builtin:
@@ -753,7 +977,7 @@ class WorldEditEngine:
         self.memory.reset()
         self.memory.cam_x, self.memory.cam_y, self.memory.player_vx, self.memory.player_vy = saved_pose
         self.hist = [z_switched, z_switched.clone(), z_switched.clone()]
-        if self.use_memory:
+        if self.use_memory and not self.use_strategy_c:
             self.memory.write_observation(z_switched, rgb_frame=None, ema_alpha=0.0)
 
         canon_rgb = self._decode_canonical(z_switched)
@@ -806,7 +1030,10 @@ class WorldEditEngine:
         )
         self.hist[0] = z_merged
         self.current_canon_rgb = edited_canon
-        self.current_display_rgb = self._decode_active(z_merged)
+        if self._z_trans_prev is not None:
+            self._trans_gen.manual_seed(seed)
+            self._z_trans_prev = self._translate(z_merged)
+        self.current_display_rgb = self._decode_active(z_merged if self._z_trans_prev is None else self._z_trans_prev)
 
         return {
             "frame": self.current_display_rgb,
@@ -825,7 +1052,7 @@ class WorldEditEngine:
     def set_global_style(self, style_prompt: str, seed: int = 42, strength: float = 0.72) -> Dict[str, object]:
         """Knob 2 (Phase 3): Adapt HD 768x512 Base SD2 VAE Decoder to `style_prompt` over active World Architecture!"""
         assert self.hist, "Call reset() before set_global_style()."
-        self._ensure_shared_sdxl()
+        surface_z = self.hist[0] if self._z_trans_prev is None else self._z_trans_prev
 
         canon_cur = self._decode_canonical(self.hist[0])
         self.current_canon_rgb = canon_cur
@@ -838,7 +1065,7 @@ class WorldEditEngine:
         if is_reset:
             self.restyler.active_style = None
             self._activate_pixelart_decoder()
-            self.current_display_rgb = self._decode_active(self.hist[0])
+            self.current_display_rgb = self._decode_active(surface_z)
             return {
                 "active_arch": self.active_arch,
                 "active_style": None,
@@ -856,16 +1083,18 @@ class WorldEditEngine:
         else:
             if clean_prompt in self.restyler.sessions:
                 del self.restyler.sessions[clean_prompt]
+            self._ensure_shared_sdxl()
             info = self.restyler.activate_style(
                 style_prompt=clean_prompt,
-                current_latent=self.hist[0],
-                current_canon_rgb=canon_cur,
+                current_latent=surface_z,
+                current_canon_rgb=canon_cur if self._z_trans_prev is None else self._decode_canonical(surface_z),
                 memory_bank=self.memory,
                 decode_canon_fn=self._decode_canonical,
                 lookahead_fn=self._generate_self_lookahead_views,
                 seed=seed,
                 strength=strength,
                 force_rebuild=True,
+                use_memory_views=self._z_trans_prev is None,
             )
             if clean_prompt in self.restyler.sessions:
                 self.restyler.sessions[cache_key] = self.restyler.sessions.pop(clean_prompt)
@@ -873,7 +1102,7 @@ class WorldEditEngine:
                 info["active_style"] = cache_key
 
         self._activate_active_style_decoder()
-        self.current_display_rgb = self._decode_active(self.hist[0])
+        self.current_display_rgb = self._decode_active(surface_z)
 
         return {
             "active_arch": self.active_arch,

@@ -622,9 +622,7 @@ class OpenVocabArchDistiller:
         raw_unet.load_state_dict(base_unet_sd_backup)
         raw_unet.eval()
         engine.world_model.unet = raw_unet.to(self.device, dtype=self.dtype, memory_format=torch.channels_last)
-        engine._unet_graph = None
-        engine._dec_graph = None
-        engine._hd_dec_graph = None
+        engine._invalidate_graphs()
         z_grid_orig_cpu = z_grid_orig.detach().half().cpu().clone()
         del peft_unet, opt, sched, base_unet_sd_backup, z_grid_arch, z_grid_orig
         torch.cuda.synchronize()
@@ -765,9 +763,7 @@ class OpenVocabArchDistiller:
         set_peft_model_state_dict(peft_unet, {k: v.to(engine.device, dtype=engine.dtype) for k, v in session.lora_sd.items()})
         merged = peft_unet.merge_and_unload().to(engine.device, dtype=engine.dtype, memory_format=torch.channels_last).eval()
         engine.world_model.unet = merged
-        engine._unet_graph = None
-        engine._dec_graph = None
-        engine._hd_dec_graph = None
+        engine._invalidate_graphs()
         gc.collect()
         torch.cuda.synchronize()
         torch.cuda.empty_cache()
@@ -785,9 +781,7 @@ class OpenVocabArchDistiller:
         )
         engine.world_model.unet = engine.world_model.unet.to(memory_format=torch.channels_last).eval()
         engine._activate_pixelart_decoder()
-        engine._unet_graph = None
-        engine._dec_graph = None
-        engine._hd_dec_graph = None
+        engine._invalidate_graphs()
         gc.collect()
         torch.cuda.synchronize()
         torch.cuda.empty_cache()
