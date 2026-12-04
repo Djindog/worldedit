@@ -22,8 +22,9 @@ THEME_ROWS = [
      ((142, 144, 165), (214, 192, 145), (74, 167, 94)), "Keep Paper Town as it looks today, with its shops and grassy lanes."),
     ("medieval_stone", "medieval stone borough", "gray crenellated keeps", "cobblestone lanes", "clipped hedges",
      ((145, 139, 126), (162, 154, 144), (65, 113, 62)), "Give the town castle battlements, with cobbles and hedges at the gates."),
-    ("edo_sakura", "Edo sakura town", "dark curved tile roofs", "pale garden paths", "pink cherry trees",
-     ((95, 82, 80), (187, 171, 146), (219, 151, 173)), "Could you line an old Edo town with cherry blossoms and garden paths?"),
+    ("edo_sakura", "Edo timber town", "dark curved tile roofs", "pale garden paths",
+     "green grass lawns with scattered pink cherry blossom trees", ((118, 96, 78), (205, 188, 156), (82, 148, 86)),
+     "Give the Edo town green lawns and a few pink cherry blossom trees."),
     ("cyberpunk_neon", "neon cyberpunk district", "cyan and magenta towers", "dark panel walkways", "glowing circuit gardens",
      ((86, 65, 155), (43, 46, 72), (26, 149, 156)), "Light up the towers in pink and cyan and run glowing circuits through the gardens."),
     ("autumn_timber", "autumn timber hamlet", "oak beam cottages", "ochre dirt tracks", "rust red maples",
@@ -74,9 +75,29 @@ NEGATIVE = ("pool, pond, lake, blue flat roof, letters, people, isometric, diago
             "photograph, perspective, blur, painterly")
 
 
+EDO_THEME = dict(
+    palette=[[118, 96, 78], [205, 188, 156], [82, 148, 86]],
+    prompt=("txm_ortho_rpg, Edo timber town, dark curved tile roofs, "
+            "pale gravel garden paths, green grass lawns with scattered pink cherry blossom trees, "
+            "16-bit SNES RPG town map, strictly flat top-down orthogonal pixel art, horizontal rooflines, "
+            "crisp dark outlines"),
+    negative_prompt=NEGATIVE,
+    variants=dict(
+        short="Edo town with dark curved tile roofs, pale garden paths, lush green lawns and occasional pink cherry blossom trees.",
+        medium="Dark curved tile roofs shade Edo shops along pale garden paths. A few pink cherry blossom trees dot lush green lawns.",
+        detailed="Give the timber shops dark curved tile roofs. Lead pale garden paths across lush green lawns and plant pink cherry blossom trees at selected bends.",
+        attribute_reordered="Lush green lawns with scattered pink cherry blossom trees flank pale garden paths beneath dark curved tile roofs.",
+        natural_user="Could you give the shops dark curved tile roofs and line the pale garden paths with lush green lawns? Add a few pink cherry blossom trees.",
+    ),
+)
+
+
 def build_themes():
     themes = {}
     for key, town, buildings, roads, plants, palette, request in THEME_ROWS:
+        if key == "edo_sakura":
+            themes[key] = EDO_THEME.copy()
+            continue
         variants = {
             "short": town,
             "medium": f"A {town} with {buildings} and {plants}.",
@@ -98,9 +119,9 @@ def build_themes():
     return themes
 
 
-def build_theme_inputs(full_native, col_mask, palette):
-    struct_2x = cv2.resize(full_native, (1280, 640), interpolation=cv2.INTER_NEAREST)
-    blocked = cv2.resize(col_mask.astype(np.uint8), (1280, 640), interpolation=cv2.INTER_NEAREST)
+def build_theme_inputs(full_native, col_mask, palette, size=(1280, 640), *, snow=False):
+    struct_2x = cv2.resize(full_native, size, interpolation=cv2.INTER_NEAREST)
+    blocked = cv2.resize(col_mask.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST)
     hsv = cv2.cvtColor(struct_2x, cv2.COLOR_RGB2HSV)
     h, s, v = cv2.split(hsv)
     road = (h >= 12) & (h <= 34) & (s >= 40) & (s <= 175) & (v >= 145)
@@ -117,6 +138,9 @@ def build_theme_inputs(full_native, col_mask, palette):
     regions[road], regions[grass] = 1, 2
     tint = np.asarray(palette, dtype=np.float32)[regions]
     init = 0.15 * muted + 0.85 * tint * shade[..., None]
+    if snow:
+        # Preserve value variation in snowfields even in the brightest channel.
+        init[grass] = 215 + 25 * gray[grass, None] + [0, 3, 8]
     return struct_2x, init.clip(0, 255).astype(np.uint8)
 
 
@@ -159,7 +183,7 @@ def load_pipeline():
 
 
 def translate(pipe, state, struct_2x, init_2x, theme, seed,
-              strength=0.80, pnp_frac=0.30, num_steps=24, guidance_scale=8.5):
+              strength=0.80, pnp_frac=0.30, num_steps=24, guidance_scale=8.5, *, full_resolution=False):
     import torch
 
     device = pipe.device
@@ -212,6 +236,8 @@ def translate(pipe, state, struct_2x, init_2x, theme, seed,
         rec = pipe.vae.decode(lat.float() / pipe.vae.config.scaling_factor).sample.clamp(-1, 1)
         rgb = ((rec[0].permute(1, 2, 0) + 1) * 127.5).round().to(torch.uint8).cpu().numpy()
         assert rgb.shape == (640, 1280, 3)
+        if full_resolution:
+            return rgb
         return cv2.resize(rgb, (640, 320), interpolation=cv2.INTER_AREA)
 
 

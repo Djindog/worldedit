@@ -13,32 +13,38 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from scripts.train_strategy_c_translator import UNSEEN
 from src.world_engine import WorldEditEngine
 
-OUT = ROOT / "outputs/strategy_c"
-STEAM = "steampunk copper crystal dome"
-LAVA = "medieval stone castle with volcanic magma rivers"
-ARCHES = ["original", "medieval_stone", "chinese_imperial", "mediterranean_coast", STEAM, LAVA]
-NAMES = {STEAM: "Steampunk Crystal [Unseen]", LAVA: "Medieval Lava [Unseen]"}
+OUT = ROOT / "outputs/strategy_c_v3_1"
+WINTER = UNSEEN["unseen_winter_alpine"]
+LAVA = UNSEEN["unseen_comp_medieval_lava"]
+SNOWY_EDO = UNSEEN["unseen_comp_snowy_edo"]
+ARCHES = ["original", "edo_sakura", "chinese_imperial", WINTER, LAVA, SNOWY_EDO]
+NAMES = {WINTER: "Winter Alpine", LAVA: "Medieval Lava [Comp]", SNOWY_EDO: "Snowy Edo [Comp]"}
 STYLES = {"HD Watercolor": "delicate watercolor painting on textured paper with soft ink washes",
           "HD Clay Diorama": "handcrafted miniature clay diorama with warm studio lighting"}
 WALK = [4]*5 + [1]*5 + [3]*5 + [2]*5
 
 
 def disk_check():
-    assert shutil.disk_usage("/").free >= 4 * 2**30
+    # Budget uncompressed RGB for every video frame and the contact sheet.
+    frames = len(ARCHES) * len(WALK) + 4 * len(STYLES) * 10 + 24
+    required = frames * 768 * 560 * 3 + (3 * 384) * (4 * 284) * 3
+    if shutil.disk_usage(OUT).free < required:
+        raise OSError(f"Need {required} free bytes for showcase artifacts")
 
 
 def main():
-    disk_check()
     OUT.mkdir(exist_ok=True, parents=True)
+    disk_check()
     torch.manual_seed(42)
     engine = WorldEditEngine(num_steps=3, compile_fast_path=True)
     assert engine.use_strategy_c and not engine.use_worldmem_attn
     engine.warmup()
     assert engine._trans_graph_b1 and engine._trans_graph_b2
     metrics = dict(walk_fps={}, switch_ms={}, cached_switch_ms={}, hd_walk_fps={}, hd_adapt_sec={})
-    video = OUT / "worldedit_v3_strategy_c_showcase.mp4"
+    video = OUT / "worldedit_v3_1_showcase.mp4"
     matrix = Image.new("RGB", (3*384, 4*284))
     draw = ImageDraw.Draw(matrix)
     count = 0
@@ -72,7 +78,7 @@ def main():
     with imageio.get_writer(video, fps=15, codec="libx264", macro_block_size=1) as writer:
         for arch in ARCHES:
             start = engine.reset(seed=42)
-            assert not engine.memory.edits and not engine.memory.valid.any()
+            assert not engine.memory.edits and engine.memory.valid.any()
             metrics["start_ms"] = start["latency_ms"]
             z = engine.hist[0].clone()
             res = engine.set_world_architecture(arch)
@@ -89,7 +95,7 @@ def main():
             assert torch.equal(reference_latent, engine.hist[0])
             print(arch, fps, ms, flush=True)
 
-        for row, arch in enumerate(["original", "chinese_imperial", LAVA, STEAM]):
+        for row, arch in enumerate(["original", "edo_sakura", LAVA, SNOWY_EDO]):
             for col, (label, prompt) in enumerate([("16-bit Pixel Art", ""), *STYLES.items()]):
                 start = engine.reset(seed=42)
                 if row == col == 0:
@@ -111,7 +117,7 @@ def main():
                 x, y = col*384, row*284
                 matrix.paste(Image.fromarray(rgb).resize((384, 256), Image.Resampling.LANCZOS), (x, y+28))
                 draw.text((x+6, y+6), f"{NAMES.get(arch, arch.replace('_',' ').title())}  /  {label}", fill="white")
-        matrix.save(OUT / "strategy_c_4x3_disentanglement.png")
+        matrix.save(OUT / "strategy_c_4x3_disentanglement_v3_1.png")
         engine.reset(seed=42)
         res = engine.set_world_architecture("chinese_imperial")
         t = perf_counter()
@@ -138,7 +144,7 @@ def main():
     cap.release()
     metrics.update(video_frames=count, peak_vram_gb=round(torch.cuda.max_memory_allocated()/1e9, 4),
                    peak_reserved_gb=round(torch.cuda.max_memory_reserved()/1e9, 4))
-    (OUT / "e2e_metrics.json").write_text(json.dumps(metrics, indent=2)+"\n")
+    (OUT / "e2e_metrics_v3_1.json").write_text(json.dumps(metrics, indent=2)+"\n")
     assert metrics["peak_vram_gb"] <= 18.5
     disk_check()
 

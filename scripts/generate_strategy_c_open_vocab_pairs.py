@@ -179,7 +179,7 @@ def load_batched_pipeline():
     return pipe, state
 
 
-def translate(pipe, state, pairs, captions, seeds):
+def translate(pipe, state, pairs, captions, seeds, *, strength=.78, guidance_scale=8.5, negative=NEGATIVE):
     import torch
 
     device = pipe.device
@@ -190,9 +190,10 @@ def translate(pipe, state, pairs, captions, seeds):
         return (pipe.vae.encode(rgb / 127.5 - 1).latent_dist.mode() * pipe.vae.config.scaling_factor).half()
 
     with torch.inference_mode():
+        pipe.vae.to(torch.float32)
         struct, init = map(latent, zip(*pairs))
         pos, neg, pooled, neg_pooled = pipe.encode_prompt(
-            prompt=captions, negative_prompt=[NEGATIVE]*n, device=device)
+            prompt=captions, negative_prompt=[negative]*n, device=device)
         ids, neg_ids = pipe._get_add_time_ids(
             (512, 768), (0, 0), (512, 768), 6., 2.5, (512, 768), (0, 0), (512, 768),
             dtype=pos.dtype, text_encoder_projection_dim=pipe.text_encoder_2.config.projection_dim)
@@ -200,7 +201,7 @@ def translate(pipe, state, pairs, captions, seeds):
         embeds, pools = torch.cat([neg, neg, pos]), torch.cat([neg_pooled, neg_pooled, pooled])
         sched = pipe.scheduler
         sched.set_timesteps(16, device=device)
-        steps, active = pipe.get_timesteps(16, .78, device)
+        steps, active = pipe.get_timesteps(16, strength, device)
         noise = torch.cat([torch.randn(init[:1].shape, device=device, dtype=init.dtype,
                                        generator=torch.Generator(device=device).manual_seed(seed))
                            for seed in seeds])
@@ -217,7 +218,7 @@ def translate(pipe, state, pairs, captions, seeds):
             eps = pipe.unet(sched.scale_model_input(batch, t), t, encoder_hidden_states=embeds[-size:],
                             added_cond_kwargs={"text_embeds": pools[-size:], "time_ids": times[-size:]}).sample
             uncond, cond = eps[-2*n:].chunk(2)
-            lat = sched.step(uncond + 8.5*(cond-uncond), t, lat).prev_sample
+            lat = sched.step(uncond + guidance_scale*(cond-uncond), t, lat).prev_sample
         if pipe.vae.dtype != torch.float32:
             pipe.vae.to(torch.float32)
         rec = pipe.vae.decode(lat.float() / pipe.vae.config.scaling_factor).sample

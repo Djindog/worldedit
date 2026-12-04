@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 import os
+import shutil
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -32,6 +33,10 @@ UNSEEN = {
     "unseen_atlantis_coral": "underwater Atlantis coral palace city with pearlescent sea-shell domes, glowing bioluminescent kelp gardens, and sunken marble walkways, 16-bit SNES RPG top-down pixel art",
     "unseen_comp_cyber_sakura": "futuristic cyberpunk neon megacity blended with pink cherry blossom trees, dark steel sci-fi towers, cyan holographic shrines, 16-bit SNES RPG top-down pixel art",
     "unseen_comp_medieval_lava": "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_snowy_edo": "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_underwater_roman": "underwater sunken Roman marble villas with ivory colonnades, turquoise sea-floor lanes, glowing kelp gardens, and coral arches, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_steampunk_crystal": "steampunk copper and brass clockwork library town with glowing amethyst crystal domes, riveted iron walkways, and cobblestone plazas, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_desert_pagoda": "golden Arabian desert sandstone plaza town with crimson imperial pagoda roofs, sand-drifted flagstone alleys, palm trees, and red lanterns, 16-bit SNES RPG top-down pixel art",
 }
 
 
@@ -102,9 +107,26 @@ def prompt_cache(directory, prompts, snapshot):
 
 
 class Samples(Dataset):
-    def __init__(self, sources, cache, count, seed, pair_ratio, offset=0):
+    def __init__(self, sources, cache, count, seed, pair_ratio, offset=0, *,
+                 new_shard_weight=1., theme_upweight="", prev_blur_prob=0., prev_noise_step=0.030):
         self.data, self.cache = sources, cache
         self.count, self.seed, self.pair_ratio, self.offset = count, seed, pair_ratio, offset
+
+        self.prev_blur_prob, self.prev_noise_step = prev_blur_prob, prev_noise_step
+        self.shard_probs = self.theme_probs = None
+        if new_shard_weight != 1:
+            sizes = np.array([len(s["prompts"]) for s in sources.shards], dtype=float)
+            sizes[1:] *= new_shard_weight
+            self.shard_probs = sizes / sizes.sum()
+        if theme_upweight:
+            weights = np.ones(len(sources.keys))
+            for entry in theme_upweight.split(","):
+                name, value = entry.split(":")
+                weight = float(value)
+                if not math.isfinite(weight) or weight <= 0:
+                    raise ValueError(f"Invalid theme weight {entry}")
+                weights[sources.keys.index(name)] = weight
+            self.theme_probs = weights / weights.sum()
 
     def __len__(self):
         return self.count
@@ -114,21 +136,29 @@ class Samples(Dataset):
         data = self.data
         has_prev, action, bucket = 0, 5, 0
         if rng.random() < self.pair_ratio:
-            number = rng.integers(data.ends[-1])
-            shard_id = data.ends.searchsorted(number, side="right")
-            j = number - (data.ends[shard_id-1] if shard_id else 0)
+            if self.shard_probs is None:
+                number = rng.integers(data.ends[-1])
+                shard_id = data.ends.searchsorted(number, side="right")
+                j = number - (data.ends[shard_id-1] if shard_id else 0)
+            else:
+                shard_id = rng.choice(len(data.shards), p=self.shard_probs)
+                j = rng.integers(len(data.shards[shard_id]["prompts"]))
             shard = data.shards[shard_id]
             canon, target, box, prompt = (shard[key][j] for key in ("z_canon", "z_trans", "player_box", "prompts"))
         else:
-            k, ep, t = rng.integers(24), rng.choice(data.train_eps), rng.integers(data.latents.shape[2])
+            k = rng.choice(len(data.keys), p=self.theme_probs)
+            ep, t = rng.choice(data.train_eps), rng.integers(data.latents.shape[2])
             canon, target = data.latents[0, ep, t], data.latents[k, ep, t]
             box = data.meta["player_box"][ep, t]
             prompt = rng.choice(data.variants[k])
             if t and rng.random() < 0.7:
                 has_prev, action, bucket = 1, int(data.meta["actions"][ep, t]), int(rng.integers(10))
                 prev = data.latents[k, ep, t-1].astype(np.float32)
+                if self.prev_blur_prob and rng.random() < self.prev_blur_prob:
+                    x = torch.from_numpy(prev)
+                    prev = (0.65 * x + 0.35 * F.avg_pool2d(x, 3, 1, 1)).numpy()
                 if bucket:
-                    prev += rng.standard_normal(prev.shape, dtype=np.float32) * (0.030 * bucket)
+                    prev += rng.standard_normal(prev.shape, dtype=np.float32) * (self.prev_noise_step * bucket)
         if not has_prev:
             prev = np.zeros_like(target, dtype=np.float32)
         clip = self.cache["" if rng.random() < 0.1 else prompt]
@@ -237,9 +267,22 @@ def link_replace(source, dest):
         link.unlink(missing_ok=True)
 
 
-def publish(model, directory, step, score, best_score):
+def publish(model, directory, step, score, best_score, best_only=False):
     last, best = (directory / f"translator_{key}.pt" for key in ("last", "best"))
     improved = not best.exists() or score > best_score
+    if best_only:
+        if not improved:
+            return best_score
+        # The compact state stores two bytes per element; allow for archive headers.
+        estimate = sum(v.numel() * 2 for v in model.state_dict().values()) + 8 * 1024**2
+        reserve = 512 * 1024**2
+        if shutil.disk_usage(directory).free < estimate + reserve or shutil.disk_usage("/root").free < reserve:
+            raise OSError("Insufficient disk headroom to stage the best checkpoint")
+        with TemporaryDirectory(dir=directory) as tmp:
+            staged = Path(tmp) / best.name
+            model.save_checkpoint(staged, dict(step=step, score=score, best_score=score))
+            staged.replace(best)
+        return score
     if best.exists() and last.exists():
         link_replace(best, last)
     model.save_checkpoint(last, dict(step=step, score=score, best_score=score if improved else best_score))
@@ -251,7 +294,14 @@ def publish(model, directory, step, score, best_score):
 @torch.no_grad()
 def evaluate(model, ema, optimizer, vae, data, cache, args, step, loss, best):
     ep = 22
-    live = {k: v.cpu() for k, v in model.state_dict().items()}
+    # The last validation publishes EMA weights and exits. Only a continuing
+    # training loop needs the live weights and Adam moments restored afterward.
+    if step == args.max_steps:
+        optimizer.zero_grad(set_to_none=True)
+        optimizer.state.clear()
+        live = None
+    else:
+        live = {k: v.cpu() for k, v in model.state_dict().items()}
     try:
         for state in optimizer.state.values():
             for key in ("exp_avg", "exp_avg_sq"):
@@ -291,17 +341,28 @@ def evaluate(model, ema, optimizer, vae, data, cache, args, step, loss, best):
                 rows.append((name, pred))
             save_grid(vis / f"step_{step:06d}_unseen.png", rows, (0, 10, 20, 29))
         score = float(np.mean(list(seen.values())))
-        best = publish(model, args.ckpt_dir, step, score, best)
+        best = publish(model, args.ckpt_dir, step, score, best, args.save_best_only)
         return dict(step=step, loss=loss, seen_psnr_db=seen, mean_seen_psnr_db=score,
                     unseen=unseen, best_psnr_db=best)
     finally:
         vae.cpu()
-        model.load_state_dict(live)
+        if live is not None:
+            model.load_state_dict(live)
         torch.cuda.empty_cache()
         for state in optimizer.state.values():
             for key in ("exp_avg", "exp_avg_sq"):
                 state[key] = state[key].cuda()
         model.train()
+
+
+def lr_factor(step, start, end, warmup):
+    if warmup == -1:
+        start, warmup = 0, 500
+    elapsed = step - start
+    if elapsed <= warmup:
+        return elapsed / warmup
+    progress = (elapsed - warmup) / (end - start - warmup)
+    return 0.55 + 0.45 * math.cos(math.pi * progress)
 
 
 def train(args):
@@ -318,11 +379,14 @@ def train(args):
     start = extra.get("step", 0)
     if start >= args.max_steps:
         raise ValueError("Resume step already reached --max-steps")
-    ema = {k: v.float().clone() for k, v in model.state_dict().items()}
+    if args.warmup_steps >= args.max_steps - start:
+        raise ValueError("Warmup must leave room for cosine decay")
     vae = load_vae(snapshot)
     per_step = args.batch_size * args.grad_accum
     samples = Samples(data, cache, (args.max_steps-start) * per_step, args.seed,
-                      args.pair_ratio, start * per_step)
+                      args.pair_ratio, start * per_step, new_shard_weight=args.new_shard_weight,
+                      theme_upweight=args.theme_upweight, prev_blur_prob=args.prev_blur_prob,
+                      prev_noise_step=args.prev_noise_step)
     batches = iter(
         DataLoader(
             samples,
@@ -333,6 +397,8 @@ def train(args):
             drop_last=True,
         )
     )
+    # Allocate mutable CPU EMA buffers after the loader workers fork.
+    ema = {k: v.float().clone() for k, v in model.state_dict().items()}
     model.cuda().train()
     if args.grad_ckpt:
         model.unet.enable_gradient_checkpointing()
@@ -352,10 +418,11 @@ def train(args):
     t_log = time.perf_counter()
     last_log_step = start
     for step in range(start+1, args.max_steps+1):
-        factor = step / 500 if step <= 500 else 0.55 + 0.45 * math.cos(
-            math.pi * (step-500) / (args.max_steps-500))
+        factor = lr_factor(step, start, args.max_steps, args.warmup_steps)
         for group, rate in zip(optimizer.param_groups, rates):
             group["lr"] = rate * factor
+        if step == start + 1 or step == start + args.warmup_steps:
+            print(f"step {step}  lr {args.lr * factor:.8g}  kv_lr {args.lr * args.kv_lr_mult * factor:.8g}", flush=True)
         total = torch.zeros((), device="cuda")
         optimizer.zero_grad(set_to_none=True)
         for _ in range(args.grad_accum):
@@ -370,7 +437,7 @@ def train(args):
             with torch.no_grad():
                 for key, value in model.state_dict().items():
                     ema[key].lerp_(value.detach().cpu().float(), 1.0 - eff_decay)
-        if step == start + 20 or step % 100 == 0 or step == args.max_steps:
+        if step in (start + 10, start + 20) or step % 100 == 0 or step == args.max_steps:
             dt = max(1e-6, time.perf_counter() - t_log)
             n_st = max(1, step - last_log_step)
             s_per_step = dt / n_st
@@ -378,7 +445,7 @@ def train(args):
             vram_gb = torch.cuda.max_memory_reserved() / 1e9
             print(
                 f"step {step}  loss {total.item():.6f}  {s_per_step:.2f}s/step  "
-                f"{samp_per_s:.1f} samples/s  vram {vram_gb:.2f}GB",
+                f"lr {args.lr * factor:.8g}  {samp_per_s:.1f} samples/s  vram {vram_gb:.2f}GB",
                 flush=True,
             )
             t_log = time.perf_counter()
@@ -421,7 +488,7 @@ def check_cpu():
         dummy = torch.ones(77, 1024, dtype=torch.float16)
         torch.save({p: dummy if p else torch.zeros_like(dummy) for p in data.prompts}, root / "clip_77_cache.pt")
         cache = prompt_cache(root, data.prompts, None)
-        assert len(cache) == 128 and data.train_eps.tolist() == [0]
+        assert len(cache) == 123 + len(UNSEEN) and data.train_eps.tolist() == [0]
         for ratio in (0., 1.):
             dataset = Samples(data, cache, 128, 42, ratio)
             pairs, flags, drops = set(), set(), set()
@@ -441,6 +508,17 @@ def check_cpu():
             assert flags == ({0} if ratio else {0, 1})
             if ratio:
                 assert pairs == {3, 6}
+
+        weighted = Samples(data, cache, 128, 42, 0., new_shard_weight=2.5,
+                           theme_upweight="edo_sakura:3", prev_noise_step=0., prev_blur_prob=1.)
+        assert np.allclose(weighted.shard_probs, [1/3.5, 2.5/3.5])
+        assert np.isclose(weighted.theme_probs[2], 3/26)
+        for i in range(len(weighted)):
+            target, _, prev, _, _, flag, _, _ = weighted[i]
+            if flag:
+                x = torch.from_numpy(target - 1)
+                assert torch.allclose(torch.from_numpy(prev), 0.65*x + 0.35*F.avg_pool2d(x, 3, 1, 1))
+        assert [round(lr_factor(s, 30000, 35000, 200), 6) for s in (30001, 30200, 35000)] == [.005, 1., .1]
 
         # Load a real reduced-width Diffusers UNet through the production constructor.
         original = UNet2DConditionModel(sample_size=8, in_channels=4, out_channels=4,
@@ -501,6 +579,14 @@ def check_cpu():
         save_grid(root / "strip.png", [("canonical", frames)], (0, 1))
         assert (root / "strip.png").stat().st_size > 0
 
+        only = root / "only"
+        only.mkdir()
+        best = -math.inf
+        for step, score, expected_step in [(10, 20., 10), (20, 19., 10), (30, 21., 30)]:
+            best = publish(model, only, step, score, best, best_only=True)
+            checkpoint, = only.iterdir()
+            assert checkpoint.name == "translator_best.pt"
+            assert torch.load(checkpoint, weights_only=True)["extra"]["step"] == expected_step
         best = publish(model, root, 10, 20., -math.inf)
         publish(model, root, 20, 19., best)
         restored = OpenVocabPixelTranslator(root, load_pretrained=False)
@@ -517,13 +603,16 @@ def check_cpu():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name, default in (("max-steps", 30000), ("val-every", 2500), ("early-val-step", 500),
-                          ("batch-size", 8), ("grad-accum", 4), ("seed", 42)):
+                          ("batch-size", 8), ("grad-accum", 4), ("seed", 42), ("warmup-steps", -1)):
         parser.add_argument("--" + name, type=int, default=default)
-    for name, default in (("lr", 1e-4), ("kv-lr-mult", 0.1), ("pair-ratio", 0.35), ("player-weight", 2.5)):
+    for name, default in (("lr", 1e-4), ("kv-lr-mult", 0.1), ("pair-ratio", 0.35), ("player-weight", 2.5),
+                          ("new-shard-weight", 1.), ("prev-blur-prob", 0.), ("prev-noise-step", .030)):
         parser.add_argument("--" + name, type=float, default=default)
     for name, default in (("data-dir", "data/strategy_c_dataset"), ("out-dir", "outputs/strategy_c"),
                           ("ckpt-dir", "checkpoints/pixel_translator_v3")):
         parser.add_argument("--" + name, type=Path, default=ROOT / default)
+    parser.add_argument("--theme-upweight", default="", help="Comma-separated theme:weight entries")
+    parser.add_argument("--save-best-only", action="store_true")
     parser.add_argument("--grad-ckpt", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--resume", type=Path, nargs="?", const=Path("translator_last.pt"),
                         help="EMA checkpoint path (defaults to translator_last.pt in --ckpt-dir)")
@@ -535,6 +624,9 @@ def main():
     if args.resume == Path("translator_last.pt"):
         args.resume = args.ckpt_dir / args.resume
     if (min(args.max_steps, args.val_every, args.early_val_step, args.batch_size, args.grad_accum) < 1
+            or (args.warmup_steps != -1 and args.warmup_steps < 1)
+            or not 0 <= args.prev_blur_prob <= 1 or not math.isfinite(args.prev_noise_step)
+            or args.prev_noise_step < 0 or not math.isfinite(args.new_shard_weight) or args.new_shard_weight <= 0
             or args.seed < 0 or not 0 <= args.pair_ratio <= 1
             or min(args.lr, args.kv_lr_mult, args.player_weight) <= 0):
         parser.error("Invalid training counts, rates, seed or sampling weights")

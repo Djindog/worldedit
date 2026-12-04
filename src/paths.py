@@ -16,6 +16,12 @@ def project_path(relative: str = "") -> str:
     return str(PROJECT_ROOT / relative)
 
 
+def strategy_c_translator_path() -> Path:
+    directory = PROJECT_ROOT / "checkpoints"
+    current = directory / "pixel_translator_v3_1/translator_best.pt"
+    return current if current.is_file() else directory / "pixel_translator_v3/translator_best.pt"
+
+
 def pretrained_snapshot(model: str, *, download: bool = False) -> str:
     """Resolve an override or a pinned Hub snapshot, using the configured HF cache."""
     repo_id, revision = PRETRAINED_MODELS[model]

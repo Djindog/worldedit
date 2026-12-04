@@ -1,0 +1,255 @@
+{
+  "history": [
+    {
+      "per_episode": {
+        "92": {
+          "rgb_psnr_db": 11.339906545643624,
+          "ms_per_frame": 154.98647176815817,
+          "camera_correct": 17,
+          "camera_total": 60,
+          "collision_correct": 1,
+          "collision_total": 1,
+          "camera_accuracy": 0.2833333333333333,
+          "collision_accuracy": 1.0
+        },
+        "93": {
+          "rgb_psnr_db": 18.074201823107856,
+          "ms_per_frame": 136.88622227249047,
+          "camera_correct": 57,
+          "camera_total": 60,
+          "collision_correct": 0,
+          "collision_total": 3,
+          "camera_accuracy": 0.95,
+          "collision_accuracy": 0.0
+        },
+        "94": {
+          "rgb_psnr_db": 17.032972073887155,
+          "ms_per_frame": 131.07779304652163,
+          "camera_correct": 58,
+          "camera_total": 60,
+          "collision_correct": 0,
+          "collision_total": 2,
+          "camera_accuracy": 0.9666666666666667,
+          "collision_accuracy": 0.0
+        },
+        "95": {
+          "rgb_psnr_db": 13.824422894790294,
+          "ms_per_frame": 148.69542693874487,
+          "camera_correct": 55,
+          "camera_total": 60,
+          "collision_correct": 0,
+          "collision_total": 4,
+          "camera_accuracy": 0.9166666666666666,
+          "collision_accuracy": 0.0
+        }
+      },
+      "mean": {
+        "rgb_psnr_db": 15.067875834357233,
+        "ms_per_frame": 142.91147850647877,
+        "camera_accuracy": 0.7791666666666667,
+        "collision_accuracy": 0.1
+      },
+      "step": 1000
+    },
+    {
+      "per_episode": {
+        "92": {
+          "rgb_psnr_db": 11.991257179498138,
+          "ms_per_frame": 133.97048832848668,
+          "camera_correct": 19,
+          "camera_total": 60,
+          "collision_correct": 0,
+          "collision_total": 1,
+          "camera_accuracy": 0.31666666666666665,
+          "collision_accuracy": 0.0
+        },
+        "93": {
+          "rgb_psnr_db": 18.082083532153355,
+          "ms_per_frame": 127.38318031964202,
+          "camera_correct": 57,
+          "camera_total": 60,
+          "collision_correct": 0,
+          "collision_total": 3,
+          "camera_accuracy": 0.95,
+          "collision_accuracy": 0.0
+        },
+        "94": {
+          "rgb_psnr_db": 17.054842648327384,
+          "ms_per_frame": 148.41449483452985,
+          "camera_correct": 58,
+          "camera_total": 60,
+          "collision_correct": 0,
+          "collision_total": 2,
+          "camera_accuracy": 0.9666666666666667,
+          "collision_accuracy": 0.0
+        },
+        "95": {
+          "rgb_psnr_db": 15.616607869812185,
+          "ms_per_frame": 130.84625590126961,
+          "camera_correct": 56,
+          "camera_total": 60,
+          "collision_correct": 0,
+          "collision_total": 4,
+          "camera_accuracy": 0.9333333333333333,
+          "collision_accuracy": 0.0
+        }
+      },
+      "mean": {
+        "rgb_psnr_db": 15.686197807447765,
+        "ms_per_frame": 135.15360484598204,
+        "camera_accuracy": 0.7916666666666666,
+        "collision_accuracy": 0.0
+      },
+      "step": 2000
+    },
+    {
+      "per_episode": {
+        "92": {
+          "rgb_psnr_db": 12.110704695878098,
+          "ms_per_frame": 141.1424536490813,
+          "camera_correct": 20,
+          "camera_total": 60,
+          "collision_correct": 0,
+          "collision_total": 1,
+          "camera_accuracy": 0.3333333333333333,
+          "collision_accuracy": 0.0
+        },
+        "93": {
+          "rgb_psnr_db": 20.079690809591412,
+          "ms_per_frame": 162.55438739899546,
+          "camera_correct": 58,
+          "camera_total": 60,
+          "collision_correct": 1,
+          "collision_total": 3,
+          "camera_accuracy": 0.9666666666666667,
+          "collision_accuracy": 0.3333333333333333
+        },
+        "94": {
+          "rgb_psnr_db": 28.218770438228574,
+          "ms_per_frame": 149.51638346537948,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 2,
+          "collision_total": 2,
+          "camera_accuracy": 1.0,
+          "collision_accuracy": 1.0
+        },
+        "95": {
+          "rgb_psnr_db": 15.596492852843598,
+          "ms_per_frame": 127.32350896112621,
+          "camera_correct": 56,
+          "camera_total": 60,
+          "collision_correct": 0,
+          "collision_total": 4,
+          "camera_accuracy": 0.9333333333333333,
+          "collision_accuracy": 0.0
+        }
+      },
+      "mean": {
+        "rgb_psnr_db": 19.00141469913542,
+        "ms_per_frame": 145.1341833686456,
+        "camera_accuracy": 0.8083333333333333,
+        "collision_accuracy": 0.3
+      },
+      "step": 3000
+    }
+  ],
+  "cpu_gate_counts": {
+    "camera": [
+      240,
+      240
+    ],
+    "collision": [
+      10,
+      10
+    ],
+    "border": [
+      36,
+      36
+    ]
+  },
+  "best_step": 3000,
+  "best_checkpoint": "checkpoints/world_model/world_model_papertown_ncc_mem.pt",
+  "episodes": [
+    92,
+    93,
+    94,
+    95
+  ],
+  "t_first": 3,
+  "t_last": 62,
+  "seed": 42,
+  "decoder": "decoder_fp16_papertown_only.pt",
+  "final": {
+    "per_episode": {
+      "92": {
+        "rgb_psnr_db": 12.110552582132124,
+        "ms_per_frame": 148.50590693143508,
+        "camera_correct": 20,
+        "camera_total": 60,
+        "collision_correct": 0,
+        "collision_total": 1,
+        "camera_accuracy": 0.3333333333333333,
+        "collision_accuracy": 0.0
+      },
+      "93": {
+        "rgb_psnr_db": 20.07594335443507,
+        "ms_per_frame": 131.9047879350061,
+        "camera_correct": 58,
+        "camera_total": 60,
+        "collision_correct": 1,
+        "collision_total": 3,
+        "camera_accuracy": 0.9666666666666667,
+        "collision_accuracy": 0.3333333333333333
+      },
+      "94": {
+        "rgb_psnr_db": 28.89187706045009,
+        "ms_per_frame": 152.2350714697192,
+        "camera_correct": 60,
+        "camera_total": 60,
+        "collision_correct": 2,
+        "collision_total": 2,
+        "camera_accuracy": 1.0,
+        "collision_accuracy": 1.0
+      },
+      "95": {
+        "rgb_psnr_db": 15.596883368304235,
+        "ms_per_frame": 160.38306216554096,
+        "camera_correct": 56,
+        "camera_total": 60,
+        "collision_correct": 0,
+        "collision_total": 4,
+        "camera_accuracy": 0.9333333333333333,
+        "collision_accuracy": 0.0
+      }
+    },
+    "mean": {
+      "rgb_psnr_db": 19.16881409133038,
+      "ms_per_frame": 148.25720712542534,
+      "camera_accuracy": 0.8083333333333333,
+      "collision_accuracy": 0.3
+    }
+  },
+  "reference_modes": {
+    "C": "world_model_papertown_v1.pt with action shift and no memory",
+    "E": "world_model_3zone_repaint_v1.pt with odometry_3zone_v1.pt and memory"
+  },
+  "protocol": {
+    "seed_frames": [
+      0,
+      1,
+      2
+    ],
+    "probe_steps": 1,
+    "generation_steps": 3,
+    "shift_cls": 5,
+    "psnr": "Pooled uint8 RGB MSE per episode, arithmetic mean of episode dB",
+    "timing": "Synchronized generation, NCC and memory in ms/frame, excluding seed setup, decoding and scoring",
+    "live_fps": "60 engine steps per theme including display decode, after graph warmup and reset"
+  },
+  "selected_default": "canon_mem",
+  "live_fps": {
+    "original": 18.93898154907816,
+    "medieval_stone": 14.244269465616657
+  }
+}

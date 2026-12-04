@@ -179,3 +179,17 @@ The Chinese Imperial edit used a box-selected pumpkin. The camera reached a Manh
 The two unseen rows change the buildings and preserve the road junction. The requested magma rivers and crystal dome are difficult to identify in the generated scene. [Live matrix](docs/showcase/strategy_c_4x3_disentanglement.jpg)
 
 The offline evaluation galleries show theme coverage and player direction. [Eight seen themes](docs/showcase/strategy_c_seen_8themes.jpg) · [Eight unseen prompts](docs/showcase/strategy_c_unseen_8prompts.jpg) · [Four player directions](docs/showcase/strategy_c_4dir_player.png)
+
+## Wave 1 Update (Strategy C v3.1 & Phase A/B/C)
+
+The live engine keeps canonical movement and memory in Stage 1 and applies the translator in Stage 2. For unseen prompts, it now switches at CFG 1.8 and walks at the same guidance scale. The town-center evaluation supplies simulator views to the translator. The live evaluation starts the world model from Gaussian noise and measures the full engine.
+
+| Evaluation | Result | Evidence |
+|---|---|---|
+| Phase A · unseen walk | With canonical memory restored, the three-step recurrent walk at CFG 1.8 averaged 12.91 FPS across the unseen sweep. | [Sweep](outputs/strategy_c/phase_a_metrics.json) |
+| Phase B · zero-odometry Stage 1 | On ground-truth latents, NCC recovered 240/240 camera shifts, 10/10 wall collisions and 36/36 border movements. Generated rollouts averaged 19.17 dB. Episode 94 reached 28.89 dB with 60/60 camera shifts correct. Episode 92 reached 12.11 dB with 20/60 correct. Keep `canon_mem` as the default. | [NCC evaluation](outputs/strategy_c/stage1_ncc_mem_eval.json) |
+| Phase C · translator and decoder | Step 35,000 reached 32.71 dB mean seen validation PSNR. Edo reached 24.54 dB at CFG 1.8. The original Strategy C decoder retained the better OOD score, 30.61 vs 29.80 dB for the tuned decoder, on the nine-town dataset’s 64 held-out Taba Town crops. | [Training log](outputs/strategy_c_v3_1/translator_train_log.json) · [Decoder holdout](outputs/strategy_c_v3_1/vae_holdout_compare.json) |
+| Switch guidance | Lowering CFG from 2.5 to 1.8 reduced the mean fraction of extreme pixels at the switch frame from 34.1% to 18.3% across six prompts. | [CFG sweep](outputs/strategy_c_v3_1/switch_cfg_metrics.json) |
+| Town center · 17 prompts | The eight seen themes averaged 29.57 dB against rendered targets. The nine unseen prompts had zero exact training-caption matches. | [Town-center metrics](outputs/strategy_c_v3_1/eval_town_center_metrics_v3_1.json) · [Seen themes](docs/showcase/strategy_c_v3_1_seen_8themes.jpg) · [Unseen prompts](docs/showcase/strategy_c_v3_1_unseen_comp.jpg) |
+| End-to-end walk and edit | Pixel-art walks ran at 12.848–21.606 FPS and HD walks at 11.987–20.415 FPS. The camera returned to its starting pose with 21 pinned cells visible after nine offscreen frames. Edited-object visibility remains a visual QA target. | [E2E metrics](outputs/strategy_c_v3_1/e2e_metrics_v3_1.json) · [Structure × medium matrix](docs/showcase/strategy_c_v3_1_4x3_matrix.jpg) |
+| Live 60-step noise start | All seven seed-42 walks completed with zero stopped steps and five revisits each. Host-visible throughput ranged from 12.79 to 21.72 FPS. | [Live metrics](outputs/strategy_c_v3_1/live_60step_metrics.json) · [Live contact sheet](docs/showcase/strategy_c_v3_1_live_60step.jpg) |
