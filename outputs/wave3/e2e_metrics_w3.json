@@ -1,0 +1,167 @@
+{
+  "walk_fps": {
+    "original": 18.357,
+    "edo_sakura": 14.272,
+    "chinese_imperial": 14.268,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art": 13.345,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art": 13.35,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art": 13.344
+  },
+  "switch_ms": {
+    "original": 0.0,
+    "edo_sakura": 262.633,
+    "chinese_imperial": 256.68,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art": 271.441,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art": 381.091,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art": 263.285
+  },
+  "cached_switch_ms": {
+    "original": 0.0,
+    "edo_sakura": 69.692,
+    "chinese_imperial": 69.586,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art": 79.277,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art": 79.087,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art": 79.184
+  },
+  "hd_walk_fps": {
+    "original / HD Watercolor": 16.894,
+    "original / HD Clay Diorama": 17.279,
+    "edo_sakura / HD Watercolor": 13.104,
+    "edo_sakura / HD Clay Diorama": 13.235,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art / HD Watercolor": 12.397,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art / HD Clay Diorama": 12.445,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art / HD Watercolor": 12.474,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art / HD Clay Diorama": 12.364
+  },
+  "hd_adapt_sec": {
+    "original / HD Watercolor": 37.48,
+    "original / HD Clay Diorama": 26.9,
+    "edo_sakura / HD Watercolor": 26.07,
+    "edo_sakura / HD Clay Diorama": 25.85,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art / HD Watercolor": 25.8,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art / HD Clay Diorama": 25.3,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art / HD Watercolor": 25.68,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art / HD Clay Diorama": 25.88
+  },
+  "start_ms": 68.51,
+  "edit_sec": 9.731,
+  "revisit": {
+    "edit_box_psnr_db": 38.148449690320675,
+    "origin": [
+      232,
+      368
+    ],
+    "path": [
+      [
+        233,
+        368
+      ],
+      [
+        234,
+        368
+      ],
+      [
+        235,
+        368
+      ],
+      [
+        236,
+        368
+      ],
+      [
+        237,
+        368
+      ],
+      [
+        238,
+        368
+      ],
+      [
+        238,
+        367
+      ],
+      [
+        238,
+        366
+      ],
+      [
+        238,
+        365
+      ],
+      [
+        238,
+        364
+      ],
+      [
+        238,
+        363
+      ],
+      [
+        238,
+        362
+      ],
+      [
+        237,
+        362
+      ],
+      [
+        236,
+        362
+      ],
+      [
+        235,
+        362
+      ],
+      [
+        234,
+        362
+      ],
+      [
+        233,
+        362
+      ],
+      [
+        232,
+        362
+      ],
+      [
+        232,
+        363
+      ],
+      [
+        232,
+        364
+      ],
+      [
+        232,
+        365
+      ],
+      [
+        232,
+        366
+      ],
+      [
+        232,
+        367
+      ],
+      [
+        232,
+        368
+      ]
+    ],
+    "max_distance": 12,
+    "final_distance": 0,
+    "offscreen_frames": 9,
+    "visible_pinned_cells": 21,
+    "box": [
+      0,
+      94,
+      36,
+      123
+    ],
+    "localization": "user_box+sam(box_snap)[best=1/2]"
+  },
+  "video_frames": 224,
+  "peak_vram_gb": 13.698,
+  "peak_reserved_gb": 19.0799
+}

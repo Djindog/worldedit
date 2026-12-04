@@ -235,7 +235,7 @@ class WorldEditEngine:
             self.translator.load_checkpoint(translator_path, map_location="cpu")
             self.translator = self.translator.to(self.device, dtype=self.dtype).eval()
             self.translator.unet = self.translator.unet.to(memory_format=torch.channels_last)
-            self._unseen_walk = (True, 3, 1.8)
+            self._unseen_walk = (True, 2, 1.8)
             self._seq_cache = {}
             self._clip_tok = CLIPTokenizer.from_pretrained(sd2_snapshot, subfolder="tokenizer")
             self._clip_txt = CLIPTextModel.from_pretrained(sd2_snapshot, subfolder="text_encoder").eval()
@@ -374,11 +374,11 @@ class WorldEditEngine:
     def _translate(self, z, action=5, previous=None, generator=None, *,
                    z_pinned: Optional[torch.Tensor] = None, m_pinned: Optional[torch.Tensor] = None):
         known = self.active_arch in STRATEGY_C_PROMPTS
-        steps = 4 if previous is None else 2
+        num_steps = 4 if previous is None else 2
         cfg = 1.0 if known else 1.8
         generator = self._trans_gen if generator is None else generator
         if previous is not None and not known:
-            recurrent, steps, cfg = self._unseen_walk
+            recurrent, num_steps, cfg = self._unseen_walk
             if not recurrent:
                 previous = None
                 generator = torch.Generator(device=self.device).manual_seed(self._gen.initial_seed())
@@ -390,7 +390,7 @@ class WorldEditEngine:
         return self.translator.sample_step(
             z, torch.zeros_like(z) if previous is None else previous,
             self._active_seq, self._empty_seq, action=action, has_prev=int(previous is not None),
-            num_steps=steps, cfg_scale=cfg, generator=generator, unet_step=self._trans_unet_step,
+            num_steps=num_steps, cfg_scale=cfg, generator=generator, unet_step=self._trans_unet_step,
             z_pinned=z_pinned, m_pinned=m_pinned)
 
     def _ensure_shared_sdxl(self) -> StableDiffusionXLImg2ImgPipeline:

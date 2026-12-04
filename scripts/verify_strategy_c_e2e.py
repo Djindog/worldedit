@@ -45,6 +45,8 @@ def main():
     torch.manual_seed(42)
     engine = WorldEditEngine(num_steps=3, compile_fast_path=True)
     assert engine.use_strategy_c and not engine.use_worldmem_attn
+    assert engine.stage1_mode == "ncc_no_odom" and not hasattr(engine, "odometry")
+    assert engine._unseen_walk == (True, 2, 1.8)
     engine.warmup()
     assert engine._trans_graph_b1 and engine._trans_graph_b2
     metrics = dict(walk_fps={}, switch_ms={}, cached_switch_ms={}, hd_walk_fps={}, hd_adapt_sec={})
@@ -77,7 +79,7 @@ def main():
             writer.append_data(canvas)
             count += 1
         disk_check(out)
-        return round(len(actions)/elapsed, 3), positions
+        return round(len(actions)/elapsed, 3), positions, rgb
 
     with imageio.get_writer(video, fps=15, codec="libx264", macro_block_size=1) as writer:
         for arch in ARCHES:
@@ -92,14 +94,15 @@ def main():
             cached = engine.set_world_architecture(arch)
             assert np.array_equal(cached["frame"], res["frame"])
             metrics["cached_switch_ms"][arch] = round(cached["switch_sec"]*1000, 3)
-            fps, _ = walk(WALK, "16-bit Pixel Art", ms, writer)
+            fps, _, _ = walk(WALK, "16-bit Pixel Art", ms, writer)
             metrics["walk_fps"][arch] = fps
             if arch == "original":
                 reference_latent = engine.hist[0].clone()
             assert torch.equal(reference_latent, engine.hist[0])
             print(arch, fps, ms, flush=True)
 
-        for row, arch in enumerate(["original", "edo_sakura", LAVA, SNOWY_EDO]):
+        matrix_arches = ["original", "edo_sakura", WINTER, LAVA] if args.tag == "w3" else ["original", "edo_sakura", LAVA, SNOWY_EDO]
+        for row, arch in enumerate(matrix_arches):
             for col, (label, prompt) in enumerate([("16-bit Pixel Art", ""), *STYLES.items()]):
                 start = engine.reset(seed=42)
                 if row == col == 0:
@@ -114,7 +117,7 @@ def main():
                     cross = engine.set_world_architecture(arch)
                     assert cross["frame"].shape == rgb.shape and cross["active_style"] == prompt
                     key = f"{arch} / {label}"
-                    fps, _ = walk(WALK[:10], label, cross["switch_sec"]*1000, writer)
+                    fps, _, _ = walk(WALK[:10], label, cross["switch_sec"]*1000, writer)
                     metrics["hd_walk_fps"][key] = fps
                     metrics["hd_adapt_sec"][key] = styled["switch_sec"]
                     print(key, fps, "peak GB", torch.cuda.max_memory_allocated()/1e9, flush=True)
@@ -129,7 +132,7 @@ def main():
         metrics["edit_sec"] = round(perf_counter()-t, 3)
         assert len(engine.memory.edits) == 1 and engine._z_trans_prev is not None
         origin = engine.memory.cam_x, engine.memory.cam_y
-        _, path = walk([4]*6+[1]*6+[3]*6+[2]*6, "16-bit Pixel Art", res["switch_sec"]*1000, writer,
+        _, path, revisit = walk([4]*6+[1]*6+[3]*6+[2]*6, "16-bit Pixel Art", res["switch_sec"]*1000, writer,
                        edit_label="   |   Edit: orange pumpkin")
         pin, mask = engine.memory.query_pinned()
         assert mask.any() and torch.equal(engine.hist[0]*mask, pin*mask)
@@ -139,7 +142,10 @@ def main():
                         or record.y0 >= cy+engine.latent_h for cx, cy in path)
         assert offscreen and path[-1] == origin, "The edit must leave the viewport and return"
 
-        metrics["revisit"] = dict(origin=origin, path=path, max_distance=max(distances),
+        x0, y0, x1, y1 = edit["box_px"]
+        delta = np.subtract(edit["frame"][y0:y1, x0:x1], revisit[y0:y1, x0:x1], dtype=np.float64)
+        edit_psnr = 10 * np.log10(255**2 / np.mean(delta**2))
+        metrics["revisit"] = dict(edit_box_psnr_db=edit_psnr, origin=origin, path=path, max_distance=max(distances),
                                   final_distance=distances[-1], offscreen_frames=offscreen, visible_pinned_cells=int(mask.sum()),
                                   box=edit["box_px"], localization=edit["loc_method"])
     cap = cv2.VideoCapture(str(video))

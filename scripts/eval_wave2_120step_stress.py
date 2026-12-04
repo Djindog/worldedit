@@ -1,4 +1,5 @@
 """Measure 120-step live Strategy C trajectories from seed-42 Gaussian starts."""
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -61,10 +62,17 @@ def rollout(engine, theme, prompt):
 
 @torch.no_grad()
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out-dir", type=Path, default=OUT)
+    parser.add_argument("--tag", default=None)
+    args = parser.parse_args()
+    out = args.out_dir
+    out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(42)
     torch.set_num_threads(4)
     engine = WorldEditEngine(use_strategy_c=True)
+    if args.tag == "w3":
+        assert engine._unseen_walk == (True, 2, 1.8)
     engine.warmup()
     rows, runs, prompts = [], {}, {}
     for theme in THEMES:
@@ -86,8 +94,10 @@ def main():
                          "stationarity. Unwarped adjacent RGB MAE (0-255) and canonical Sobel cosine "
                          "average all 120 steps. CLIP prompt cosine averages t=30,60,90,120.",
                 runs=runs)
-    grid(OUT/"qa_w2_120step_stress.png", rows, [f"t = {t}" for t in TIMES])
-    (OUT/"stress_120step_metrics.json").write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
+    grid(out/f"qa_{args.tag or 'w2'}_120step_stress.png", rows, [f"t = {t}" for t in TIMES])
+    suffix = f"_{args.tag}" if args.tag else ""
+    metrics_path = out / f"stress_120step{suffix}_metrics.json"
+    metrics_path.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
 
 
 if __name__ == "__main__":
