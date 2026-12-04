@@ -164,6 +164,7 @@ def main():
     fixes = world_fixes.install(engine, camera_lock=True, pin_bg=False)
     it = Interiors(engine)
     it.enabled = False                       # doors only in the door / museum segments
+    print("walk cycles:", it.photo_session(), flush=True)     # start-up walk, as in the play UI
     r = engine.restyler
     engine.reset(seed=a.town)
     for p in ("watercolor", "pointillism painting", "pixel art"):      # load SDXL, a preset, the open-vocab decoder
@@ -453,7 +454,7 @@ def main():
         for k in [U] * 10 + [L] * 12 + [R] * 24 + [L] * 12:
             out = engine.step(k)
             s.add(single(out["frame"], f"Inside: a generated {kind}",
-                         "the player is the sprite our world model drew outdoors, cut out and carried inside"))
+                         "the player walks with 4 frames our world model drew walking outdoors, cut out and carried inside"))
         exit_room(s, f"Inside: a generated {kind}", "walk down at the door to leave")
         for k in [D] * 3:
             out = engine.step(k)

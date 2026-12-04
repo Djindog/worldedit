@@ -246,7 +246,9 @@ def main() -> None:
     install(engine)
     install_edit(engine)
     world_fixes.install(engine, camera_lock=True, pin_bg=False)
-    Interiors(engine).enabled = False                              # rooms are opt-in (UI checkbox)
+    rooms = Interiors(engine)
+    rooms.enabled = False                                         # rooms are opt-in (UI checkbox)
+    print("Start-up walk for the player's walk cycles:", rooms.photo_session(), flush=True)
     print("Warming up SDXL, a preset and the open-vocabulary decoder...", flush=True)
     for p in ("watercolor", "pointillism painting", "pixel art"):
         engine.set_global_style(p)

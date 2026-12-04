@@ -87,7 +87,10 @@ def building_kind(canon: np.ndarray, vx: int = HOME_VX, vy: int = HOME_VY) -> st
 
 
 REJECT: Dict[str, int] = {}
+LAST_WHY = [None]                     # reason the last _cut call rejected its piece (debug)
 LEFT_, RIGHT_ = 3, 4
+# start-up walk in town 42 (open ground, memory valid after the first 8 steps): poses for every facing
+SESSION = [(DOWN, 10), (LEFT_, 8), (UP, 14), (RIGHT_, 10), (DOWN, 12)]
 
 
 def _bob(crop: np.ndarray, mask: np.ndarray, dy: int = 2):
@@ -95,6 +98,19 @@ def _bob(crop: np.ndarray, mask: np.ndarray, dy: int = 2):
     c, mk = np.zeros_like(crop), np.zeros_like(mask)
     c[dy:], mk[dy:] = crop[:-dy], mask[:-dy]
     return c, mk
+
+
+def _same(c1: np.ndarray, m1: np.ndarray, c2: np.ndarray, m2: np.ndarray) -> bool:
+    """Near-duplicate poses: same silhouette and colours."""
+    both = m1 & m2
+    return bool((m1 == m2).mean() > 0.97 and both.any()
+                and np.abs(c1[both].astype(np.int16) - c2[both].astype(np.int16)).mean() < 10)
+
+
+def _feet_width(pose) -> int:
+    ys, xs = np.nonzero(pose[1])
+    low = ys >= ys.max() - 7
+    return int(xs[low].max() - xs[low].min())
 
 
 def _cut(crop: np.ndarray, mask: np.ndarray):
@@ -114,15 +130,20 @@ def _cut(crop: np.ndarray, mask: np.ndarray):
     c = crop.astype(np.int32)
     cap = (np.abs(c - np.array([116, 156, 224])).sum(-1) < 70) & piece
     shirt = (c[..., 0] > 180) & (c[..., 1] > 60) & (c[..., 1] < 170) & (c[..., 2] < 120) & piece
+    if cap.sum() >= 10:                                          # nothing of the player sticks out past the cap's sides
+        xs = np.nonzero(cap)[1]
+        piece[:, :max(0, xs.min() - 4)] = False
+        piece[:, xs.max() + 5:] = False
     outline = (c.max(-1) < 75) & piece                      # a faded / half-transparent player has no dark outline
     ys = np.nonzero(piece)[0]
     low = piece.copy()
     low[:ys.min() + int(0.7 * (ys.max() - ys.min()))] = False   # bottom 30 % of the player: legs and shoes
     legs = (c.max(-1) < 110) & low
     below = shirt.any() and cap.any() and np.nonzero(shirt)[0].mean() > np.nonzero(cap)[0].mean() + 4
-    why = ("area" if not 180 <= piece.sum() <= 750 else "size" if not (14 <= w <= 30 and 28 <= h <= 46)
+    why = ("area" if not 550 <= piece.sum() <= 1300 else "size" if not (20 <= w <= 32 and 34 <= h <= 50)
            else "cap" if cap.sum() < 10 else "shirt" if shirt.sum() < 12 or not below
-           else "outline" if outline.sum() < 25 else "legs" if legs.sum() < 6 else None)
+           else "outline" if outline.sum() < 150 else "legs" if legs.sum() < 6 else None)
+    LAST_WHY[0] = why
     if why:
         REJECT[why] = REJECT.get(why, 0) + 1
         return None
@@ -143,6 +164,7 @@ def extract_sprite(canon: np.ndarray, bg: Optional[np.ndarray] = None, vx: int =
         r, g, b = c[..., 0], c[..., 1], c[..., 2]
         mask = ((c.max(-1) < 75) | (np.abs(c - np.array([116, 156, 224])).sum(-1) < 70)
                 | ((r > 190) & (g > 70) & (g < 160) & (b < 110)) | ((r > 215) & (g > 150) & (g < 205) & (b > 110) & (b < 180)))
+    mask &= ~((c[..., 1] > c[..., 0] + 25) & (c[..., 1] > c[..., 2]))      # grass-green pixels: the player has none
     return _cut(crop, mask)
 
 
@@ -233,6 +255,8 @@ class Interiors:
         self.snap: Optional[Dict] = None
         self.last: Dict = {}
         self.sprites = {d: deque(maxlen=8) for d in (1, 2, 3, 4)}   # (crop, mask, from_ground) per facing direction
+        self.cycles: Dict[int, list] = {}               # facing -> 4 consecutive poses the world model drew walking
+        self.run: Optional[Tuple[int, list]] = None      # current straight walk: (facing, poses so far)
         self.face, self.phase = DOWN, 0
         self.next_kind: Optional[str] = None            # set from the UI; None = museum if a museum edit is above
         self.pos = [0, 0]                                # own world position (latent cells), see track()
@@ -266,12 +290,43 @@ class Interiors:
             bg = e._decode_active(m.canvas[:, m.cam_y:m.cam_y + VIEW_H, m.cam_x:m.cam_x + VIEW_W].unsqueeze(0))
         sp = extract_sprite(canon, bg, m.player_vx, m.player_vy)
         if sp is None:
-            return
+            return None
         crop, mask = sp
+        out = (crop, mask, bg is not None)
         for c2, m2, _ in self.sprites[action]:                   # skip a near-duplicate of a kept pose
-            if (m2 == mask).mean() > 0.97 and np.abs(c2[mask].astype(np.int16) - crop[mask].astype(np.int16)).mean() < 10:
-                return
-        self.sprites[action].append((crop, mask, bg is not None))
+            if _same(c2, m2, crop, mask):
+                return out
+        self.sprites[action].append(out)
+        return out
+
+    def extend_run(self, action: int, sp) -> None:
+        """Consecutive poses of one straight walk, cut against the remembered ground, are the world model's own walk
+        animation; the last 4 of a run of 5+ (the first frame after a turn is skipped) become that facing's cycle,
+        if their sizes agree (no ground leaked into one cut) and they are not all the same pose (a blocked walk)."""
+        if sp is None or not sp[2]:
+            self.run = None
+            return
+        if self.run is None or self.run[0] != action:
+            self.run = (action, [])
+        poses = self.run[1]
+        poses.append(sp[:2])
+        last = poses[-4:]
+        areas = [mk.sum() for _, mk in last]
+        steady = max(areas) <= 1.15 * np.median(areas) and min(areas) >= 0.87 * np.median(areas)  # no leaked ground
+        if len(poses) >= 5 and steady and any(not _same(*last[0], *p) for p in last[1:]):
+            self.cycles[action] = [(c.copy(), mk.copy()) for c, mk in last]
+        del poses[:-8]
+
+    @torch.no_grad()
+    def photo_session(self, seed: int = 42, path=SESSION) -> Dict[int, int]:
+        """Walk a fixed path in a fixed town once (start-up), so every facing has a walk cycle before the first room."""
+        on, self.enabled = self.enabled, False
+        self.e.reset(seed=seed)
+        for d, n in path:
+            for _ in range(n):
+                self.step(d)
+        self.enabled, self.run = on, None
+        return {d: len(c) for d, c in self.cycles.items()}
 
     def step(self, action: int, return_canon: bool = False):
         if self.inside is None:
@@ -284,10 +339,12 @@ class Interiors:
             res = self._step(action, return_canon)
             self.n_out = getattr(self, "n_out", 0) + 1
             self.track(action, res.get("canon_frame"))
+            sp = None
             if (action in self.sprites and res.get("canon_frame") is not None
                     and (self.e.memory.player_vx, self.e.memory.player_vy) == (HOME_VX, HOME_VY)
                     and door_score(res["canon_frame"]) < 0.3):    # at a door the model hides the body (game's door entry)
-                self.capture(res["canon_frame"], action)
+                sp = self.capture(res["canon_frame"], action)
+            self.extend_run(action, sp)
             return res
         m, r = self.e.memory, self.inside
         if action == DOWN and m.cam_y == r["y"] + MAP_H - VIEW_H and abs(m.cam_x - r["x"] - (MAP_W - VIEW_W) // 2) <= 5:
@@ -342,6 +399,11 @@ class Interiors:
     def walk_cycle(self, d: int):
         """Frames for walking toward `d`. Missing side = mirror of the other side; a single front / back pose is
         alternated with its mirror image (left / right step) and a one-pixel bob, so the player never slides."""
+        cyc = self.cycles.get(d)
+        if not cyc and d in (LEFT_, RIGHT_) and self.cycles.get(RIGHT_ if d == LEFT_ else LEFT_):
+            cyc = [(c[:, ::-1].copy(), mk[:, ::-1].copy()) for c, mk in self.cycles[RIGHT_ if d == LEFT_ else LEFT_]]
+        if cyc:
+            return cyc
         poses = self._poses(d)
         if not poses and d in (LEFT_, RIGHT_):
             other = self._poses(RIGHT_ if d == LEFT_ else LEFT_)
@@ -362,7 +424,8 @@ class Interiors:
             return None
         if moved:
             return cyc[self.phase % len(cyc)]
-        return max(cyc, key=lambda p: p[1].sum())
+        big = np.median([p[1].sum() for p in cyc])
+        return min((p for p in cyc if p[1].sum() >= 0.9 * big), key=_feet_width)                            # standing: the pose with the feet closest together
 
     @torch.no_grad()
     def room_pixels(self) -> np.ndarray:
