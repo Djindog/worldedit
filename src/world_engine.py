@@ -135,7 +135,7 @@ class WorldEditEngine:
         self.use_strategy_c = (world_model_ckpt is None and os.path.isfile(translator_path)
                                if use_strategy_c is None else use_strategy_c)
         if self.use_strategy_c:
-            self.stage1_mode = "canon_mem" if stage1_mode is None else stage1_mode
+            self.stage1_mode = "ncc_no_odom" if stage1_mode is None else stage1_mode
             if self.stage1_mode not in ("canon_mem", "raw_no_odom", "ncc_no_odom"):
                 raise ValueError(f"Unsupported Strategy C stage1_mode {self.stage1_mode!r}")
             weights = "world_model_papertown_ncc_mem.pt" if self.stage1_mode == "ncc_no_odom" else "world_model_papertown_v1.pt"
@@ -366,7 +366,13 @@ class WorldEditEngine:
         self._g_x_in = self._g_t = self._g_enc = self._g_v_out = None
         self._g_z_dec = self._g_img_out = self._g_hd_img_out = None
 
-    def _translate(self, z, action=5, previous=None, generator=None):
+    def _visible_edit_pins(self):
+        if self.use_memory and self.memory.edits:
+            return self.memory.query_pinned(mask_player=True)
+        return None, None
+
+    def _translate(self, z, action=5, previous=None, generator=None, *,
+                   z_pinned: Optional[torch.Tensor] = None, m_pinned: Optional[torch.Tensor] = None):
         known = self.active_arch in STRATEGY_C_PROMPTS
         steps = 4 if previous is None else 2
         cfg = 1.0 if known else 1.8
@@ -376,10 +382,16 @@ class WorldEditEngine:
             if not recurrent:
                 previous = None
                 generator = torch.Generator(device=self.device).manual_seed(self._gen.initial_seed())
+        if m_pinned is not None:
+            # Keep the final one-cell feather outside the sprite as well.
+            y0, x0, y1, x1 = self.memory._player_box_in_viewport(pad=1)
+            m_pinned = m_pinned.clone()
+            m_pinned[..., y0:y1, x0:x1] = 0
         return self.translator.sample_step(
             z, torch.zeros_like(z) if previous is None else previous,
             self._active_seq, self._empty_seq, action=action, has_prev=int(previous is not None),
-            num_steps=steps, cfg_scale=cfg, generator=generator, unet_step=self._trans_unet_step)
+            num_steps=steps, cfg_scale=cfg, generator=generator, unet_step=self._trans_unet_step,
+            z_pinned=z_pinned, m_pinned=m_pinned)
 
     def _ensure_shared_sdxl(self) -> StableDiffusionXLImg2ImgPipeline:
         if self._shared_sdxl is None:
@@ -653,7 +665,7 @@ class WorldEditEngine:
                 branch.hist = tmp_hist
                 branch._gen = generator
                 for a in actions:
-                    view, _ = branch._advance_canonical(a)
+                    view, _, _, _ = branch._advance_canonical(a)
             else:
                 for a in actions:
                     dx, dy, _, _ = self.odometry.predict_deltas(tmp_hist[0], tmp_hist[1], a)
@@ -723,19 +735,23 @@ class WorldEditEngine:
         }
 
     @torch.no_grad()
-    def _advance_canonical(self, action: int) -> Tuple[torch.Tensor, bool]:
+    def _advance_canonical(self, action: int) -> Tuple[torch.Tensor, bool, Optional[torch.Tensor], Optional[torch.Tensor]]:
         if self.use_strategy_c and self.stage1_mode == "ncc_no_odom":
             hist = torch.cat(self.hist, dim=1)
             self._prev_cam_xy = self.memory.cam_x, self.memory.cam_y
 
             def sample(mem, mask, steps):
-                conditioned = steps == 3 and self.use_memory
+                conditioned = bool(mask.any().item())
                 pins = self.memory.query_pinned() if conditioned and self.memory.edits else (None, None)
                 return self._fast_sample(hist, mem, mask, action, 5, int(conditioned), steps, *pins)
 
-            frame, delta = two_pass_step(self.memory, self.hist[0], action, sample, self.use_memory)
+            frame, delta = two_pass_step(
+                self.memory, self.hist[0], action, sample, self.use_memory,
+                probe_steps=1, eps=0.01, protect=True,
+            )
             self.hist = [frame, *self.hist[:2]]
-            return frame, delta[2:] != (0, 0)
+            pins = self._visible_edit_pins() if self._z_trans_prev is not None else (None, None)
+            return frame, delta[2:] != (0, 0), *pins
 
         sess = self._active_ov_session
         if self.use_strategy_c and self.stage1_mode == "raw_no_odom":
@@ -767,7 +783,7 @@ class WorldEditEngine:
             z_mem, m_mem = z_zero, m_zero
             has_mem_flag = 0
             mem_z = mem_em = mem_xy = mem_v = None
-            z_pin, m_pin = self.memory.query_pinned() if self.use_memory and self.memory.edits else (None, None)
+            z_pin, m_pin = self._visible_edit_pins()
         elif self.use_worldmem_attn:
             # WorldEdit v2: WorldMem-2D State-Aware Cross-Attention Dynamic Memory!
             if self.use_memory:
@@ -816,7 +832,7 @@ class WorldEditEngine:
         if self.use_memory and (not self.use_strategy_c or self.stage1_mode == "canon_mem"):
             self.memory.write_observation(z_next, rgb_frame=None, ema_alpha=0.10)
 
-        return z_next, dpx != 0 or dpy != 0
+        return z_next, dpx != 0 or dpy != 0, z_pin, m_pin
 
     @torch.no_grad()
     def step(self, action: int, return_canon: bool = False) -> Dict[str, object]:
@@ -824,12 +840,13 @@ class WorldEditEngine:
         assert self.hist, "Call reset() before step()."
         t0 = time.perf_counter()
 
-        z_next, moved = self._advance_canonical(action)
+        z_next, moved, z_pin, m_pin = self._advance_canonical(action)
 
         # Single Unified VAE Decode (Pixel-Art Decoder OR HD Style-Adapted Base SD2 VAE Decoder, CUDAGraph!)
         display_z = z_next
         if self._z_trans_prev is not None:
-            self._z_trans_prev = self._translate(z_next, action, self._z_trans_prev)
+            self._z_trans_prev = self._translate(
+                z_next, action, self._z_trans_prev, z_pinned=z_pin, m_pinned=m_pin)
             display_z = self._z_trans_prev
         disp_rgb = self._decode_active(display_z)
 
@@ -918,7 +935,8 @@ class WorldEditEngine:
                 self._active_seq = self._sequence(prompt).to(self.device)
                 self._empty_seq = self._sequence("").to(self.device)
                 self._trans_gen.manual_seed(seed)
-                self._z_trans_prev = self._translate(z)
+                z_pin, m_pin = self._visible_edit_pins()
+                self._z_trans_prev = self._translate(z, z_pinned=z_pin, m_pinned=m_pin)
             self.current_canon_rgb = self._decode_canonical(z)
             self.current_display_rgb = self._decode_active(z if self._z_trans_prev is None else self._z_trans_prev)
             style = self.restyler.active_style
@@ -1080,7 +1098,8 @@ class WorldEditEngine:
         self.current_canon_rgb = edited_canon
         if self._z_trans_prev is not None:
             self._trans_gen.manual_seed(seed)
-            self._z_trans_prev = self._translate(z_merged)
+            z_pin, m_pin = self._visible_edit_pins()
+            self._z_trans_prev = self._translate(z_merged, z_pinned=z_pin, m_pinned=m_pin)
         self.current_display_rgb = self._decode_active(z_merged if self._z_trans_prev is None else self._z_trans_prev)
 
         return {

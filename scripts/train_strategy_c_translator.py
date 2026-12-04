@@ -108,15 +108,22 @@ def prompt_cache(directory, prompts, snapshot):
 
 class Samples(Dataset):
     def __init__(self, sources, cache, count, seed, pair_ratio, offset=0, *,
-                 new_shard_weight=1., theme_upweight="", prev_blur_prob=0., prev_noise_step=0.030):
+                 new_shard_weight=1., shard_weights="", theme_upweight="", prev_blur_prob=0., prev_noise_step=0.030):
         self.data, self.cache = sources, cache
         self.count, self.seed, self.pair_ratio, self.offset = count, seed, pair_ratio, offset
 
         self.prev_blur_prob, self.prev_noise_step = prev_blur_prob, prev_noise_step
         self.shard_probs = self.theme_probs = None
-        if new_shard_weight != 1:
+        if shard_weights or new_shard_weight != 1:
             sizes = np.array([len(s["prompts"]) for s in sources.shards], dtype=float)
-            sizes[1:] *= new_shard_weight
+            if shard_weights:
+                weights = np.array([float(entry) for entry in shard_weights.split(",")])
+                if (weights.shape != sizes.shape or not np.isfinite(weights).all()
+                        or (weights < 0).any() or weights.max() <= 0):
+                    raise ValueError("Expected one finite nonnegative weight per shard and a positive total")
+                sizes *= weights / weights.max()
+            else:
+                sizes[1:] *= new_shard_weight
             self.shard_probs = sizes / sizes.sum()
         if theme_upweight:
             weights = np.ones(len(sources.keys))
@@ -275,12 +282,14 @@ def publish(model, directory, step, score, best_score, best_only=False):
             return best_score
         # The compact state stores two bytes per element; allow for archive headers.
         estimate = sum(v.numel() * 2 for v in model.state_dict().values()) + 8 * 1024**2
-        reserve = 512 * 1024**2
+        reserve = math.ceil(1.2 * 1024**3)
         if shutil.disk_usage(directory).free < estimate + reserve or shutil.disk_usage("/root").free < reserve:
             raise OSError("Insufficient disk headroom to stage the best checkpoint")
         with TemporaryDirectory(dir=directory) as tmp:
             staged = Path(tmp) / best.name
             model.save_checkpoint(staged, dict(step=step, score=score, best_score=score))
+            if shutil.disk_usage(directory).free < reserve:
+                raise OSError("Insufficient disk headroom to replace the best checkpoint")
             staged.replace(best)
         return score
     if best.exists() and last.exists():
@@ -385,7 +394,7 @@ def train(args):
     per_step = args.batch_size * args.grad_accum
     samples = Samples(data, cache, (args.max_steps-start) * per_step, args.seed,
                       args.pair_ratio, start * per_step, new_shard_weight=args.new_shard_weight,
-                      theme_upweight=args.theme_upweight, prev_blur_prob=args.prev_blur_prob,
+                      shard_weights=args.shard_weights, theme_upweight=args.theme_upweight, prev_blur_prob=args.prev_blur_prob,
                       prev_noise_step=args.prev_noise_step)
     batches = iter(
         DataLoader(
@@ -411,7 +420,9 @@ def train(args):
     history = [row for row in history if row["step"] <= start]
     best_path = args.ckpt_dir / "translator_best.pt"
     best = -math.inf
-    if args.resume and best_path.exists():
+    if args.resume and best_path.exists() and args.resume.samefile(best_path):
+        best = extra["score"]
+    elif args.resume and best_path.exists():
         saved = torch.load(best_path, map_location="cpu", weights_only=True, mmap=True)
         best = saved["extra"]["score"]
         del saved
@@ -512,6 +523,11 @@ def check_cpu():
         weighted = Samples(data, cache, 128, 42, 0., new_shard_weight=2.5,
                            theme_upweight="edo_sakura:3", prev_noise_step=0., prev_blur_prob=1.)
         assert np.allclose(weighted.shard_probs, [1/3.5, 2.5/3.5])
+        # Unequal shard sizes distinguish per-example weights from shard probabilities.
+        from types import SimpleNamespace
+        unequal = SimpleNamespace(shards=[{"prompts": range(n)} for n in (1280, 448, 144)])
+        explicit = Samples(unequal, cache, 128, 42, 1., new_shard_weight=4., shard_weights="1.0,2.5,5.0")
+        assert np.allclose(explicit.shard_probs, np.array([1280, 1120, 720]) / 3120)
         assert np.isclose(weighted.theme_probs[2], 3/26)
         for i in range(len(weighted)):
             target, _, prev, _, _, flag, _, _ = weighted[i]
@@ -611,6 +627,7 @@ def main():
     for name, default in (("data-dir", "data/strategy_c_dataset"), ("out-dir", "outputs/strategy_c"),
                           ("ckpt-dir", "checkpoints/pixel_translator_v3")):
         parser.add_argument("--" + name, type=Path, default=ROOT / default)
+    parser.add_argument("--shard-weights", default="", help="Per-example weights in sorted shard order, comma-separated")
     parser.add_argument("--theme-upweight", default="", help="Comma-separated theme:weight entries")
     parser.add_argument("--save-best-only", action="store_true")
     parser.add_argument("--grad-ckpt", action=argparse.BooleanOptionalAction, default=True)

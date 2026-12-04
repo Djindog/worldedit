@@ -27,7 +27,7 @@ from src.world_engine import WorldEditEngine
 
 
 @torch.inference_mode()
-def offline():
+def offline(strip_path=OUT / "qa_phase_b_ncc_stage1_strip.png", label="Plan B", **inference):
     latents = np.load(DATA / "latents.npy", mmap_mode="c")
     with np.load(DATA / "meta.npz") as archive:
         meta = dict(archive)
@@ -36,7 +36,7 @@ def offline():
     model.load_checkpoint(str(CKPT))
     model.cuda().eval()
     vae = load_vae(snap).cuda()
-    row, strips = evaluate(model, vae, latents, meta)
+    row, strips = evaluate(model, vae, latents, meta, **inference)
 
     # The 35.08 dB reference in the published ablation uses the 3-zone pair.
     modes = ("C_pt_v1_action_shift_no_mem", "E_ref_with_odom_mem")
@@ -63,16 +63,16 @@ def offline():
     canvas = Image.new("RGB", (112 + 4 * 388, 60 + 8 * 260), "#19212a")
     draw = ImageDraw.Draw(canvas)
     font = ImageFont.truetype("DejaVuSans.ttf", 18)
-    for col, label in enumerate(
+    for col, title in enumerate(
         (
             "GT",
             "Mode C   14.8 dB",
             "Mode E   Odom+Mem   35.1 dB",
-            f"Plan B   Self-NCC+Mem   {row['mean']['rgb_psnr_db']:.2f} dB",
+            f"{label}   Self-NCC+Mem   {row['mean']['rgb_psnr_db']:.2f} dB",
         )
     ):
         draw.text(
-            (112 + col * 388 + 192, 30), label, font=font, anchor="mm", fill="white"
+            (112 + col * 388 + 192, 30), title, font=font, anchor="mm", fill="white"
         )
     for block, (ep, images) in enumerate(columns.items()):
         images.append(strips[ep][1])
@@ -83,11 +83,34 @@ def offline():
             )
             for col, frames in enumerate(images):
                 canvas.paste(Image.fromarray(frames[i]), (112 + col * 388, y))
-    canvas.save(OUT / "qa_phase_b_ncc_stage1_strip.png")
+    canvas.save(strip_path)
     return row
 
 
-def benchmark():
+@torch.no_grad()
+def verify_graph(engine):
+    """Replay the same graph across memory-flag and Euler step changes."""
+    hist = torch.cat(engine.hist, dim=1)
+    mem, mask = engine.memory.query()
+    graph = engine._unet_graph
+    assert graph is not None
+    errors = {}
+    for steps, has_mem in ((2, 0), (3, 1), (3, 0)):
+        z, m = (mem, mask) if has_mem else (torch.zeros_like(mem), torch.zeros_like(mask))
+        args = (hist, z, m, 4, 5, has_mem, steps)
+        rng = torch.Generator(device=engine.device)
+        replay = engine._fast_sample(*args, generator=rng.manual_seed(42))
+        try:
+            engine._unet_graph = None
+            eager = engine._fast_sample(*args, generator=rng.manual_seed(42))
+        finally:
+            engine._unet_graph = graph
+        torch.testing.assert_close(replay, eager, atol=0.02, rtol=0.01)
+        errors[f"steps_{steps}_has_mem_{has_mem}"] = (replay - eager).abs().max().item()
+    return errors
+
+
+def benchmark(graph_errors=None):
     engine = WorldEditEngine(use_strategy_c=True, stage1_mode="ncc_no_odom")
     assert not hasattr(engine, "odometry")
     engine.warmup()
@@ -104,6 +127,8 @@ def benchmark():
                 engine._trans_graph_b2,
             )
         )
+        if graph_errors is not None and theme == "original":
+            graph_errors.update(verify_graph(engine))
         torch.cuda.synchronize()
         start = time.perf_counter()
         for act in actions:
@@ -155,5 +180,42 @@ def main():
     print(json.dumps(report, indent=2))
 
 
+def wave2():
+    from scripts.diag_ncc_ep92 import OUT as diagnostic, checkpoint_sha256, options
+
+    diag = json.loads(diagnostic.read_text())
+    if diag["case"] not in ("A", "C"):
+        raise ValueError("Wave 2 reload evaluation requires Case A or Case C")
+    folder = diagnostic.parent
+    final = offline(folder / "qa_w2_ncc_stage1_strip.png", "Wave 2", record_events=True,
+                    **options(diag["winner"]))
+    for row in final["per_episode"].values():
+        for key in ("camera", "collision"):
+            n = row[key + "_total"]
+            row[key + "_accuracy"] = row[key + "_correct"] / n if n else None
+    torch.cuda.empty_cache()
+    graph_errors = {}
+    fps = benchmark(graph_errors)
+    mean = final["mean"]
+    promote = mean["rgb_psnr_db"] >= 29 and mean["camera_accuracy"] >= 0.95 and fps["original"] >= 15
+    report = dict(case=diag["case"], checkpoint=str(CKPT.relative_to(ROOT)),
+                  checkpoint_sha256=checkpoint_sha256(),
+                  inference=diag["winner"], seed=42, times=[3, 62], final=final,
+                  live_fps=fps, graph_max_abs_errors=graph_errors,
+                  selected_default="ncc_no_odom" if promote else "canon_mem")
+    if diag["case"] == "C":
+        report["training"] = json.loads((folder / "ncc_w2_training.json").read_text())
+    (folder / "stage1_ncc_mem_w2_eval.json").write_text(
+        json.dumps(report, indent=2, allow_nan=False) + "\n")
+    print(json.dumps(report, indent=2))
+
+
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--wave2", action="store_true")
+    if parser.parse_args().wave2:
+        wave2()
+    else:
+        main()

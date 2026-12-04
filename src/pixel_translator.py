@@ -2,9 +2,11 @@
 import json
 import os
 from pathlib import Path
+from typing import Optional
 
 import torch
 from torch import nn
+import torch.nn.functional as F
 from diffusers import UNet2DConditionModel
 
 from src.paths import pretrained_snapshot
@@ -66,12 +68,20 @@ class OpenVocabPixelTranslator(nn.Module):
 
     @torch.no_grad()
     def sample_step(self, z_canon, z_prev, clip_77, empty_clip_77=None, action=5,
-                    has_prev=0, num_steps=2, cfg_scale=1.0, generator=None, unet_step=None):
+                    has_prev=0, num_steps=2, cfg_scale=1.0, generator=None, unet_step=None, *,
+                    z_pinned: Optional[torch.Tensor] = None, m_pinned: Optional[torch.Tensor] = None):
         if num_steps < 1 or cfg_scale < 1 or (cfg_scale > 1 and empty_clip_77 is None):
             raise ValueError("Expected positive steps, CFG >= 1 and an empty prompt for guidance")
         b = len(z_canon)
         device = z_canon.device
         z = torch.randn(z_canon.shape, dtype=z_canon.dtype, device=device, generator=generator)
+        m_core = None
+        if z_pinned is not None and m_pinned is not None and float(m_pinned.max().item()) > 0.5:
+            eps = z
+            z_pinned = torch.broadcast_to(z_pinned.to(z), z.shape)
+            m_core = torch.broadcast_to(m_pinned.to(z), z[:, :1].shape).clamp(0.0, 1.0)
+            m_soft = F.avg_pool2d(m_core.float(), 3, stride=1, padding=1).to(z.dtype)
+            w_final = torch.maximum(m_core * 0.92, m_soft)
         act, prev = [torch.as_tensor(v, device=device, dtype=torch.long).expand(b)
                      for v in (action, has_prev)]
         clip_77 = clip_77.expand(b, -1, -1)
@@ -93,6 +103,13 @@ class OpenVocabPixelTranslator(nn.Module):
                 empty, cond = v.chunk(2)
                 v = empty + cfg_scale * (cond - empty)
             z = z - v / num_steps
+            if m_core is not None:
+                if i < num_steps - 1:
+                    t_next = max(0.0, 1.0 - (i + 1) / num_steps)
+                    z_pin_t = (1.0 - t_next) * z_pinned + t_next * eps
+                    z = z * (1.0 - m_core) + z_pin_t * m_core
+                else:
+                    z = z * (1.0 - w_final) + z_pinned * w_final
         return z
 
     def save_checkpoint(self, path, extra=None):

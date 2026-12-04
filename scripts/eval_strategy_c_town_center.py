@@ -140,6 +140,7 @@ def main():
     parser.add_argument('--switch-unseen-cfg', type=float, default=1.8)
     parser.add_argument('--walk-unseen-steps', type=int, default=3)
     parser.add_argument('--walk-unseen-cfg', type=float, default=1.8)
+    parser.add_argument('--suffix', default='_v3_1')
     args = parser.parse_args()
     out = args.out_dir
     if out.resolve().is_relative_to((ROOT/'outputs/strategy_c').resolve()):
@@ -212,12 +213,12 @@ def main():
                 if len(strip) < 5:
                     strip.append((k, player_crops(pred, sim, states, cams)))
             print(k, cfg, metrics, flush=True)
-    grid(out/'eval_seen_8themes_v3_1.png', seen_rows,
+    grid(out/f'eval_seen_8themes{args.suffix}.png', seen_rows,
          ['Canonical · t=0', 'Switch · t=0', 'East · t=16', 'North · t=28', 'Revisit · t=56'])
-    grid(out/'eval_unseen_comp_v3_1.png', unseen_rows,
+    grid(out/f'eval_unseen_comp{args.suffix}.png', unseen_rows,
          ['Switch · t=0', 'East · t=16', 'North · t=28', 'West · t=44', 'Revisit · t=56'])
-    grid(out/'eval_4dir_player_v3_1.png', strip, ['Right · t=6','Up · t=22','Left · t=34','Down · t=50'])
-    (out/'eval_town_center_metrics_v3_1.json').write_text(json.dumps(results, indent=2, allow_nan=False)+'\n')
+    grid(out/f'eval_4dir_player{args.suffix}.png', strip, ['Right · t=6','Up · t=22','Left · t=34','Down · t=50'])
+    (out/f'eval_town_center_metrics{args.suffix}.json').write_text(json.dumps(results, indent=2, allow_nan=False)+'\n')
 
 
 if __name__ == '__main__':

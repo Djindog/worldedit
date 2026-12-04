@@ -56,8 +56,12 @@ class Samples(Dataset):
         drop = np.random.default_rng([17, index // BATCH]).random() < 0.35
         start = drop and rng.random() < 0.08 / 0.35
         ep = int(rng.choice(self.starts if start else self.episodes))
+        t = 0 if start else int(rng.integers(3, self.frames.shape[1]))
+        return self.make_sample(ep, t, drop, rng)
+
+    def make_sample(self, ep, t, drop, rng):
         frames = self.frames[ep]
-        t = 0 if start else int(rng.integers(3, len(frames)))
+        start = t == 0
         target = frames[t].float()
         mem, mask = build_training_memory_view(
             frames, *(c[ep] for c in self.coords), t, drop_mem_prob=float(drop), rng=rng
@@ -85,12 +89,8 @@ class Samples(Dataset):
         )
 
 
-def loss_for(model, batch):
-    target, hist, mem, mask, action, bucket, shift, has_mem = (
-        x.cuda(non_blocking=True) for x in batch
-    )
-    p = torch.rand(len(target), device="cuda")
-    t = torch.where(
+def legacy_timesteps(p):
+    return torch.where(
         p < 0.25,
         1.0,
         torch.where(
@@ -99,6 +99,13 @@ def loss_for(model, batch):
             torch.randn_like(p).sigmoid(),
         ),
     )
+
+
+def loss_for(model, batch, schedule=legacy_timesteps):
+    target, hist, mem, mask, action, bucket, shift, has_mem = (
+        x.cuda(non_blocking=True) for x in batch
+    )
+    t = schedule(torch.rand(len(target), device="cuda"))
     eps = torch.randn_like(target)
     with torch.autocast("cuda", dtype=DTYPE):
         v = model(
@@ -116,7 +123,7 @@ def loss_for(model, batch):
 
 
 @torch.inference_mode()
-def episode(model, vae, latents, meta, ep):
+def episode(model, vae, latents, meta, ep, record_events=False, **inference):
     gt = torch.from_numpy(latents[ep, :63]).cuda()
     seed = gt[:3].to(DTYPE)
     bank = SpatialMemoryBank(device=seed.device, dtype=DTYPE)
@@ -128,7 +135,7 @@ def episode(model, vae, latents, meta, ep):
         bank.write_observation(seed[s : s + 1])
     hist = list(seed.flip((0,)).split(1))
     gen = torch.Generator("cuda").manual_seed(42)
-    predictions, deltas = [], []
+    predictions, deltas, events = [], [], []
     torch.cuda.synchronize()
     start = time.perf_counter()
     with torch.autocast("cuda", dtype=DTYPE):
@@ -141,7 +148,12 @@ def episode(model, vae, latents, meta, ep):
                     history, mem, mask, action, 5, num_steps=steps, generator=gen
                 )
 
-            frame, delta = two_pass_step(bank, hist[0], action, sample)
+            record = record_events and (meta["collided"][ep, t] or (ep == 92 and 12 <= t <= 25))
+            trace = {} if record else None
+            frame, delta = two_pass_step(bank, hist[0], action, sample, trace=trace, **inference)
+            if record:
+                events.append(dict(t=t, action=action, gt=gt_delta(meta, ep, t),
+                                   collided=bool(meta["collided"][ep, t]), **trace))
             hist = [frame, *hist[:2]]
             predictions.append(frame)
             deltas.append(delta)
@@ -162,13 +174,15 @@ def episode(model, vae, latents, meta, ep):
         collision_correct=hits,
         collision_total=len(collisions),
     )
+    if record_events:
+        row['events'] = events
     return row, (strip_frames(target), strip_frames(rgb))
 
 
-def evaluate(model, vae, latents, meta):
+def evaluate(model, vae, latents, meta, **inference):
     rows, strips = {}, {}
     for ep in EPISODES:
-        rows[ep], strips[ep] = episode(model, vae, latents, meta, ep)
+        rows[ep], strips[ep] = episode(model, vae, latents, meta, ep, **inference)
     mean = {
         k: float(np.mean([r[k] for r in rows.values()]))
         for k in ("rgb_psnr_db", "ms_per_frame")

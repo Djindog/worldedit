@@ -1,4 +1,5 @@
 """Exercise the live engine from Gaussian noise and measure synchronized, host-frame timings."""
+import argparse
 import json
 import shutil
 import sys
@@ -27,24 +28,27 @@ STYLES = {"HD Watercolor": "delicate watercolor painting on textured paper with 
 WALK = [4]*5 + [1]*5 + [3]*5 + [2]*5
 
 
-def disk_check():
-    # Budget uncompressed RGB for every video frame and the contact sheet.
-    frames = len(ARCHES) * len(WALK) + 4 * len(STYLES) * 10 + 24
-    required = frames * 768 * 560 * 3 + (3 * 384) * (4 * 284) * 3
-    if shutil.disk_usage(OUT).free < required:
+def disk_check(out):
+    required = 500 * 1024**2
+    if shutil.disk_usage(out).free < required:
         raise OSError(f"Need {required} free bytes for showcase artifacts")
 
 
 def main():
-    OUT.mkdir(exist_ok=True, parents=True)
-    disk_check()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out-dir", type=Path, default=OUT)
+    parser.add_argument("--tag", default="v3_1")
+    args = parser.parse_args()
+    out = args.out_dir
+    out.mkdir(exist_ok=True, parents=True)
+    disk_check(out)
     torch.manual_seed(42)
     engine = WorldEditEngine(num_steps=3, compile_fast_path=True)
     assert engine.use_strategy_c and not engine.use_worldmem_attn
     engine.warmup()
     assert engine._trans_graph_b1 and engine._trans_graph_b2
     metrics = dict(walk_fps={}, switch_ms={}, cached_switch_ms={}, hd_walk_fps={}, hd_adapt_sec={})
-    video = OUT / "worldedit_v3_1_showcase.mp4"
+    video = out / f"worldedit_{args.tag}_showcase.mp4"
     matrix = Image.new("RGB", (3*384, 4*284))
     draw = ImageDraw.Draw(matrix)
     count = 0
@@ -72,7 +76,7 @@ def main():
                         (10, 553), cv2.FONT_HERSHEY_SIMPLEX, .52, (140, 225, 255), 1, cv2.LINE_AA)
             writer.append_data(canvas)
             count += 1
-        disk_check()
+        disk_check(out)
         return round(len(actions)/elapsed, 3), positions
 
     with imageio.get_writer(video, fps=15, codec="libx264", macro_block_size=1) as writer:
@@ -117,7 +121,7 @@ def main():
                 x, y = col*384, row*284
                 matrix.paste(Image.fromarray(rgb).resize((384, 256), Image.Resampling.LANCZOS), (x, y+28))
                 draw.text((x+6, y+6), f"{NAMES.get(arch, arch.replace('_',' ').title())}  /  {label}", fill="white")
-        matrix.save(OUT / "strategy_c_4x3_disentanglement_v3_1.png")
+        matrix.save(out / f"strategy_c_4x3_disentanglement_{args.tag}.png")
         engine.reset(seed=42)
         res = engine.set_world_architecture("chinese_imperial")
         t = perf_counter()
@@ -141,12 +145,20 @@ def main():
     cap = cv2.VideoCapture(str(video))
     assert cap.isOpened() and int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == count
     assert (int(cap.get(3)), int(cap.get(4))) == (768, 560)
+    decoded = 0
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        assert frame.shape == (560, 768, 3) and frame[:512].std() > 1
+        decoded += 1
     cap.release()
+    assert decoded == count == len(ARCHES)*len(WALK) + 4*len(STYLES)*10 + len(path)
     metrics.update(video_frames=count, peak_vram_gb=round(torch.cuda.max_memory_allocated()/1e9, 4),
                    peak_reserved_gb=round(torch.cuda.max_memory_reserved()/1e9, 4))
-    (OUT / "e2e_metrics_v3_1.json").write_text(json.dumps(metrics, indent=2)+"\n")
+    (out / f"e2e_metrics_{args.tag}.json").write_text(json.dumps(metrics, indent=2)+"\n")
     assert metrics["peak_vram_gb"] <= 18.5
-    disk_check()
+    disk_check(out)
 
 
 if __name__ == "__main__":
