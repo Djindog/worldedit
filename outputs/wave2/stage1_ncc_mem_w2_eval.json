@@ -1,0 +1,989 @@
+{
+  "case": "C",
+  "checkpoint": "checkpoints/world_model/world_model_papertown_ncc_mem.pt",
+  "checkpoint_sha256": "1d5125d1a25c26abcdce407e128e5741795aeb94d41848c8ac2d55f256fd606a",
+  "inference": {
+    "policy": "protected",
+    "probe_steps": 1,
+    "eps": 0.01
+  },
+  "seed": 42,
+  "times": [
+    3,
+    62
+  ],
+  "final": {
+    "per_episode": {
+      "92": {
+        "rgb_psnr_db": 40.075978813226854,
+        "ms_per_frame": 155.84426037191102,
+        "camera_correct": 60,
+        "camera_total": 60,
+        "collision_correct": 1,
+        "collision_total": 1,
+        "events": [
+          {
+            "t": 12,
+            "action": 4,
+            "gt": [
+              0,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": -0.6165297627449036,
+              "player_gain": 0.25750625133514404,
+              "delta": [
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.6294476985931396,
+              "player_gain": 0.27569934725761414,
+              "delta": [
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 13,
+            "action": 4,
+            "gt": [
+              0,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": -0.6206778287887573,
+              "player_gain": 0.28677329421043396,
+              "delta": [
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.6298964023590088,
+              "player_gain": 0.30090609192848206,
+              "delta": [
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 14,
+            "action": 4,
+            "gt": [
+              0,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": -0.6192185878753662,
+              "player_gain": 0.2469780445098877,
+              "delta": [
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.6290971040725708,
+              "player_gain": 0.2501499056816101,
+              "delta": [
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 15,
+            "action": 4,
+            "gt": [
+              0,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": -0.6160320043563843,
+              "player_gain": 0.2503831386566162,
+              "delta": [
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.6260126233100891,
+              "player_gain": 0.26675379276275635,
+              "delta": [
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 16,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.2727885842323303,
+              "player_gain": -0.30835866928100586,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.6068786382675171,
+              "player_gain": -0.30834653973579407,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 17,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.6000674366950989,
+              "player_gain": -0.27907130122184753,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.6117001175880432,
+              "player_gain": -0.25587067008018494,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 18,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.5922646522521973,
+              "player_gain": -0.29912975430488586,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.602810263633728,
+              "player_gain": -0.31930387020111084,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 19,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.592433512210846,
+              "player_gain": -0.3387247622013092,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.5975924730300903,
+              "player_gain": -0.2816067934036255,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 20,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.6014862060546875,
+              "player_gain": -0.37617695331573486,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.6094224452972412,
+              "player_gain": -0.40394827723503113,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 21,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.6054849624633789,
+              "player_gain": -0.3152552843093872,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.606966495513916,
+              "player_gain": -0.32351770997047424,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 22,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.5973584651947021,
+              "player_gain": -0.3442656695842743,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.6005228757858276,
+              "player_gain": -0.35130536556243896,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 23,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.5973414182662964,
+              "player_gain": -0.28694573044776917,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.5998094081878662,
+              "player_gain": -0.3048572540283203,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 24,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.5893905162811279,
+              "player_gain": -0.3236590027809143,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.5920854806900024,
+              "player_gain": -0.31093084812164307,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 25,
+            "action": 4,
+            "gt": [
+              1,
+              0,
+              1,
+              0
+            ],
+            "collided": false,
+            "probe": {
+              "camera_gain": 0.5906270742416382,
+              "player_gain": -0.2961062490940094,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.5955634117126465,
+              "player_gain": -0.26632601022720337,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 33,
+            "action": 2,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": -0.48009854555130005,
+              "player_gain": -0.7601539492607117,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.4878814220428467,
+              "player_gain": -0.7558411359786987,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          }
+        ],
+        "camera_accuracy": 1.0,
+        "collision_accuracy": 1.0
+      },
+      "93": {
+        "rgb_psnr_db": 36.93740100819325,
+        "ms_per_frame": 149.7368035838008,
+        "camera_correct": 60,
+        "camera_total": 60,
+        "collision_correct": 3,
+        "collision_total": 3,
+        "events": [
+          {
+            "t": 39,
+            "action": 4,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": -0.5886340141296387,
+              "player_gain": -0.8030604720115662,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.6311845779418945,
+              "player_gain": -0.8588486313819885,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 40,
+            "action": 4,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": -0.6294200420379639,
+              "player_gain": -0.8541876673698425,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.635080099105835,
+              "player_gain": -0.855373203754425,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 49,
+            "action": 2,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": -0.5514752864837646,
+              "player_gain": -0.7148206233978271,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.5738495588302612,
+              "player_gain": -0.7355867624282837,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          }
+        ],
+        "camera_accuracy": 1.0,
+        "collision_accuracy": 1.0
+      },
+      "94": {
+        "rgb_psnr_db": 28.59108126558975,
+        "ms_per_frame": 138.5838787537068,
+        "camera_correct": 60,
+        "camera_total": 60,
+        "collision_correct": 2,
+        "collision_total": 2,
+        "events": [
+          {
+            "t": 16,
+            "action": 2,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": -0.48261165618896484,
+              "player_gain": -0.7188410758972168,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.49108362197875977,
+              "player_gain": -0.7191325426101685,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 61,
+            "action": 1,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": -0.5604024529457092,
+              "player_gain": -0.6521275639533997,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.5748647451400757,
+              "player_gain": -0.5741910934448242,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          }
+        ],
+        "camera_accuracy": 1.0,
+        "collision_accuracy": 1.0
+      },
+      "95": {
+        "rgb_psnr_db": 27.53486356603805,
+        "ms_per_frame": 134.27243365440518,
+        "camera_correct": 58,
+        "camera_total": 60,
+        "collision_correct": 3,
+        "collision_total": 4,
+        "events": [
+          {
+            "t": 9,
+            "action": 4,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": -0.554561197757721,
+              "player_gain": -0.8001425266265869,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.6076719760894775,
+              "player_gain": -0.8073552846908569,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 10,
+            "action": 4,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": -0.6054063439369202,
+              "player_gain": -0.8275538682937622,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.6117441654205322,
+              "player_gain": -0.8224810361862183,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 40,
+            "action": 4,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": 0.469022274017334,
+              "player_gain": -0.5331922769546509,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": 0.4729706645011902,
+              "player_gain": -0.5309031009674072,
+              "delta": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          },
+          {
+            "t": 57,
+            "action": 3,
+            "gt": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "collided": true,
+            "probe": {
+              "camera_gain": -0.31852370500564575,
+              "player_gain": -0.7289532423019409,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "final": {
+              "camera_gain": -0.5860501527786255,
+              "player_gain": -0.7802210450172424,
+              "delta": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "ambiguous": false,
+            "memory_read": true,
+            "memory_write": true
+          }
+        ],
+        "camera_accuracy": 0.9666666666666667,
+        "collision_accuracy": 0.75
+      }
+    },
+    "mean": {
+      "rgb_psnr_db": 33.28483116326198,
+      "ms_per_frame": 144.60934409095594,
+      "camera_accuracy": 0.9916666666666667,
+      "collision_accuracy": 0.9
+    }
+  },
+  "live_fps": {
+    "original": 18.423663389654948,
+    "medieval_stone": 14.28627381328649
+  },
+  "graph_max_abs_errors": {
+    "steps_2_has_mem_0": 0.0,
+    "steps_3_has_mem_1": 0.0,
+    "steps_3_has_mem_0": 0.0
+  },
+  "selected_default": "ncc_no_odom",
+  "training": [
+    {
+      "per_episode": {
+        "92": {
+          "rgb_psnr_db": 12.107802941593778,
+          "ms_per_frame": 154.54056047213575,
+          "camera_correct": 39,
+          "camera_total": 60,
+          "collision_correct": 1,
+          "collision_total": 1
+        },
+        "93": {
+          "rgb_psnr_db": 38.04718018017557,
+          "ms_per_frame": 135.51104487851262,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 3,
+          "collision_total": 3
+        },
+        "94": {
+          "rgb_psnr_db": 17.927662621050565,
+          "ms_per_frame": 128.6219071984912,
+          "camera_correct": 52,
+          "camera_total": 60,
+          "collision_correct": 2,
+          "collision_total": 2
+        },
+        "95": {
+          "rgb_psnr_db": 17.30692641951719,
+          "ms_per_frame": 137.10399069823325,
+          "camera_correct": 55,
+          "camera_total": 60,
+          "collision_correct": 3,
+          "collision_total": 4
+        }
+      },
+      "mean": {
+        "rgb_psnr_db": 21.34739304058428,
+        "ms_per_frame": 138.9443758118432,
+        "camera_accuracy": 0.8583333333333333,
+        "collision_accuracy": 0.9
+      },
+      "step": 1250,
+      "checkpoint_updated": true
+    },
+    {
+      "per_episode": {
+        "92": {
+          "rgb_psnr_db": 40.075978813226854,
+          "ms_per_frame": 152.5518903741613,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 1,
+          "collision_total": 1
+        },
+        "93": {
+          "rgb_psnr_db": 36.93740100819325,
+          "ms_per_frame": 155.1455650711432,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 3,
+          "collision_total": 3
+        },
+        "94": {
+          "rgb_psnr_db": 28.59108126558975,
+          "ms_per_frame": 137.04005444888026,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 2,
+          "collision_total": 2
+        },
+        "95": {
+          "rgb_psnr_db": 27.53486356603805,
+          "ms_per_frame": 158.1513979161779,
+          "camera_correct": 58,
+          "camera_total": 60,
+          "collision_correct": 3,
+          "collision_total": 4
+        }
+      },
+      "mean": {
+        "rgb_psnr_db": 33.28483116326198,
+        "ms_per_frame": 150.72222695259066,
+        "camera_accuracy": 0.9916666666666667,
+        "collision_accuracy": 0.9
+      },
+      "step": 2500,
+      "checkpoint_updated": true
+    }
+  ]
+}

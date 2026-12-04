@@ -1,0 +1,166 @@
+{
+  "walk_fps": {
+    "original": 17.752,
+    "edo_sakura": 13.948,
+    "chinese_imperial": 13.941,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art": 11.465,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art": 11.413,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art": 11.4
+  },
+  "switch_ms": {
+    "original": 0.0,
+    "edo_sakura": 211.745,
+    "chinese_imperial": 262.108,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art": 210.129,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art": 206.861,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art": 216.78
+  },
+  "cached_switch_ms": {
+    "original": 0.0,
+    "edo_sakura": 71.017,
+    "chinese_imperial": 70.514,
+    "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art": 80.438,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art": 80.358,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art": 80.451
+  },
+  "hd_walk_fps": {
+    "original / HD Watercolor": 16.851,
+    "original / HD Clay Diorama": 16.868,
+    "edo_sakura / HD Watercolor": 13.035,
+    "edo_sakura / HD Clay Diorama": 13.131,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art / HD Watercolor": 11.025,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art / HD Clay Diorama": 11.105,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art / HD Watercolor": 11.058,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art / HD Clay Diorama": 10.9
+  },
+  "hd_adapt_sec": {
+    "original / HD Watercolor": 37.65,
+    "original / HD Clay Diorama": 27.55,
+    "edo_sakura / HD Watercolor": 26.23,
+    "edo_sakura / HD Clay Diorama": 26.34,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art / HD Watercolor": 26.6,
+    "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art / HD Clay Diorama": 26.18,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art / HD Watercolor": 26.17,
+    "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art / HD Clay Diorama": 26.55
+  },
+  "start_ms": 70.26,
+  "edit_sec": 15.119,
+  "revisit": {
+    "origin": [
+      232,
+      368
+    ],
+    "path": [
+      [
+        233,
+        368
+      ],
+      [
+        234,
+        368
+      ],
+      [
+        235,
+        368
+      ],
+      [
+        236,
+        368
+      ],
+      [
+        237,
+        368
+      ],
+      [
+        238,
+        368
+      ],
+      [
+        238,
+        367
+      ],
+      [
+        238,
+        366
+      ],
+      [
+        238,
+        365
+      ],
+      [
+        238,
+        364
+      ],
+      [
+        238,
+        363
+      ],
+      [
+        238,
+        362
+      ],
+      [
+        237,
+        362
+      ],
+      [
+        236,
+        362
+      ],
+      [
+        235,
+        362
+      ],
+      [
+        234,
+        362
+      ],
+      [
+        233,
+        362
+      ],
+      [
+        232,
+        362
+      ],
+      [
+        232,
+        363
+      ],
+      [
+        232,
+        364
+      ],
+      [
+        232,
+        365
+      ],
+      [
+        232,
+        366
+      ],
+      [
+        232,
+        367
+      ],
+      [
+        232,
+        368
+      ]
+    ],
+    "max_distance": 12,
+    "final_distance": 0,
+    "offscreen_frames": 9,
+    "visible_pinned_cells": 21,
+    "box": [
+      0,
+      94,
+      36,
+      123
+    ],
+    "localization": "user_box+sam(box_snap)[best=1/2]"
+  },
+  "video_frames": 224,
+  "peak_vram_gb": 13.6986,
+  "peak_reserved_gb": 19.0862
+}
