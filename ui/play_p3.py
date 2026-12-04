@@ -2,9 +2,10 @@
   * chips for the 8 presets and a few open-vocabulary prompts,
   * the style switch time measured as wall time (preset / open-vocab report 0.0 adaptation time otherwise),
   * "teacher: <prompt>" runs the old teacher adaptation path for comparison (~1 min on the shared vGPU),
-  * object edits: editors loaded at start. A dragged box goes to our region edit (src/region_edit.py: exactly that
-    region, dithered seams, latent refinement); "team: <prompt>" uses the team editor at 1 candidate x 14 steps,
-    "hq: <prompt>" the team default (2 x 20). No box: the team editor finds the object (1 x 14).
+  * object edits: editors loaded at start. With or without a box the team editor runs at 1 candidate x 14 steps
+    (same editor, fewer samples; 6.9 s -> 3.4 s for a box at normal load). "hq: <prompt>" runs the team default
+    (2 x 20); "region: <prompt>" with a box runs our region edit (src/region_edit.py: only that region, dithered seams,
+    latent refinement); in the 6-case showcase it looked better only for the long thin box.
   * src/world_fixes.py camera lock (the camera always follows the player; fixes the off-centre / doubled player),
   * src/interiors.py: walk up into a door, or press E, to enter a generated room; walk down at its door, or E, to leave.
     The next new building can be forced to a museum (UI selector, or an edit naming a museum above the door); in the
@@ -77,8 +78,8 @@ def page() -> str:
             '<option value="auto">auto (roof colour / museum edit)</option><option value="gallery">museum</option>'
             '<option value="home">home</option><option value="shop">shop</option><option value="cabin">cabin</option>'
             '<option value="lab">lab</option></select>. In the museum stand under a painting and press <b>F</b>. '
-            'Edits: a dragged box = region edit (only that area); prefix <b>team:</b> or <b>hq:</b> for the team '
-            'editor.</div>')
+            'Edits: team editor, 1 candidate x 14 steps; prefix <b>hq:</b> for its default 2 x 20, <b>region:</b> '
+            '(with a box) to change only the boxed area.</div>')
     html = html.replace('<!-- Knob 2: Global Surface Style', hint + '\n      <!-- Knob 2: Global Surface Style', 1)
     js = ("<script>window.addEventListener('keydown', async e => {"
           "if (e.code !== 'KeyE' || ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;"
@@ -205,11 +206,11 @@ def install_edit(engine: WorldEditEngine) -> None:
 
     def edit(prompt: str, seed: int = 42, override_box_px=None):
         p = prompt.strip()
-        hq = p.lower().startswith("hq:")
-        team = p.lower().startswith("team:")
-        if hq or team:
+        tag = next((t for t in ("hq", "team", "region") if p.lower().startswith(t + ":")), None)
+        if tag:
             p = p.split(":", 1)[1].strip()
-        if override_box_px is not None and not (hq or team):
+        hq = tag == "hq"
+        if tag == "region" and override_box_px is not None:
             r = region_edit(engine, p, tuple(int(v) for v in override_box_px), seed=seed)
             rec = engine.memory.edits[-1]
             style = engine.restyler.active_style
@@ -251,7 +252,7 @@ def main() -> None:
         engine.set_global_style(p)
     print("Warming up the object editor (SDXL LoRA + detectors)...", flush=True)
     engine.edit_object("pumpkin", 42, (160, 160, 198, 204))
-    engine.edit_object("team: pumpkin", 42, (240, 120, 300, 170))
+    engine.edit_object("region: pumpkin", 42, (240, 120, 300, 170))
     engine.interiors.make_room("home", 1)                         # first SDXL text-to-room call
     try:                                                         # natural-language localisation path (detectors)
         engine.edit_object("replace the tree with a small fountain", 42, None)

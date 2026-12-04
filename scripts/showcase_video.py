@@ -3,7 +3,7 @@ titles, captions, boxes and frames around close-ups are overlays). Waiting time 
 adaptation) is cut and the measured time is printed on screen.
 
   1 world model walk            2 camera lock: before / after (same keys)
-  3 edits: 6 box sizes / places, team editor vs region edit, measured times      4 Knob 2 presets while walking
+  3 edits: 6 box sizes / places, team default 2x20 vs play-UI 1x14 (+ region: times)      4 Knob 2 presets while walking
   5 Knob 2 before / after       6 open-vocabulary prompts
   7 doors -> generated rooms    8 museum of the journey (close-ups)
 
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import functools
 import json
 import os
 import subprocess
@@ -228,7 +229,22 @@ def main():
                        "before: team engine", "after: camera lock", sub))
         s.close()
 
-    # ------------------------------------------------------------------ 3 region edit vs team editor
+    # ------------------------------------------------------------------ 3 box edits: team default 2x20 vs 1x14
+    FAST_EDIT = dict(num_candidates=1, num_steps=14)                 # = ui/play_p3.py FAST_EDIT
+
+    def team_edit(prompt, box, fast):
+        ed = engine.editor
+        if fast:
+            ed.edit_object = functools.partial(type(ed).edit_object, ed, **FAST_EDIT)
+        try:
+            return engine.edit_object(prompt, 42, box)
+        finally:
+            ed.__dict__.pop("edit_object", None)
+
+    def timed(fn, *args, **kw):
+        t = time.perf_counter()
+        out = fn(*args, **kw)
+        return out, time.perf_counter() - t
     EDIT_CASES = [("small", (32, 32), "a small campfire", "ground"),
                   ("medium", (64, 48), "a red sports car", "ground"),
                   ("wide", (160, 40), "a row of flower beds", "ground"),
@@ -256,6 +272,11 @@ def main():
         s = Seg(a.out, name)
         engine.reset(seed=a.town)
         rows_ = []
+        snap = snapshot(engine)                                   # load the editor models before timing
+        team_edit("a small campfire", (40, 40, 72, 72), True)
+        restore(engine, snap)
+        region_edit(engine, "a small campfire", (40, 40, 72, 72), seed=0, num_steps=4)
+        restore(engine, snap)
         walks = [[R] * 10 + [D] * 6, [L] * 14, [D] * 12, [R] * 16, [U] * 14, [L] * 10 + [U] * 6]
         for (label, size, prompt, where), wk in zip(EDIT_CASES, walks):
             for k in wk:
@@ -268,26 +289,26 @@ def main():
             s.hold(single(shown, "Edit any region with words", f"case: {label} box {size[0]}x{size[1]} px",
                           badge=f'"{prompt}"', badge_col=(255, 220, 0)), 1.0)
             snap = snapshot(engine)
-            t = time.perf_counter()
-            team = engine.edit_object(prompt, 42, box)
-            team_s = time.perf_counter() - t
+            hq, hq_s = timed(team_edit, prompt, box, False)
             restore(engine, snap)
-            t = time.perf_counter()
-            reg = region_edit(engine, prompt, box, seed=42)
-            reg_s = time.perf_counter() - t
-            rows_.append((label, f"{size[0]}x{size[1]}", round(team_s, 1), round(reg_s, 1), reg.get("mode", "")))
-            ta, rb = team["canon_frame"].copy(), reg["edited_canon"].copy()
-            for f in (ta, rb):
+            reg, reg_s = timed(region_edit, engine, prompt, box, seed=42)
+            restore(engine, snap)
+            fast, fast_s = timed(team_edit, prompt, box, True)          # the play-UI default; this one stays
+            rows_.append((label, f"{size[0]}x{size[1]}", round(hq_s, 1), round(fast_s, 1), round(reg_s, 1)))
+            ta, fb = hq["canon_frame"].copy(), fast["canon_frame"].copy()
+            for f in (ta, fb):
                 cv2.rectangle(f, box[:2], (box[2] - 1, box[3] - 1), (255, 220, 0), 1)
-            s.hold(pair(ta, rb, f"Edit: {label} box ({size[0]}x{size[1]} px), \"{prompt}\"",
-                        f"team editor, 2x20 ({team_s:.1f} s)", f"region edit, play-UI default ({reg_s:.1f} s)",
-                        "same box, prompt and seed; waiting cut, measured times shown\n"
-                        "team editor: SDXL fills the box, SAM may snap it to the object; region edit: only the box, "
-                        "seam dithered, latent refined"), 2.6)
+            s.hold(pair(ta, fb, f"Edit: {label} box ({size[0]}x{size[1]} px), \"{prompt}\"",
+                        f"team editor default, 2x20 ({hq_s:.1f} s)", f"play-UI default, 1x14 ({fast_s:.1f} s)",
+                        "same editor, box, prompt and seed; waiting cut, measured times shown\n"
+                        "SDXL + team LoRA fill the box (SAM may snap it to the object); 1 candidate x 14 steps "
+                        "instead of 2 x 20"), 2.6)
         NUM["edits"] = rows_
-        lines = [f"{l:14s} {sz:>8s}   team {ts:5.1f} s   region {rs:5.1f} s   ({md})" for l, sz, ts, rs, md in rows_]
-        s.hold(card("Edit time by box size and place", lines + ["", "shared 20 GB vGPU; times vary with its load"],
-                    mono=True), 4.5)
+        lines = [f"{'':14s} {'box':>8s}   {'2x20':>7s}   {'1x14':>7s}   {'region:':>7s}"]
+        lines += [f"{l:14s} {sz:>8s}   {hs:5.1f} s   {fs:5.1f} s   {rs:5.1f} s" for l, sz, hs, fs, rs in rows_]
+        s.hold(card("Edit time by box size and place", lines + [
+            "", "1x14 is the play-UI default; hq: gives 2x20; region: changes only the box",
+            "shared 20 GB vGPU; times vary with its load"], mono=True), 4.5)
         for k in [L] * 10 + [R] * 10:
             out = engine.step(k)
             s.add(single(out["frame"], "Walk away and come back: the edits stay", "pinned in the spatial memory"))
@@ -501,7 +522,7 @@ def main():
         lines = [f"world model: {NUM.get('step_ms', '?')} ms per step (camera-locked walk, pixel decoder)",
                  f"camera lock: player off-centre / doubled {NUM.get('off_before', '?')}% -> {NUM.get('off_after', '?')}% "
                  f"of frames (town {a.town})",
-                 "edits: " + ", ".join(f"{l} {rs} s" for l, _, _, rs, _ in NUM.get("edits", [])) + " (region edit)",
+                 "box edits (1x14): " + ", ".join(f"{r[0]} {r[3]} s" for r in NUM.get("edits", [])),
                  f"Knob 2 preset switch {NUM.get('preset_switch_s', '?')} s vs team adaptation {NUM.get('team_adapt_s', '?')} s",
                  f"open-vocabulary prompt -> first frame {np.mean(ov) if ov else 0:.2f} s",
                  f"new room {', '.join(str(x) for x in NUM.get('room_s', []))} s"
