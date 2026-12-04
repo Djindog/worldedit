@@ -1,4 +1,5 @@
 """Measure odometry-free translation on the collision-free Paper Town square."""
+import argparse
 from pathlib import Path
 import json
 import math
@@ -13,23 +14,16 @@ from transformers import CLIPTextModel, CLIPTokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.train_strategy_c_translator import UNSEEN as HELD_OUT
-from src.paths import pretrained_snapshot
+from scripts.train_strategy_c_translator import UNSEEN
+from src.paths import pretrained_snapshot, strategy_c_translator_path
 from src.pixel_translator import OpenVocabPixelTranslator
 from src.tuxemon_sim import PaperTownSimulator, ACTION_RIGHT, ACTION_UP, ACTION_LEFT, ACTION_DOWN
 
 DATA = ROOT / 'data/strategy_c_dataset'
 MAPS = DATA / 'maps_24'
-OUT = ROOT / 'outputs/strategy_c'
+OUT = ROOT / 'outputs/strategy_c_v3_1'
 SEEN = ('original', 'medieval_stone', 'edo_sakura', 'cyberpunk_neon', 'roman_marble',
         'chinese_imperial', 'mediterranean_coast', 'volcanic_obsidian')
-UNSEEN = {k: HELD_OUT[k] for k in ('unseen_egypt_pyramid', 'unseen_winter_alpine',
-          'unseen_atlantis_coral', 'unseen_comp_medieval_lava', 'unseen_comp_cyber_sakura')}
-UNSEEN.update({
-    'unseen_comp_steampunk_crystal': 'steampunk copper and brass clockwork library town with glowing amethyst crystal domes, riveted iron walkways, and cobblestone plazas, 16-bit SNES RPG top-down pixel art',
-    'unseen_comp_imperial_coast': 'crimson imperial Chinese marble villas with terracotta tiled roofs, lush bamboo groves, limestone lanes, and golden lanterns, 16-bit SNES RPG top-down pixel art',
-    'unseen_comp_desert_bazaar': 'golden Arabian desert sandstone bazaar town with carved cedar watchtowers, colorful market awnings, sandy lanes, and palm courtyards, 16-bit SNES RPG top-down pixel art',
-})
 SEED = 42
 SCALE = 0.18215
 REVISIT = 56
@@ -59,7 +53,7 @@ def encode_prompts(snapshot, prompts):
     return dict(zip(prompts, hidden.split(1)))
 
 
-def rollout(model, vae, canon, moves, clip, empty, switch_cfg, walk_cfg):
+def rollout(model, vae, canon, moves, clip, empty, switch_cfg, walk_cfg, walk_steps):
     prev = torch.zeros_like(canon[:1])
     gen = torch.Generator(device='cuda').manual_seed(SEED)
     frames = []
@@ -68,7 +62,7 @@ def rollout(model, vae, canon, moves, clip, empty, switch_cfg, walk_cfg):
     start = time.perf_counter()
     for t, current in enumerate(canon.split(1)):
         prev = model.sample_step(current, prev, clip, empty, moves[t-1] if t else 5,
-                                 int(t > 0), 2 if t else 4, walk_cfg if t else switch_cfg, gen)
+                                 int(t > 0), walk_steps if t else 4, walk_cfg if t else switch_cfg, gen)
         rgb = vae.decode(prev / SCALE).sample.float()
         if not rgb.isfinite().all():
             raise FloatingPointError('Nonfinite decoder output')
@@ -123,7 +117,7 @@ def grid(path, rows, headings):
         draw.text((12, y+h//2), label, anchor='lm', font=font)
         for j, frame in enumerate(images):
             canvas.paste(Image.fromarray(frame), (left+j*(w+gap), y))
-    canvas.save(OUT/path)
+    canvas.save(path)
 
 
 def player_crops(frames, sim, states, cameras):
@@ -140,6 +134,18 @@ def player_crops(frames, sim, states, cameras):
 
 @torch.inference_mode()
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ckpt', type=Path, default=strategy_c_translator_path())
+    parser.add_argument('--out-dir', type=Path, default=OUT)
+    parser.add_argument('--switch-unseen-cfg', type=float, default=1.8)
+    parser.add_argument('--walk-unseen-steps', type=int, default=3)
+    parser.add_argument('--walk-unseen-cfg', type=float, default=1.8)
+    parser.add_argument('--suffix', default='_v3_1')
+    args = parser.parse_args()
+    out = args.out_dir
+    if out.resolve().is_relative_to((ROOT/'outputs/strategy_c').resolve()):
+        parser.error('Archived Strategy C evidence directory is read-only')
+    out.mkdir(parents=True, exist_ok=True)
     themes = json.loads((MAPS/'themes_meta.json').read_text())['themes']
     prompts = {k: themes[k]['variants']['detailed'] for k in SEEN}
     prompts.update(UNSEEN)
@@ -148,7 +154,8 @@ def main():
         with np.load(shard) as archive:
             training.update(archive['prompts'].tolist())
     overlap = training.intersection(UNSEEN.values())
-    print('Exact training-prompt matches:', overlap, flush=True)
+    if overlap:
+        raise ValueError(f'Held-out suite overlaps training prompts: {overlap}')
 
     sim = PaperTownSimulator(map_stack=['spyder_paper_town.tmx'])
     states, cams, moves = trajectory(sim)
@@ -165,12 +172,12 @@ def main():
     vae.requires_grad_(False).eval().cuda()
     assert np.isclose(vae.config.scaling_factor, SCALE)
     model = OpenVocabPixelTranslator(snapshot, load_pretrained=False).to(torch.bfloat16)
-    checkpoint = model.load_checkpoint(ROOT/'checkpoints/pixel_translator_v3/translator_best.pt')
+    checkpoint = model.load_checkpoint(args.ckpt)
     model.requires_grad_(False).eval().cuda()
-    results = dict(checkpoint=checkpoint, seed=SEED, device=torch.cuda.get_device_name(),
+    results = dict(checkpoint=checkpoint, checkpoint_path=str(args.ckpt), seed=SEED, device=torch.cuda.get_device_name(),
                    timing='Warmed batch-one sampling and decode to host uint8 RGB, preencoded canonical and text',
-                   memory='Peak PyTorch allocated CUDA bytes / 1e9', switch_steps=4, walk_steps=2,
-                   seen_cfg=[1., 1.], unseen_switch_cfg=2.5, unseen_walk_cfg=[1., 1.5],
+                   memory='Peak PyTorch allocated CUDA bytes / 1e9', switch_steps=4, seen_walk_steps=2, unseen_walk_steps=args.walk_unseen_steps,
+                   seen_cfg=[1., 1.], unseen_switch_cfg=args.switch_unseen_cfg, unseen_walk_cfg=args.walk_unseen_cfg,
                    prompts=prompts, exact_training_prompt_matches=sorted(overlap),
                    trajectory=dict(default_spawn_tile=sim.default_spawn_tile, actions=moves,
                                    poses=[vars(s) for s in states], cameras=cams, scored_frames=[0, 59],
@@ -184,34 +191,34 @@ def main():
         rgb = torch.from_numpy(canonical).permute(0,3,1,2).cuda().to(vae.dtype)/127.5-1
         canon = torch.cat([vae.encode(x).latent_dist.mode()*SCALE for x in rgb.split(4)])
         del rgb
-        for cfg in (1., 2.5):
-            rollout(model, vae, canon[:2], moves, clip['original'], clip[''], cfg, cfg)
+        for switch, walk, steps in [(1., 1., 2), (args.switch_unseen_cfg, args.walk_unseen_cfg, args.walk_unseen_steps)]:
+            rollout(model, vae, canon[:2], moves, clip['original'], clip[''], switch, walk, steps)
         for k in prompts:
             seen = k in SEEN
-            for cfg in ([1.] if seen else [1., 1.5]):
-                pred, metrics = rollout(model, vae, canon, moves, clip[k], clip[''],
-                                        1. if seen else 2.5, cfg)
-                metrics.update(consistency(pred, cams, sim.scale))
-                if seen:
-                    ground = np.load(MAPS/f'{k}_ground.npy')
-                    above = sim.above_rgba if k == 'original' else np.zeros_like(sim.above_rgba)
-                    errors = [mse(f, sim.render(s, ground, above)) for f,s in zip(pred, states)]
-                    metrics['gt_psnr_db'] = psnr(np.mean(errors))
-                    results['seen'][k] = metrics
-                    seen_rows.append((k, [canonical[0], *pred[[0,16,28,REVISIT]]]))
-                else:
-                    results['unseen'].setdefault(k, {})[str(cfg)] = metrics
-                    if cfg == 1.5:
-                        unseen_rows.append((k, pred[times]))
-                        if len(strip) < 5:
-                            strip.append((k, player_crops(pred, sim, states, cams)))
-                print(k, cfg, metrics, flush=True)
-    grid('eval_seen_8themes_town_center.png', seen_rows,
+            cfg = 1. if seen else args.walk_unseen_cfg
+            pred, metrics = rollout(model, vae, canon, moves, clip[k], clip[''],
+                                    1. if seen else args.switch_unseen_cfg, cfg,
+                                    2 if seen else args.walk_unseen_steps)
+            metrics.update(consistency(pred, cams, sim.scale))
+            if seen:
+                ground = np.load(MAPS/f'{k}_ground.npy')
+                above = sim.above_rgba if k == 'original' else np.zeros_like(sim.above_rgba)
+                errors = [mse(f, sim.render(s, ground, above)) for f,s in zip(pred, states)]
+                metrics['gt_psnr_db'] = psnr(np.mean(errors))
+                results['seen'][k] = metrics
+                seen_rows.append((k, [canonical[0], *pred[[0,16,28,REVISIT]]]))
+            else:
+                results['unseen'][k] = metrics
+                unseen_rows.append((k, pred[times]))
+                if len(strip) < 5:
+                    strip.append((k, player_crops(pred, sim, states, cams)))
+            print(k, cfg, metrics, flush=True)
+    grid(out/f'eval_seen_8themes{args.suffix}.png', seen_rows,
          ['Canonical · t=0', 'Switch · t=0', 'East · t=16', 'North · t=28', 'Revisit · t=56'])
-    grid('eval_unseen_8prompts_town_center.png', unseen_rows,
+    grid(out/f'eval_unseen_comp{args.suffix}.png', unseen_rows,
          ['Switch · t=0', 'East · t=16', 'North · t=28', 'West · t=44', 'Revisit · t=56'])
-    grid('eval_4dir_player_strip.png', strip, ['Right · t=6','Up · t=22','Left · t=34','Down · t=50'])
-    (OUT/'eval_town_center_metrics.json').write_text(json.dumps(results, indent=2, allow_nan=False)+'\n')
+    grid(out/f'eval_4dir_player{args.suffix}.png', strip, ['Right · t=6','Up · t=22','Left · t=34','Down · t=50'])
+    (out/f'eval_town_center_metrics{args.suffix}.json').write_text(json.dumps(results, indent=2, allow_nan=False)+'\n')
 
 
 if __name__ == '__main__':

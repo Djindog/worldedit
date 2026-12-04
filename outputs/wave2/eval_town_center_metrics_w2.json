@@ -1,0 +1,1006 @@
+{
+  "checkpoint": {
+    "step": 38500,
+    "score": 33.53025081887235,
+    "best_score": 33.53025081887235
+  },
+  "checkpoint_path": "checkpoints/pixel_translator_v3_1/translator_best.pt",
+  "seed": 42,
+  "device": "GRID A100D-20C",
+  "timing": "Warmed batch-one sampling and decode to host uint8 RGB, preencoded canonical and text",
+  "memory": "Peak PyTorch allocated CUDA bytes / 1e9",
+  "switch_steps": 4,
+  "seen_walk_steps": 2,
+  "unseen_walk_steps": 3,
+  "seen_cfg": [
+    1.0,
+    1.0
+  ],
+  "unseen_switch_cfg": 1.8,
+  "unseen_walk_cfg": 1.8,
+  "prompts": {
+    "original": "Draw a modern Paper Town in pixel art. Connect the colorful shop roofs with sandy lanes and fill the open ground with green lawns.",
+    "medieval_stone": "Draw a medieval stone borough in pixel art. Connect the gray crenellated keeps with cobblestone lanes and fill the open ground with clipped hedges.",
+    "edo_sakura": "Give the timber shops dark curved tile roofs. Lead pale garden paths across lush green lawns and plant pink cherry blossom trees at selected bends.",
+    "cyberpunk_neon": "Draw a neon cyberpunk district in pixel art. Connect the cyan and magenta towers with dark panel walkways and fill the open ground with glowing circuit gardens.",
+    "roman_marble": "Draw a Roman marble town in pixel art. Connect the ivory columned villas with travertine roads and fill the open ground with cypress gardens.",
+    "chinese_imperial": "Draw a imperial Chinese town in pixel art. Connect the vermilion halls with gold tile roofs with gray courtyard paving and fill the open ground with jade green pines.",
+    "mediterranean_coast": "Draw a Mediterranean coastal village in pixel art. Connect the white stucco villas with terracotta roofs with limestone lanes and fill the open ground with olive groves.",
+    "volcanic_obsidian": "Draw a volcanic obsidian town in pixel art. Connect the black glass halls with basalt paths with magma seams and fill the open ground with ember red scrub.",
+    "unseen_winter_alpine": "snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art",
+    "unseen_egypt_pyramid": "ancient Egyptian desert sandstone pyramid town with golden obelisks, palm trees, sandy plazas, and sunlit turquoise oasis, 16-bit SNES RPG top-down pixel art",
+    "unseen_atlantis_coral": "underwater Atlantis coral palace city with pearlescent sea-shell domes, glowing bioluminescent kelp gardens, and sunken marble walkways, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_cyber_sakura": "futuristic cyberpunk neon megacity blended with pink cherry blossom trees, dark steel sci-fi towers, cyan holographic shrines, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_medieval_lava": "medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_snowy_edo": "snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_underwater_roman": "underwater sunken Roman marble villas with ivory colonnades, turquoise sea-floor lanes, glowing kelp gardens, and coral arches, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_steampunk_crystal": "steampunk copper and brass clockwork library town with glowing amethyst crystal domes, riveted iron walkways, and cobblestone plazas, 16-bit SNES RPG top-down pixel art",
+    "unseen_comp_desert_pagoda": "golden Arabian desert sandstone plaza town with crimson imperial pagoda roofs, sand-drifted flagstone alleys, palm trees, and red lanterns, 16-bit SNES RPG top-down pixel art"
+  },
+  "exact_training_prompt_matches": [],
+  "trajectory": {
+    "default_spawn_tile": [
+      14,
+      9
+    ],
+    "actions": [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      4,
+      4,
+      4,
+      4
+    ],
+    "poses": [
+      {
+        "x": 224,
+        "y": 144,
+        "facing": 0,
+        "walk_step": 0,
+        "moving": false,
+        "collided": false
+      },
+      {
+        "x": 228,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 232,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 236,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 240,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 244,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 248,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 252,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 256,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 260,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 264,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 268,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 272,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 276,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 280,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 284,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 140,
+        "facing": 3,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 136,
+        "facing": 3,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 132,
+        "facing": 3,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 128,
+        "facing": 3,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 124,
+        "facing": 3,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 120,
+        "facing": 3,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 116,
+        "facing": 3,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 112,
+        "facing": 3,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 108,
+        "facing": 3,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 104,
+        "facing": 3,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 100,
+        "facing": 3,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 288,
+        "y": 96,
+        "facing": 3,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 284,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 280,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 276,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 272,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 268,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 264,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 260,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 256,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 252,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 248,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 244,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 240,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 236,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 232,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 228,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 96,
+        "facing": 1,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 100,
+        "facing": 0,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 104,
+        "facing": 0,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 108,
+        "facing": 0,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 112,
+        "facing": 0,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 116,
+        "facing": 0,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 120,
+        "facing": 0,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 124,
+        "facing": 0,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 128,
+        "facing": 0,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 132,
+        "facing": 0,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 136,
+        "facing": 0,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 140,
+        "facing": 0,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 224,
+        "y": 144,
+        "facing": 0,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 228,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 1,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 232,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 2,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 236,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 3,
+        "moving": true,
+        "collided": false
+      },
+      {
+        "x": 240,
+        "y": 144,
+        "facing": 2,
+        "walk_step": 0,
+        "moving": true,
+        "collided": false
+      }
+    ],
+    "cameras": [
+      [
+        136,
+        88
+      ],
+      [
+        140,
+        88
+      ],
+      [
+        144,
+        88
+      ],
+      [
+        148,
+        88
+      ],
+      [
+        152,
+        88
+      ],
+      [
+        156,
+        88
+      ],
+      [
+        160,
+        88
+      ],
+      [
+        164,
+        88
+      ],
+      [
+        168,
+        88
+      ],
+      [
+        172,
+        88
+      ],
+      [
+        176,
+        88
+      ],
+      [
+        180,
+        88
+      ],
+      [
+        184,
+        88
+      ],
+      [
+        188,
+        88
+      ],
+      [
+        192,
+        88
+      ],
+      [
+        196,
+        88
+      ],
+      [
+        200,
+        88
+      ],
+      [
+        200,
+        84
+      ],
+      [
+        200,
+        80
+      ],
+      [
+        200,
+        76
+      ],
+      [
+        200,
+        72
+      ],
+      [
+        200,
+        68
+      ],
+      [
+        200,
+        64
+      ],
+      [
+        200,
+        60
+      ],
+      [
+        200,
+        56
+      ],
+      [
+        200,
+        52
+      ],
+      [
+        200,
+        48
+      ],
+      [
+        200,
+        44
+      ],
+      [
+        200,
+        40
+      ],
+      [
+        196,
+        40
+      ],
+      [
+        192,
+        40
+      ],
+      [
+        188,
+        40
+      ],
+      [
+        184,
+        40
+      ],
+      [
+        180,
+        40
+      ],
+      [
+        176,
+        40
+      ],
+      [
+        172,
+        40
+      ],
+      [
+        168,
+        40
+      ],
+      [
+        164,
+        40
+      ],
+      [
+        160,
+        40
+      ],
+      [
+        156,
+        40
+      ],
+      [
+        152,
+        40
+      ],
+      [
+        148,
+        40
+      ],
+      [
+        144,
+        40
+      ],
+      [
+        140,
+        40
+      ],
+      [
+        136,
+        40
+      ],
+      [
+        136,
+        44
+      ],
+      [
+        136,
+        48
+      ],
+      [
+        136,
+        52
+      ],
+      [
+        136,
+        56
+      ],
+      [
+        136,
+        60
+      ],
+      [
+        136,
+        64
+      ],
+      [
+        136,
+        68
+      ],
+      [
+        136,
+        72
+      ],
+      [
+        136,
+        76
+      ],
+      [
+        136,
+        80
+      ],
+      [
+        136,
+        84
+      ],
+      [
+        136,
+        88
+      ],
+      [
+        140,
+        88
+      ],
+      [
+        144,
+        88
+      ],
+      [
+        148,
+        88
+      ],
+      [
+        152,
+        88
+      ]
+    ],
+    "scored_frames": [
+      0,
+      59
+    ],
+    "t_revisit": 56,
+    "cam_start": [
+      136,
+      88
+    ],
+    "cam_revisit": [
+      136,
+      88
+    ]
+  },
+  "seen": {
+    "original": {
+      "switch_ms": 219.60062999278307,
+      "walk_fps": 10.973084794081666,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 27.424075821653634,
+      "revisit_psnr_db": 28.78503850445616,
+      "gt_psnr_db": 36.407708917114896
+    },
+    "medieval_stone": {
+      "switch_ms": 158.0642880871892,
+      "walk_fps": 10.982447151170401,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 26.962406250741925,
+      "revisit_psnr_db": 28.48955577443852,
+      "gt_psnr_db": 29.559622297997883
+    },
+    "edo_sakura": {
+      "switch_ms": 219.14368402212858,
+      "walk_fps": 10.639242367063213,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 26.611595222757213,
+      "revisit_psnr_db": 27.35185735938632,
+      "gt_psnr_db": 28.193897922484126
+    },
+    "cyberpunk_neon": {
+      "switch_ms": 165.15506524592638,
+      "walk_fps": 11.224181182437274,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 28.082500345938122,
+      "revisit_psnr_db": 30.80252693783487,
+      "gt_psnr_db": 29.39242744499808
+    },
+    "roman_marble": {
+      "switch_ms": 155.38424998521805,
+      "walk_fps": 10.920293996681464,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 25.85408853237057,
+      "revisit_psnr_db": 27.284657358014318,
+      "gt_psnr_db": 28.087097213734268
+    },
+    "chinese_imperial": {
+      "switch_ms": 227.89723705500364,
+      "walk_fps": 9.19671728073302,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 26.809667457911736,
+      "revisit_psnr_db": 28.314819783254464,
+      "gt_psnr_db": 27.825773689078975
+    },
+    "mediterranean_coast": {
+      "switch_ms": 168.4566861949861,
+      "walk_fps": 9.458171954007415,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 26.134364896722634,
+      "revisit_psnr_db": 27.395039026886046,
+      "gt_psnr_db": 27.334256811684718
+    },
+    "volcanic_obsidian": {
+      "switch_ms": 172.52324102446437,
+      "walk_fps": 9.84842528522099,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 28.29068179642494,
+      "revisit_psnr_db": 31.033059568514307,
+      "gt_psnr_db": 31.066418868024233
+    }
+  },
+  "unseen": {
+    "unseen_winter_alpine": {
+      "switch_ms": 162.96411678195,
+      "walk_fps": 7.926260697407996,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 19.55030642999361,
+      "revisit_psnr_db": 19.05791241440283
+    },
+    "unseen_egypt_pyramid": {
+      "switch_ms": 167.07370895892382,
+      "walk_fps": 7.950894483576209,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 23.136066630038524,
+      "revisit_psnr_db": 15.942402059358686
+    },
+    "unseen_atlantis_coral": {
+      "switch_ms": 159.26887933164835,
+      "walk_fps": 7.532805746617336,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 23.37433245541841,
+      "revisit_psnr_db": 19.678296050448804
+    },
+    "unseen_comp_cyber_sakura": {
+      "switch_ms": 200.26889396831393,
+      "walk_fps": 6.9827774973364996,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 27.523727693174763,
+      "revisit_psnr_db": 27.842121836515563
+    },
+    "unseen_comp_medieval_lava": {
+      "switch_ms": 170.16972601413727,
+      "walk_fps": 6.89324300670115,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 24.62050871502461,
+      "revisit_psnr_db": 17.38720672517133
+    },
+    "unseen_comp_snowy_edo": {
+      "switch_ms": 165.84398224949837,
+      "walk_fps": 7.968635499145285,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 24.939822086491784,
+      "revisit_psnr_db": 22.138763660788644
+    },
+    "unseen_comp_underwater_roman": {
+      "switch_ms": 154.3265781365335,
+      "walk_fps": 6.935978634174551,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 24.4122558882744,
+      "revisit_psnr_db": 21.745497268433756
+    },
+    "unseen_comp_steampunk_crystal": {
+      "switch_ms": 167.54753096029162,
+      "walk_fps": 7.390642769006989,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 24.204293282760034,
+      "revisit_psnr_db": 18.38063949884582
+    },
+    "unseen_comp_desert_pagoda": {
+      "switch_ms": 230.09252408519387,
+      "walk_fps": 6.665701561164742,
+      "walk_peak_vram_gb": 2.272971776,
+      "peak_vram_gb": 2.272971776,
+      "warped_temporal_psnr_db": 25.309149567704864,
+      "revisit_psnr_db": 24.94902240124864
+    }
+  }
+}

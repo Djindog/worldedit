@@ -1,0 +1,110 @@
+[
+  {
+    "step": 39000,
+    "loss": 0.10092439502477646,
+    "seen_psnr_db": {
+      "original cfg=1.0": 41.96237879308939,
+      "original cfg=1.8": 39.12615622799042,
+      "medieval_stone cfg=1.0": 33.19608992639539,
+      "medieval_stone cfg=1.8": 32.97015139538244,
+      "edo_sakura cfg=1.0": 27.035355002561218,
+      "edo_sakura cfg=1.8": 27.03126313056876,
+      "cyberpunk_neon cfg=1.0": 33.844864271886166,
+      "cyberpunk_neon cfg=1.8": 33.34304648348311
+    },
+    "mean_seen_psnr_db": 33.56366315391961,
+    "unseen": {
+      "unseen_winter_alpine": {
+        "canonical_edge_cosine": 0.4980194866657257,
+        "camera_warped_rgb_mae": 0.06526284701134633
+      },
+      "unseen_egypt_pyramid": {
+        "canonical_edge_cosine": 0.49080437421798706,
+        "camera_warped_rgb_mae": 0.03615114693515988
+      },
+      "unseen_atlantis_coral": {
+        "canonical_edge_cosine": 0.4813193380832672,
+        "camera_warped_rgb_mae": 0.032563494166871515
+      },
+      "unseen_comp_cyber_sakura": {
+        "canonical_edge_cosine": 0.40292274951934814,
+        "camera_warped_rgb_mae": 0.01619985757216173
+      },
+      "unseen_comp_medieval_lava": {
+        "canonical_edge_cosine": 0.4483201205730438,
+        "camera_warped_rgb_mae": 0.03175154948594482
+      },
+      "unseen_comp_snowy_edo": {
+        "canonical_edge_cosine": 0.3872423768043518,
+        "camera_warped_rgb_mae": 0.02739686954358624
+      },
+      "unseen_comp_underwater_roman": {
+        "canonical_edge_cosine": 0.46412429213523865,
+        "camera_warped_rgb_mae": 0.043407436817063355
+      },
+      "unseen_comp_steampunk_crystal": {
+        "canonical_edge_cosine": 0.5061356425285339,
+        "camera_warped_rgb_mae": 0.0340885519280383
+      },
+      "unseen_comp_desert_pagoda": {
+        "canonical_edge_cosine": 0.4043261706829071,
+        "camera_warped_rgb_mae": 0.02567906933237897
+      }
+    },
+    "best_psnr_db": 33.56366315391961
+  },
+  {
+    "step": 41500,
+    "loss": 0.03243265673518181,
+    "seen_psnr_db": {
+      "original cfg=1.0": 42.00328235190848,
+      "original cfg=1.8": 39.12866775190183,
+      "medieval_stone cfg=1.0": 33.370825040412726,
+      "medieval_stone cfg=1.8": 33.14206473172979,
+      "edo_sakura cfg=1.0": 28.603781463465104,
+      "edo_sakura cfg=1.8": 28.464752853960942,
+      "cyberpunk_neon cfg=1.0": 34.03462466941681,
+      "cyberpunk_neon cfg=1.8": 33.50116910387861
+    },
+    "mean_seen_psnr_db": 34.03114599583428,
+    "unseen": {
+      "unseen_winter_alpine": {
+        "canonical_edge_cosine": 0.5120022892951965,
+        "camera_warped_rgb_mae": 0.08154140930393482
+      },
+      "unseen_egypt_pyramid": {
+        "canonical_edge_cosine": 0.5172181129455566,
+        "camera_warped_rgb_mae": 0.039158657524895404
+      },
+      "unseen_atlantis_coral": {
+        "canonical_edge_cosine": 0.514118492603302,
+        "camera_warped_rgb_mae": 0.03288795685509332
+      },
+      "unseen_comp_cyber_sakura": {
+        "canonical_edge_cosine": 0.40460869669914246,
+        "camera_warped_rgb_mae": 0.016714861693279206
+      },
+      "unseen_comp_medieval_lava": {
+        "canonical_edge_cosine": 0.4779757857322693,
+        "camera_warped_rgb_mae": 0.028440592250220515
+      },
+      "unseen_comp_snowy_edo": {
+        "canonical_edge_cosine": 0.3973328769207001,
+        "camera_warped_rgb_mae": 0.02977543948419154
+      },
+      "unseen_comp_underwater_roman": {
+        "canonical_edge_cosine": 0.4886268377304077,
+        "camera_warped_rgb_mae": 0.04444380240265969
+      },
+      "unseen_comp_steampunk_crystal": {
+        "canonical_edge_cosine": 0.5138648152351379,
+        "camera_warped_rgb_mae": 0.038801840449491004
+      },
+      "unseen_comp_desert_pagoda": {
+        "canonical_edge_cosine": 0.5052473545074463,
+        "camera_warped_rgb_mae": 0.034476415301094625
+      }
+    },
+    "best_psnr_db": 34.03114599583428
+  }
+]

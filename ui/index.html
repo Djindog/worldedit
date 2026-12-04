@@ -22,8 +22,9 @@
       display: flex; align-items: center; justify-content: space-between;
     }
     header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.2px; }
-    .hud-pills { display: flex; gap: 10px; font-size: 13px; }
-    .pill { background: #212838; border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; color: var(--text); }
+    .hud-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; font-size: 13px; }
+    #archVal { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+    .pill { white-space: nowrap; background: #212838; border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; color: var(--text); }
     .pill strong { color: var(--green); }
     main { display: grid; grid-template-columns: 1fr 390px; gap: 16px; padding: 16px 20px; flex: 1; }
     .viewport-card {
@@ -79,8 +80,8 @@
     <h1>CreativeGen — Editable World Model (WorldEdit)</h1>
     <div class="hud-pills">
       <div class="pill">FPS: <strong id="fpsVal">--</strong> (<span id="msVal">--</span> ms)</div>
-      <div class="pill">Edit-memory pose: <strong id="poseVal">0, 0</strong></div>
-      <div class="pill">Arch: <strong id="archVal">original</strong></div>
+      <div class="pill">Camera pose: <strong id="poseVal">0, 0</strong></div>
+      <div class="pill">Arch: <strong id="archVal" title="original">original</strong></div>
       <div class="pill">Style: <strong id="styleVal">16-bit Pixel Art</strong></div>
       <div class="pill">Memory: <strong id="memVal">ON</strong> (<span id="memModeVal">soft_worldmem</span>)</div>
     </div>
@@ -144,12 +145,14 @@
           <span class="chip" onclick="runArch('medieval_stone')">Medieval Stone</span>
           <span class="chip" onclick="runArch('edo_sakura')">Edo Sakura</span>
           <span class="chip" onclick="runArch('cyberpunk_neon')">Cyberpunk Neon</span>
-          <span class="chip" onclick="runArch('roman_marble')">Roman Marble</span>
           <span class="chip" onclick="runArch('chinese_imperial')">Chinese Imperial</span>
-          <span class="chip" onclick="runArch('mediterranean_coast')">Mediterranean Coast</span>
-          <span class="chip" onclick="runArch('volcanic_obsidian')">Volcanic Obsidian</span>
-          <span class="chip" onclick="runArch('steampunk copper crystal dome')">Steampunk Crystal [Unseen]</span>
-          <span class="chip" onclick="runArch('medieval stone castle with volcanic magma rivers')">Medieval Lava [Unseen]</span>
+          <span class="chip" onclick="runArch('roman_marble')">Roman Marble</span>
+          <span class="chip" onclick="runArch('snowy winter alpine mountain village with cozy wooden log cabins, snow-laden pine roofs, warm glowing lantern windows, and icy cobblestone paths, 16-bit SNES RPG top-down pixel art')">Winter Alpine</span>
+          <span class="chip" onclick="runArch('ancient Egyptian desert sandstone pyramid town with golden obelisks, palm trees, sandy plazas, and sunlit turquoise oasis, 16-bit SNES RPG top-down pixel art')">Egypt Pyramid</span>
+          <span class="chip" onclick="runArch('underwater Atlantis coral palace city with pearlescent sea-shell domes, glowing bioluminescent kelp gardens, and sunken marble walkways, 16-bit SNES RPG top-down pixel art')">Atlantis Coral</span>
+          <span class="chip" onclick="runArch('snowy winter Edo Japanese town with dark curved tile roofs frosted in white snow, pale icy garden paths, green pine lawns, and pink cherry blossom trees, 16-bit SNES RPG top-down pixel art')">Snowy Edo [Comp]</span>
+          <span class="chip" onclick="runArch('underwater sunken Roman marble villas with ivory colonnades, turquoise sea-floor lanes, glowing kelp gardens, and coral arches, 16-bit SNES RPG top-down pixel art')">Underwater Roman [Comp]</span>
+          <span class="chip" onclick="runArch('medieval European stone castle fortress surrounded by glowing orange volcanic lava rivers, dark basalt bridges, and ember-lit watchtowers, 16-bit SNES RPG top-down pixel art')">Medieval Lava [Comp]</span>
         </div>
         <div class="row">
           <input id="archPrompt" type="text" placeholder="Any custom architecture prompt (EN/KO, e.g. 사막 피라미드)..." style="flex:1; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:6px 8px; font-size:12px;" />
@@ -264,6 +267,12 @@
       if (lastFrameImg.src) drawFrame(lastFrameImg.src);
     }
 
+    function setArchitectureLabel(prompt) {
+      const archVal = document.getElementById('archVal');
+      archVal.textContent = prompt;
+      archVal.title = prompt;
+    }
+
     function applyStepPayload(d) {
       inFlight = false;
       isStyledMode = !!d.active_style;
@@ -272,7 +281,7 @@
       document.getElementById('fpsVal').textContent = d.fps;
       document.getElementById('msVal').textContent = d.latency_ms;
       document.getElementById('poseVal').textContent = d.cam_pos.join(', ');
-      if (d.active_arch) document.getElementById('archVal').textContent = d.active_arch;
+      if (d.active_arch) setArchitectureLabel(d.active_arch);
       document.getElementById('styleVal').textContent = d.active_style || '16-bit Pixel Art';
       canvas.className = d.active_style ? 'styled' : '';
     }
@@ -362,10 +371,10 @@
         }).then(r => r.json());
         isStyledMode = false;
         document.getElementById('memModeBtn').hidden = res.strategy_c;
-        document.getElementById('memModeVal').textContent = res.strategy_c ? 'local edit recall' : res.memory_mode;
+        document.getElementById('memModeVal').textContent = res.strategy_c ? res.stage1_mode : res.memory_mode;
         drawFrame(res.frame);
         if (showCanon) canonImg.src = res.canon_frame;
-        document.getElementById('archVal').textContent = res.active_arch || 'original';
+        setArchitectureLabel(res.active_arch || 'original');
         document.getElementById('styleVal').textContent = '16-bit Pixel Art';
         canvas.className = '';
         document.getElementById('fpsVal').textContent = res.fps;
@@ -396,7 +405,7 @@
         isStyledMode = !!res.active_style;
         drawFrame(res.frame);
         if (showCanon && res.canon_frame) canonImg.src = res.canon_frame;
-        document.getElementById('archVal').textContent = res.active_arch || 'original';
+        setArchitectureLabel(res.active_arch || 'original');
         document.getElementById('styleVal').textContent = res.active_style || '16-bit Pixel Art';
         log(`Architecture active: ${res.active_arch} in ${(res.switch_sec * 1000).toFixed(0)} ms!`);
       } catch (err) { log(`Arch switch failed: ${err}`); }

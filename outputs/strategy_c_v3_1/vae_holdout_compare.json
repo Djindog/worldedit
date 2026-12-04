@@ -1,0 +1,55 @@
+{
+  "theme_indices_per_theme": [
+    7,
+    22,
+    37,
+    52
+  ],
+  "theme_val_count": 96,
+  "town_val_count": 64,
+  "town_split": "last 64 manifest records",
+  "town_counts": {
+    "taba_town.tmx": 64
+  },
+  "unsampled_theme_val_indices": [
+    22,
+    52,
+    67,
+    97,
+    127,
+    187,
+    217,
+    232,
+    277,
+    352,
+    412,
+    532,
+    712,
+    727,
+    742,
+    817,
+    832,
+    862,
+    877,
+    937,
+    982,
+    1072,
+    1252,
+    1297,
+    1327,
+    1357
+  ],
+  "theme_split_note": "Unsampled validation frames reconstructed from the v3.1 tuning seed, step count and sampler.",
+  "decoders": {
+    "decoder_strategy_c_fp16.pt": {
+      "val_psnr_24themes": 28.844788819393017,
+      "val_psnr_9town_ood": 30.6102490035779,
+      "val_psnr_unsampled_theme_subset": 29.5125423212587
+    },
+    "decoder_strategy_c_v3_1_fp16.pt": {
+      "val_psnr_24themes": 29.610120200663697,
+      "val_psnr_9town_ood": 29.800517935635916,
+      "val_psnr_unsampled_theme_subset": 30.11297031759833
+    }
+  }
+}
