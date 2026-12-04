@@ -1,152 +1,85 @@
-# CreativeGen — Editable World Model (`WorldEdit v2`)
+# CreativeGen — Editable World Model
 
-An interactive, persistent, object-editable, **architecturally transformable**, and globally restylable **SD2-based generative world model** spanning a **4× expanded 3-zone seamless world** (`Paper Town → Route 1 → Cotton Town`, `40×80` tiles), built for **KAIST AIC313/CS378 CreativeGen Challenge (Fall 2026)**.
+**WorldEdit v3.4 · Strategy C Dual-Stream Zero-Odometry · Waves 1–5**
 
-> See [MILESTONES_AND_DECISIONS.md](MILESTONES_AND_DECISIONS.md) for the complete engineering decision log, benchmarks, and milestone progression (M0–M12).
+Walk through Paper Town, change the architecture with a prompt, replace a shop with a pumpkin, then walk away and return to the edit. Two independent controls choose what is built and how its surface is rendered. The live engine starts only from Gaussian noise with empty spatial memory and uses **zero Tuxemon simulator assets at inference**. Offline training and evaluation use rendered references.
 
----
+![Architecture and surface-medium combinations with Winter Alpine and Chinese Imperial pumpkin edit-and-return sequences](docs/showcase/hero3_unified_4axis_showcase.jpg)
 
-## Core Capabilities & Recorded Results (Single A100-20C 20 GB GPU)
+## How a frame becomes an editable world
 
-1. **4× Expanded 3-Zone Seamless World & WorldMem Cross-Attention (`WorldEdit v2`):**
-   21-channel SD2 Rectified Flow world model upgraded with **WorldMem-2D State-Aware Cross-Attention** (`288` pose-indexed memory tokens over `K=3` retrieved memory units + `Soft WorldMem` 3×3 feathered boundary guidance), **OpenCLIP `ThemeConditioner`** (`2` tokens), and 4-theme `LatentOdometryNet`. Sessions start purely from Gaussian noise with empty memory (`ZERO` Tuxemon frames/maps at inference), walking seamlessly across all 3 zones at **`20.8–21.1 FPS`** (`16.80 GB` peak VRAM).
-2. **2-Knob Disentangled World Redesign (Structure vs. Surface Texture):**
-   - **Knob 1 — World Architecture (`ACTION_SWITCH_THEME`, `~70 ms`):** Generatively transforms actual building geometry, roofs, turrets, pagodas, skyscrapers, and roads directly inside the SD2 latent world model (`Original Modern ↔ Medieval Castle Kingdom ↔ Ancient Edo Town ↔ Cyberpunk Megacity`, `41.70 dB` 4-step cross-theme PSNR, **600× faster** than decoder-only restyling). Supports natural-language English & Korean prompts.
-   - **Knob 2 — Surface Texture / Medium (`HD 768×512`, `~20 FPS`):** Structure-locked SDXL PnP teacher views + VGG16 perceptual/Gram adaptation of the base SD2 VAE decoder with a `768×512` HD head, orthogonally composable on top of *any* Knob 1 architecture (`4 × 3 = 12` disentangled combinations verified in `outputs/ablations/ablation2_2knob_4x3_disentanglement_matrix.png`).
-3. **Persistent Object Editing (`~6.9 s` warm, `29.92 dB` revisit persistence):**
-   Dual Point/Box SAM (or GroundingDINO) localization + Best-of-2 `1024px` team-trained SDXL Orthogonal Pixel-Art LoRA + `Soft WorldMem` persistence across long off-screen exploration loops (`21.1 FPS`, smooth border harmonization).
+1. **Canonical movement.** `WorldModel_v1_ZeroOdom` advances the SD2 latent with three rectified-flow steps. In `ncc_no_odom` mode, a protected probe and latent normalized cross-correlation (NCC) estimate camera and player displacement. The engine retrieves and writes spatial memory at the estimated pose without loading a learned odometry checkpoint.
+2. **Knob 1 · Architecture.** The v3.4 PixelTranslator conditions on 77 SD2 OpenCLIP text tokens. A four-step semantic world switch changes the buildings, and two-step recurrent translation carries that architecture through the walk. Movement history stays in the canonical stream.
+3. **Phase 2 · Local object edit.** Select an object with a box or text. On the active architecture, `edit_object` localizes the foreground and runs Best-of-2, 1024px SDXL Orthogonal-LoRA RePaint. Architecture-aware pins store the edit at its world position and restore it when the region comes back into view.
+4. **Knob 2 · Surface medium.** `GlobalWorldRestyler` renders the chosen architecture and visible edits through an adapted decoder at 768×512. The same scene can be explored in pixel art, watercolor or clay.
 
-**Key Recorded Benchmarks:**
-- **Canonical Exploration (`384×256`):** `20.8–21.1 FPS` (`~47–48 ms/step`) across all 4 architectures & 3 zones
-- **HD Restyled Exploration (`768×512`):** `19.4–20.4 FPS` (`~49–51 ms/step`)
-- **Knob 1 Architecture Transform:** **`0.070–0.074 s`** (4-step Rectified Flow `ACTION_SWITCH_THEME`)
-- **Phase 2 Object Edit (Warm):** **`6.86–6.89 s`**, revisit edit-box PSNR **`29.92 dB`** (`Soft WorldMem` vs. `8.70 dB` Conv-UNet Cross-Attn only)
-- **Knob 2 HD Style Switch (Warm):** **`20.99–22.82 s`** (cached per `arch::style`, `0.0 s` reuse/reset)
-- **Peak GPU VRAM (Full Engine):** **`16.80–16.85 GB`** on a single `20 GB` A100-20C
+Wave 1 established the dual stream and tested zero-odometry tracking. Wave 2 made NCC the default and improved edit recall. Wave 3 retained three movement steps and shortened translated walks to two steps. Wave 4 promoted the Stage 1 EMA and translator v3.4 and added architecture-aware pinning. Wave 5 measured the engine and UI encoder, challenged movement on six new routes, and tested the cost of faster edits. [MILESTONES_AND_DECISIONS.md](MILESTONES_AND_DECISIONS.md) · [REPORT_EVIDENCE_AND_DECISIONS.md](REPORT_EVIDENCE_AND_DECISIONS.md)
 
----
+## Recorded benchmarks
 
-## Project Structure
+| Evaluation | Result | Run record |
+|---|---|---|
+| Stage 1 · held-out episodes 92–95 | The step-3,750 EMA in `ncc_no_odom` mode averaged **34.16 dB** RGB PSNR across four episodes. It recovered **240/240 (100%)** camera shifts and **10/10 (100%)** collisions. | [outputs/wave4/stage1_ncc_mem_w4_eval.json](outputs/wave4/stage1_ncc_mem_w4_eval.json) |
+| Wave 5 · 720-step adversarial OOD stress | Six 120-action routes pooled to **13.79 dB**, with **500/720 (69.44%)** camera shifts, **37/53 (69.81%)** collisions and **89/174 (51.15%)** border moves correct. `long_random_explore` reached **31.82 dB**, 120/120 camera, 8/8 collisions and 44/44 border. The other five routes exposed downward-scroll stalls and border-zone `player_vx/vy` drift at corners and obstacles. | [outputs/wave5/stage1_ood_720step_metrics.json](outputs/wave5/stage1_ood_720step_metrics.json) |
+| Semantic translator v3.4 · five shards, 2,064 leak-audited pairs | At step 45,000, mean seen validation PSNR was **34.355 dB**. Edo Sakura scored **29.68 dB** at CFG 1.0. Mean unseen canonical edge cosine was **0.512** (0.5124 to four decimals). | [outputs/strategy_c_v3_4/translator_train_log.json](outputs/strategy_c_v3_4/translator_train_log.json) · [Shard audit](scripts/generate_strategy_c_shard4_biomes.py) |
+| Phase 2 · architecture-aware edit pinning | Mean edit-box revisit PSNR was **35.70 dB** across seven cases. **7/7** returned to origin and **7/7** had the edit offscreen throughout steps 20–28. Across five same-architecture cases, border-harmony MAE fell **61.9%** (54.20 → 20.64). | [outputs/wave4/arch_edit_harmony_metrics.json](outputs/wave4/arch_edit_harmony_metrics.json) |
+| Wave 5 · engine throughput and live UI encoding | Over 50 warm steps per theme, original reached **19.23 FPS** (+7.54%), `edo_sakura` **14.60 FPS** (+2.16%) and `winter_alpine` **13.45 FPS** (+1.77%). Both 30-frame parity replays matched bit for bit before JPEG (`max_abs_diff = 0`). On original frames, UI 4:4:4 Q96 JPEG averaged **43.41 dB** (+10.45 dB vs 4:2:0 Q94). | [outputs/wave5/latency_profile_w5.json](outputs/wave5/latency_profile_w5.json) |
+| Wave 5 · Phase 2 edit-speed Pareto | The **(20, 2)** default averaged **7.31 s**, 0.2945 CLIP target similarity, 0.8100 horizontal/vertical edge ratio and 38.48 dB revisit PSNR. One candidate took 4.43–4.57 s but lost pumpkin structure on `winter_alpine` and `edo_sakura`. Optional **(14, 2)** took **5.83 s** (−20.3% time), with 0.2874 CLIP and 39.19 dB revisit. Select it with `num_steps=14, num_candidates=2` on `WorldEditEngine.edit_object`. | [outputs/wave5/edit_speed_ablation_metrics.json](outputs/wave5/edit_speed_ablation_metrics.json) |
+
+The OOD benchmark seeds each offline rollout with three reference frames and scores the next 120. Its PSNR pools RGB squared error across frames. The throughput benchmark times host-visible engine steps on a GRID A100D-20C and measures JPEG encoding separately.
+
+![Stage 1 odometry ablation on held-out Paper Town trajectories](docs/showcase/hero1_odometry_ablation_q1.jpg)
+
+![Matched town-center views showing translator evolution from v3 through v3.4](docs/showcase/hero2_iterative_evolution_v3_to_v3_4.jpg)
+
+## Project structure
 
 ```text
-worldedit/
-├── spec.md                              # Project specification
-├── MILESTONES_AND_DECISIONS.md          # Single readable engineering & milestone log
-├── README.md                            # Setup & reproduction guide
-├── REPRODUCIBILITY.md                   # Complete newcomer reproducibility guide
-├── requirements.txt                     # Pinned direct dependencies (CUDA 12.4)
-├── RELEASES.md                          # Checkpoint packaging and installation
-├── src/
-│   ├── paths.py                         # Portable project/model locations
-│   ├── tuxemon_sim.py                   # Offline Paper Town TMX renderer (training data ONLY)
-│   ├── spatial_memory.py                # Self-generated 2D Spatial Memory Bank (WorldMem)
-│   ├── odometry.py                      # Engine-free learned camera/player/collision predictor
-│   ├── world_model.py                   # 21-ch SD2 Rectified Flow World Model
-│   ├── object_editor.py                 # Phase 2 Box+SAM / NL localizer + 1024px Ortho-LoRA RePaint editor
-│   ├── global_restyler.py               # Phase 3 Framework A: VGG+Gram Style-Adapted Base SD2 VAE Decoder
-│   └── world_engine.py                  # Unified engine-free inference pipeline (Phases 1-3)
-├── scripts/
-│   ├── checkpoints.py                   # Build / verify / install Release assets
-│   ├── download_pretrained.py           # Fetch pinned SD2 and SDXL components
-│   ├── collect_data.py                  # Collect 48k frames (clean + synthetic edit) -> fp16 latents
-│   ├── train_vae_decoder.py             # Fine-tune SD2 VAE decoder for sharp pixel art
-│   ├── finetune_vae_multitown.py         # Upgrade decoder on Paper Town + 9 towns
-│   ├── train_odometry.py                # Train LatentOdometryNet
-│   ├── train_world_model.py             # Train Phase 1+2 SD2 Rectified Flow World Model
-│   ├── build_tuxemon_multitown_dataset.py # Render 9 official Tuxemon CC BY-SA 4.0 towns (544 crops)
-│   ├── train_sdxl_ortho_lora.py         # Train team SDXL Orthogonal Pixel-Art LoRA (rank 16, 1024px)
-│   └── run_demo_and_eval.py             # Reproducible end-to-end demo, ablation & video script
-└── ui/
-    ├── server.py                        # FastAPI + WebSocket real-time server
-    └── index.html                       # Live WASD/Arrow + Box+SAM Edit + Global Restyle web console
+src/
+  world_model.py                       SD2 rectified-flow world model
+  latent_ncc.py                        Camera and player displacement estimates
+  spatial_memory.py                    Canonical memory and architecture-specific edit pins
+  pixel_translator.py                  Recurrent text-conditioned architecture translator
+  object_editor.py                     Localization, RePaint and candidate ranking
+  global_restyler.py                   HD surface-medium decoder adaptation
+  world_engine.py                      Noise start, walking, translation and edit recall
+ui/
+  server.py                            FastAPI HTTP and WebSocket endpoints
+  index.html                           Interactive walk, edit and style controls
+scripts/
+  train_stage1_ncc_mem_w4.py           Stage 1 EMA continuation and promotion gate
+  eval_wave4_arch_edit_harmony.py      Seven edit-and-return cases
+  eval_wave5_latency_profile.py        Before/after timing, RGB parity and JPEG quality
+  eval_wave5_stage1_ood_stress.py      Six offline 120-step trajectories
+  eval_wave5_edit_speed_ablation.py    Edit steps and candidate-count sweep
+tests/                                 Regression tests for memory, pins, caching and releases
 ```
 
----
+## Setup, evaluation and live UI
 
-## Reproduction Steps
-
-The existing experiments used Linux, Python 3.10, and PyTorch 2.6.0 with CUDA 12.4.
-Create a project-local environment and install the pinned direct dependencies:
+From the repository root on Linux with Python 3.10 and CUDA 12.4, install the dependencies and fetch the pinned SD2/SDXL snapshots.
 
 ```bash
 python3.10 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python -m pip install pytest
 python scripts/download_pretrained.py
 ```
 
-Download and install the team checkpoints from GitHub Releases as described in
-[RELEASES.md](RELEASES.md), or train them with the commands below. The pretrained
-model download uses the pinned SD2/SDXL revisions from the existing environment.
-`HF_HOME` / `HF_HUB_CACHE` control the Hugging Face cache. To use already downloaded
-snapshots elsewhere, export `WORLDEDIT_SD2_SNAPSHOT` and
-`WORLDEDIT_SDXL_SNAPSHOT` as absolute directory paths.
+Install the team checkpoint bundles following the release guide. For the v3.4 pipeline, supply the promoted Stage 1 weights at `checkpoints/world_model/world_model_papertown_ncc_mem.pt` and the step-45,000 translator at `checkpoints/pixel_translator_v3_1/translator_best.pt`. The promoted translator reuses the earlier checkpoint directory. The recorded runs used the Strategy C pixel-art decoder and the team SDXL Orthogonal LoRA. [RELEASES.md](RELEASES.md) · [REPRODUCIBILITY.md](REPRODUCIBILITY.md)
 
-SAM, GroundingDINO, CLIPSeg, and VGG16 weights are fetched by their libraries on
-first use and cached separately. The UI requires a CUDA GPU; the recorded
-experiments used a 20 GB A100 partition. For the complete step-by-step setup,
-from-scratch training, expected benchmarks, and troubleshooting guide, see
-[REPRODUCIBILITY.md](REPRODUCIBILITY.md).
+Run the unit suite with `python -m pytest -q`. To reproduce the offline OOD and edit-speed evaluations on a configured machine with the Paper Town data and weights, run:
 
-### 1. Offline Data Collection (Training Only)
 ```bash
-python -u scripts/collect_data.py
-python -u scripts/build_tuxemon_multitown_dataset.py
+python scripts/eval_wave5_stage1_ood_stress.py
+python scripts/eval_wave5_edit_speed_ablation.py
 ```
 
-### 2. Train Models (Single 20 GB A100 GPU)
-```bash
-# 2a. Fine-tune SD2 VAE Decoder (pixel-art sharpness, ~4.5 min)
-python -u scripts/train_vae_decoder.py
+To launch the live UI, run:
 
-# 2a (continued). Upgrade the decoder using the multi-town dataset
-python -u scripts/finetune_vae_multitown.py
-
-# 2b. Train engine-free Odometry & Collision Net (~20s)
-python -u scripts/train_odometry.py
-
-# 2c. Train Phase 1+2 SD2 Rectified Flow World Model (~38 min)
-python -u scripts/train_world_model.py
-
-# 2d. Train Phase 2 SDXL Orthogonal Pixel-Art LoRA (~14 min, 11.2 GB VRAM)
-python -u scripts/train_sdxl_ortho_lora.py
-```
-
-### 3. Run Interactive Live UI
 ```bash
 python ui/server.py --host 0.0.0.0 --port 7860 --steps 3
 ```
-Open `http://localhost:7860` in your browser to explore with **WASD / Arrow keys**, drag a bounding box (or type NL) to edit objects, and switch global visual styles live (the latest saved HD run recorded 20.4 FPS).
 
-### 4. Reproduce Showcase Videos, Phase 4/5 Ablations & Metrics
-```bash
-# Phase 1-3 classic demo + WorldMem ON/OFF ablation
-python -u scripts/run_demo_and_eval.py
-
-# Phase 4: 352-step 3-zone continuous journey (Paper Town -> Route 1 -> Cotton Town)
-python -u scripts/verify_expanded_4x_world.py
-
-# Phase 5 (WorldEdit v2): Ablations 1-3 (Decoder-only vs Generative Arch, 4x3 2-Knob Matrix,
-# and 3-Way Memory Comparison)
-python -u scripts/run_phase5_ablations.py
-python -u scripts/verify_ablation3_3way.py
-
-# Open-Vocabulary Prior-to-World Distillation & Option 1 vs Option 2 Ablation
-python -u scripts/eval_option2_tt_lora.py
-python -u scripts/train_option1_controlnet.py
-python -u scripts/eval_option1_controlnet.py
-python -u scripts/compare_option1_vs_option2.py
-```
-Outputs saved to `outputs/demo/`, `outputs/verify_4x_world/`, `outputs/ablations/`, and `outputs/open_vocab_eval/`.
-
----
-
-## CreativeGen Rule Compliance & Attributions
-
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the retained upstream
-notices and the distinction between source, asset, and checkpoint terms.
-
-- **Allowed Pretrained Generative Checkpoints:** `Manojb/stable-diffusion-2-base` and `stabilityai/stable-diffusion-xl-base-1.0` (CreativeML Open RAIL++-M). All fine-tuning (Pixel-Art VAE decoder, World Model UNet, SDXL Orthogonal LoRA, test-time Style VAE decoders) and `LatentOdometryNet` are trained directly by our team. Zero external LoRA, ControlNet, IP-Adapter, LCM/Turbo, or learned upscaler weights are used.
-- **Allowed Non-Generative Perception / Loss Models:** `IDEA-Research/grounding-dino-tiny`, `facebook/sam-vit-base`, `CIDAS/clipseg-rd64-refined`, and `torchvision.models.vgg16` (ImageNet perceptual/Gram feature loss; zero commercial LLM/VLM APIs).
-- **Offline Training Data (Never Used at Inference):** Tuxemon (`https://github.com/Tuxemon/Tuxemon`, commit `4e63c45b436d372daae9f802bb5efa44232fe151`), Code: GNU GPL v3, Graphics: CC BY-SA 4.0 (9 official overworld towns; see `data/tuxemon_assets/ATTRIBUTIONS.md` and `data/tuxemon_assets/source_meta.json`).
-- **References:** GameNGen (ICLR 2025), WorldMem (NeurIPS 2025), RePaint (CVPR 2022), SDEdit (ICLR 2022), Blended Latent Diffusion (TOG 2023), LoRA (ICLR 2022), Perceptual Losses for Real-Time Style Transfer (ECCV 2016).
+Open `http://localhost:7860`. Walk with WASD or the arrow keys, choose an architecture and surface medium independently, and select a region to edit. Source, training-asset and checkpoint attributions are collected in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

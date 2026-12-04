@@ -1,0 +1,1813 @@
+{
+  "checkpoint": "checkpoints/world_model/world_model_papertown_ncc_mem.pt",
+  "checkpoint_sha256": "9c763f9b946ea97c5b726dcdeb997b7189ba6abe5ebb842928838f77a3b4c5e6",
+  "reference_step": 3750,
+  "reference_heldout_rgb_psnr_db": 34.16279350123915,
+  "seed_frames": [
+    0,
+    1,
+    2
+  ],
+  "seed_actions": [
+    0,
+    0
+  ],
+  "scored_times": [
+    3,
+    122
+  ],
+  "seed_pose": "Centered at sprite latent (22, 10), facing down, idle",
+  "delta_order": [
+    "cam_x",
+    "cam_y",
+    "x",
+    "y"
+  ],
+  "delta_unit": "4 native pixels",
+  "rollout_seed": 42,
+  "exploration_seed": 5206,
+  "inference": {
+    "use_memory": true,
+    "probe_steps": 1,
+    "eps": 0.01,
+    "protect": true
+  },
+  "generation_steps": 3,
+  "shift_cls": 5,
+  "encoder": "frozen SD2, fp16 posterior mode * scaling_factor",
+  "decoder": "decoder_fp16_papertown_only.pt",
+  "scaling_factor": 0.18215,
+  "duplicate_check": "Distinct 120-action tapes, absent from every contiguous window of Paper Town episodes 0..159",
+  "psnr": "255 peak, pooled uint8 RGB squared error across selected frames",
+  "revisit": "Exact GT pose observed at any earlier frame, including seeds and collisions",
+  "per_trajectory": {
+    "wall_ram_sequence": {
+      "camera_total": 120,
+      "camera_correct": 86,
+      "collision_total": 24,
+      "collision_correct": 15,
+      "border_move_total": 14,
+      "border_move_correct": 4,
+      "rgb_squared_error": 58360529313,
+      "rgb_samples": 35389440,
+      "revisit_steps": 57,
+      "revisit_rgb_squared_error": 48819274161,
+      "revisit_rgb_samples": 16809984,
+      "mismatch_total": 37,
+      "camera_accuracy": 0.7166666666666667,
+      "collision_accuracy": 0.625,
+      "border_move_accuracy": 0.2857142857142857,
+      "rgb_psnr_db": 15.958348291508639,
+      "revisit_rgb_psnr_db": 13.500563428475377,
+      "first_mismatches": [
+        {
+          "t": 53,
+          "action": 4,
+          "gt": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "collided": true
+        },
+        {
+          "t": 57,
+          "action": 3,
+          "gt": [
+            0,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 68,
+          "action": 4,
+          "gt": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "pred": [
+            1,
+            0,
+            1,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 79,
+          "action": 3,
+          "gt": [
+            0,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            -1,
+            0,
+            -1,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 80,
+          "action": 3,
+          "gt": [
+            0,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 81,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 82,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 83,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 84,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 85,
+          "action": 4,
+          "gt": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "pred": [
+            1,
+            0,
+            1,
+            0
+          ],
+          "collided": true
+        }
+      ],
+      "initial_pose": [
+        104,
+        168,
+        192,
+        224
+      ],
+      "action_sha256": "f6a4f5c08c5dbbf37c6399b9c0ffaf5b88d8ab0d3c860e58505e495ee99463ec",
+      "scored_actions": [
+        2,
+        2,
+        2,
+        2,
+        1,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        4,
+        4,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        2,
+        1,
+        2,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4,
+        3,
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        2,
+        1,
+        2,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "border_corners_loop": {
+      "camera_total": 120,
+      "camera_correct": 45,
+      "collision_total": 3,
+      "collision_correct": 3,
+      "border_move_total": 52,
+      "border_move_correct": 19,
+      "rgb_squared_error": 147339116301,
+      "rgb_samples": 35389440,
+      "mismatch_total": 94,
+      "revisit_steps": 24,
+      "revisit_rgb_squared_error": 19522417130,
+      "revisit_rgb_samples": 7077888,
+      "camera_accuracy": 0.375,
+      "collision_accuracy": 1.0,
+      "border_move_accuracy": 0.36538461538461536,
+      "rgb_psnr_db": 11.936359905652951,
+      "revisit_rgb_psnr_db": 13.724504589945962,
+      "first_mismatches": [
+        {
+          "t": 14,
+          "action": 1,
+          "gt": [
+            0,
+            0,
+            0,
+            -1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 26,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "collided": false
+        },
+        {
+          "t": 27,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "collided": false
+        },
+        {
+          "t": 28,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 29,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 30,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "collided": false
+        },
+        {
+          "t": 31,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "collided": false
+        },
+        {
+          "t": 32,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 33,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 34,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        }
+      ],
+      "initial_pose": [
+        8,
+        8,
+        96,
+        64
+      ],
+      "action_sha256": "2e84bf1387712b5de90ce5e7c7a8eda4ce39256ee0063d9898f34dacacd47cbb",
+      "scored_actions": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        1,
+        3,
+        2
+      ]
+    },
+    "double_figure_eight": {
+      "camera_total": 120,
+      "camera_correct": 69,
+      "collision_total": 2,
+      "collision_correct": 2,
+      "border_move_total": 4,
+      "border_move_correct": 3,
+      "rgb_squared_error": 100405029423,
+      "rgb_samples": 35389440,
+      "revisit_steps": 54,
+      "revisit_rgb_squared_error": 83453977697,
+      "revisit_rgb_samples": 15925248,
+      "mismatch_total": 52,
+      "camera_accuracy": 0.575,
+      "collision_accuracy": 1.0,
+      "border_move_accuracy": 0.75,
+      "rgb_psnr_db": 13.601985835658452,
+      "revisit_rgb_psnr_db": 10.937195236469977,
+      "first_mismatches": [
+        {
+          "t": 57,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 58,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 59,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 60,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 61,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 62,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 67,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 68,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 69,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 70,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        }
+      ],
+      "initial_pose": [
+        136,
+        24,
+        224,
+        80
+      ],
+      "action_sha256": "0cef18159acd254ade10966c66ce3ff97b43efc71a42a744dae13b95543ba8f7",
+      "scored_actions": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        4,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "zigzag_obstacles": {
+      "camera_total": 120,
+      "camera_correct": 103,
+      "collision_total": 11,
+      "collision_correct": 7,
+      "border_move_total": 32,
+      "border_move_correct": 9,
+      "rgb_squared_error": 148750418031,
+      "rgb_samples": 35389440,
+      "revisit_steps": 54,
+      "revisit_rgb_squared_error": 78519356707,
+      "revisit_rgb_samples": 15925248,
+      "mismatch_total": 40,
+      "camera_accuracy": 0.8583333333333333,
+      "collision_accuracy": 0.6363636363636364,
+      "border_move_accuracy": 0.28125,
+      "rgb_psnr_db": 11.894958564212079,
+      "revisit_rgb_psnr_db": 11.201898322330763,
+      "first_mismatches": [
+        {
+          "t": 22,
+          "action": 2,
+          "gt": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 23,
+          "action": 3,
+          "gt": [
+            -1,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 24,
+          "action": 3,
+          "gt": [
+            -1,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 26,
+          "action": 3,
+          "gt": [
+            -1,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 27,
+          "action": 3,
+          "gt": [
+            -1,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 29,
+          "action": 3,
+          "gt": [
+            -1,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            -1,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 30,
+          "action": 3,
+          "gt": [
+            -1,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 32,
+          "action": 3,
+          "gt": [
+            -1,
+            0,
+            -1,
+            0
+          ],
+          "pred": [
+            0,
+            0,
+            -1,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 34,
+          "action": 2,
+          "gt": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 37,
+          "action": 1,
+          "gt": [
+            0,
+            0,
+            0,
+            -1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        }
+      ],
+      "initial_pose": [
+        104,
+        24,
+        192,
+        80
+      ],
+      "action_sha256": "0168f395a183b48bd945167011569c30e728c78864b3b70e10d3191678596eea",
+      "scored_actions": [
+        1,
+        1,
+        3,
+        3,
+        1,
+        1,
+        4,
+        4,
+        1,
+        1,
+        3,
+        3,
+        1,
+        1,
+        4,
+        4,
+        1,
+        3,
+        3,
+        2,
+        3,
+        3,
+        1,
+        3,
+        3,
+        2,
+        3,
+        3,
+        1,
+        3,
+        3,
+        2,
+        3,
+        3,
+        1,
+        3,
+        3,
+        2,
+        3,
+        3,
+        1,
+        3,
+        3,
+        2,
+        3,
+        3,
+        1,
+        3,
+        3,
+        2,
+        3,
+        3,
+        1,
+        3,
+        3,
+        2,
+        3,
+        3,
+        2,
+        4,
+        4,
+        1,
+        4,
+        4,
+        2,
+        4,
+        4,
+        1,
+        4,
+        4,
+        2,
+        4,
+        4,
+        1,
+        4,
+        4,
+        2,
+        4,
+        4,
+        1,
+        4,
+        4,
+        2,
+        4,
+        4,
+        1,
+        4,
+        4,
+        2,
+        4,
+        4,
+        1,
+        4,
+        4,
+        2,
+        4,
+        4,
+        1,
+        4,
+        4,
+        2,
+        2,
+        4,
+        2,
+        2,
+        3,
+        2,
+        2,
+        4,
+        2,
+        2,
+        3,
+        2,
+        2,
+        4,
+        2,
+        2,
+        3,
+        2,
+        4
+      ]
+    },
+    "pond_fence_gauntlet": {
+      "camera_total": 120,
+      "camera_correct": 77,
+      "collision_total": 5,
+      "collision_correct": 2,
+      "border_move_total": 28,
+      "border_move_correct": 10,
+      "rgb_squared_error": 120389857634,
+      "rgb_samples": 35389440,
+      "mismatch_total": 53,
+      "revisit_steps": 43,
+      "revisit_rgb_squared_error": 53491329033,
+      "revisit_rgb_samples": 12681216,
+      "camera_accuracy": 0.6416666666666667,
+      "collision_accuracy": 0.4,
+      "border_move_accuracy": 0.35714285714285715,
+      "rgb_psnr_db": 12.81364150432011,
+      "revisit_rgb_psnr_db": 11.879578724387589,
+      "first_mismatches": [
+        {
+          "t": 27,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 28,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 29,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 30,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 31,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 32,
+          "action": 2,
+          "gt": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 33,
+          "action": 2,
+          "gt": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 34,
+          "action": 2,
+          "gt": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "pred": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": false
+        },
+        {
+          "t": 36,
+          "action": 1,
+          "gt": [
+            0,
+            0,
+            0,
+            -1
+          ],
+          "pred": [
+            0,
+            -1,
+            0,
+            -1
+          ],
+          "collided": false
+        },
+        {
+          "t": 37,
+          "action": 1,
+          "gt": [
+            0,
+            0,
+            0,
+            -1
+          ],
+          "pred": [
+            0,
+            -1,
+            0,
+            -1
+          ],
+          "collided": false
+        }
+      ],
+      "initial_pose": [
+        72,
+        168,
+        160,
+        224
+      ],
+      "action_sha256": "ec1a95118a461c89fe9f71f6cfaccca737ed81c70ee800dbdfb73eaeb3dd096b",
+      "scored_actions": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        1,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "long_random_explore": {
+      "camera_total": 120,
+      "camera_correct": 120,
+      "collision_total": 8,
+      "collision_correct": 8,
+      "border_move_total": 44,
+      "border_move_correct": 44,
+      "rgb_squared_error": 1512416798,
+      "rgb_samples": 35389440,
+      "revisit_steps": 29,
+      "revisit_rgb_squared_error": 294384014,
+      "revisit_rgb_samples": 8552448,
+      "mismatch_total": 0,
+      "camera_accuracy": 1.0,
+      "collision_accuracy": 1.0,
+      "border_move_accuracy": 1.0,
+      "rgb_psnr_db": 31.82282559007184,
+      "revisit_rgb_psnr_db": 32.76256580449116,
+      "first_mismatches": [],
+      "initial_pose": [
+        8,
+        88,
+        96,
+        144
+      ],
+      "action_sha256": "8e726fc6caa992e51b88f61088fd1b22ba323856b2413f95e3c67ccb0b4c8cc3",
+      "scored_actions": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        1,
+        1,
+        1,
+        1,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        4,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        1,
+        1,
+        1,
+        1,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        1,
+        1,
+        1,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4,
+        4,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        1,
+        1,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        1
+      ]
+    }
+  },
+  "pooled": {
+    "camera_total": 720,
+    "camera_correct": 500,
+    "collision_total": 53,
+    "collision_correct": 37,
+    "border_move_total": 174,
+    "border_move_correct": 89,
+    "rgb_squared_error": 576757367500,
+    "rgb_samples": 212336640,
+    "revisit_steps": 261,
+    "revisit_rgb_squared_error": 284100738742,
+    "revisit_rgb_samples": 76972032,
+    "mismatch_total": 276,
+    "camera_accuracy": 0.6944444444444444,
+    "collision_accuracy": 0.6981132075471698,
+    "border_move_accuracy": 0.5114942528735632,
+    "rgb_psnr_db": 13.791121507909006,
+    "revisit_rgb_psnr_db": 12.459409495927627
+  }
+}

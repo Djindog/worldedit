@@ -42,12 +42,14 @@ recording_active = False
 recorded_frames: List[np.ndarray] = []
 
 
-def encode_frame_b64(rgb: np.ndarray, quality: int = 94) -> str:
+def encode_frame_b64(rgb: np.ndarray, quality: int = 96) -> str:
     bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-    ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    params = [cv2.IMWRITE_JPEG_QUALITY, quality,
+              cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444]
+    ok, buf = cv2.imencode(".jpg", bgr, params)
     if not ok:
         return ""
-    return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+    return "data:image/jpeg;base64," + base64.b64encode(buf).decode("ascii")
 
 
 class ResetReq(BaseModel):
@@ -88,34 +90,30 @@ async def index():
     })
 
 
-@app.post("/api/reset")
-async def api_reset(req: ResetReq):
+async def _reset_payload(req: ResetReq):
     async with engine_lock:
         res = await asyncio.to_thread(engine.reset, req.seed, req.use_memory)
         if recording_active:
             recorded_frames.append(res["frame"].copy())
-        return JSONResponse(
-            {
-                "frame": encode_frame_b64(res["frame"]),
-                "canon_frame": encode_frame_b64(res["canon_frame"]),
-                "latency_ms": res["latency_ms"],
-                "fps": res["fps"],
-                "cam_pos": list(res["cam_pos"]),
-                "active_arch": res.get("active_arch", "original"),
-                "active_style": res["active_style"],
-                "worldmem_attn": res.get("worldmem_attn", False),
-                "use_memory": req.use_memory,
-                "edits": [],
-                "strategy_c": engine.use_strategy_c,
-                "stage1_mode": engine.stage1_mode,
-                "memory_mode": engine.memory_mode,
-            }
-        )
+        frame = encode_frame_b64(res["frame"])
+        return {
+            "frame": frame,
+            "canon_frame": frame if res["canon_frame"] is res["frame"] else encode_frame_b64(res["canon_frame"]),
+            "latency_ms": res["latency_ms"],
+            "fps": res["fps"],
+            "cam_pos": list(res["cam_pos"]),
+            "active_arch": res.get("active_arch", "original"),
+            "active_style": res["active_style"],
+            "worldmem_attn": res.get("worldmem_attn", False),
+            "use_memory": req.use_memory,
+            "edits": [],
+            "strategy_c": engine.use_strategy_c,
+            "stage1_mode": engine.stage1_mode,
+            "memory_mode": engine.memory_mode,
+        }
 
 
-@app.post("/api/step")
-async def api_step(req: StepReq):
-    """HTTP fallback for movement when WebSocket is unavailable or reconnecting."""
+async def _step_payload(req: StepReq):
     async with engine_lock:
         res = await asyncio.to_thread(engine.step, int(req.action), bool(req.show_canon))
         if recording_active:
@@ -132,8 +130,19 @@ async def api_step(req: StepReq):
             "num_edits": res["num_edits"],
         }
         if req.show_canon and res["canon_frame"] is not None:
-            payload["canon_frame"] = encode_frame_b64(res["canon_frame"])
-        return JSONResponse(payload)
+            payload["canon_frame"] = (payload["frame"] if res["canon_frame"] is res["frame"]
+                                      else encode_frame_b64(res["canon_frame"]))
+        return payload
+
+
+@app.post("/api/reset")
+async def api_reset(req: ResetReq):
+    return JSONResponse(await _reset_payload(req))
+
+
+@app.post("/api/step")
+async def api_step(req: StepReq):
+    return JSONResponse(await _step_payload(req))
 
 
 @app.post("/api/edit")
@@ -262,10 +271,10 @@ async def ws_endpoint(ws: WebSocket):
         while True:
             msg = await ws.receive_json()
             if msg.get("type") == "reset":
-                response = await api_reset(ResetReq(**msg))
+                payload = await _reset_payload(ResetReq(**msg))
             else:
-                response = await api_step(StepReq(action=msg.get("action", 0), show_canon=msg.get("show_canon", False)))
-            await ws.send_text(response.body.decode())
+                payload = await _step_payload(StepReq(**msg))
+            await ws.send_json(payload)
     except WebSocketDisconnect:
         pass
 

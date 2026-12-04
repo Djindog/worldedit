@@ -242,3 +242,35 @@ The live engine keeps canonical movement and memory in Stage 1 and applies the t
 | End-to-end run, 224 frames | Start took 68.53 ms, the object edit took 13.794 s, and peak allocated VRAM was 13.694 GB. The Chinese Imperial pumpkin returned at **37.03 dB** after nine frames offscreen, with all 16 visible pinned cells preserved. | [Timing and revisit metrics](outputs/wave4/e2e_metrics_w4.json) · [Pin verification](scripts/verify_strategy_c_e2e.py) |
 | 120-step stress, seven themes | Each walk visited 100 unique camera poses including reset and recorded four NCC stops. Host-visible throughput was 13.07–13.21 FPS across the five unseen prompts and 18.33 FPS for the original. | [Per-theme timings and traces](outputs/wave4/stress_120step_w4_metrics.json) · [Stress evaluator](scripts/eval_wave2_120step_stress.py) |
 | Hero 3, two fresh 56-step walks | The Winter Alpine and Chinese Imperial pumpkin edits scored **32.31 dB** and **40.56 dB** on revisit, respectively. Both edits left the viewport and returned to their original pose. The figure also shows the architecture-by-medium grid. | [Hero 3 · four-axis showcase](docs/showcase/hero3_unified_4axis_showcase.jpg) · [Figure-specific edit measurements](outputs/wave4/hero3_edit_metrics_w4.json) |
+
+## Wave 5 Update
+
+| Decision | Measured result | Evidence |
+|---|---|---|
+| Reuse sampler conditioning and timesteps, and transfer decoded frames as uint8 | After 50 warm steps per theme on a GRID A100D-20C, mean engine time fell from 55.92 to 52.00 ms on original (**17.88 → 19.23 FPS**, +7.54%), 69.97 to 68.49 ms on Edo Sakura (**14.29 → 14.60 FPS**, +2.16%) and 75.68 to 74.37 ms on Winter Alpine (**13.21 → 13.45 FPS**, +1.77%). Before JPEG, both the original and Winter Alpine parity replays matched 30/30 frames and 30/30 camera poses, with `max_abs_diff = 0`. | [Engine](src/world_engine.py) · [Translator](src/pixel_translator.py) · [Cache regression](tests/test_world_engine_cache.py) · [Profiler](scripts/eval_wave5_latency_profile.py) · [Run record](outputs/wave5/latency_profile_w5.json) |
+| Preserve pixel-art color edges in the UI | On original frames, switching from 4:2:0 Q94 to 4:4:4 Q96 raised mean JPEG PSNR from 32.96 to **43.41 dB** (+10.45 dB). Mean compressed size rose from 36,372 to 61,571 bytes and mean RGB-to-base64 time from 0.51 to 0.85 ms. The lowest frame PSNR across the three themes rose from 32.71 to 43.16 dB. The profiler clocks the engine and encoder separately from browser transport. | [UI encoder and transport](ui/server.py) · [Per-theme timing, size and JPEG quality](outputs/wave5/latency_profile_w5.json) |
+
+**Track 2 · Stage 1 OOD stress.** The offline evaluator seeded the promoted step-3,750 EMA with three idle frames, then scored 120 predictions per route. Each action sequence was absent from every contiguous window of the 160 archived Paper Town episodes. Aggregate PSNR pools RGB squared error over all scored frames. The revisit subset contains 261 frames whose ground-truth pose had already occurred. [Stress evaluator](scripts/eval_wave5_stage1_ood_stress.py) · [Route hashes, denominators and first mismatches](outputs/wave5/stage1_ood_720step_metrics.json)
+
+| Trajectory | RGB PSNR (dB) | Camera correct | Collisions correct | Border moves correct | Revisit PSNR (dB) |
+|---|---:|---:|---:|---:|---:|
+| `wall_ram_sequence` | 15.96 | 86/120 | 15/24 | 4/14 | 13.50 |
+| `border_corners_loop` | 11.94 | 45/120 | 3/3 | 19/52 | 13.72 |
+| `double_figure_eight` | 13.60 | 69/120 | 2/2 | 3/4 | 10.94 |
+| `zigzag_obstacles` | 11.89 | 103/120 | 7/11 | 9/32 | 11.20 |
+| `pond_fence_gauntlet` | 12.81 | 77/120 | 2/5 | 10/28 | 11.88 |
+| `long_random_explore` | 31.82 | 120/120 | 8/8 | 44/44 | 32.76 |
+| **Pooled** | **13.79** | **500/720 (69.44%)** | **37/53 (69.81%)** | **89/174 (51.15%)** | **12.46** |
+
+**Wave 6 Priority #1.** Fix downward-scroll stalls and border-zone `player_vx/vy` drift in `src/latent_ncc.py`. At t=57 on `double_figure_eight`, the reference camera and player both advanced downward while the model predicted a full stop. At t=14 on `border_corners_loop`, the reference camera stayed still and the player moved up, but the tracker missed the player motion. These traces distinguish two failure cases that the 240/240 held-out camera score did not expose. [NCC tracker](src/latent_ncc.py) · [OOD mismatch traces](outputs/wave5/stage1_ood_720step_metrics.json) · [Held-out evaluation](outputs/wave4/stage1_ncc_mem_w4_eval.json)
+
+**Track 3 · Phase 2 edit-speed Pareto.** Each row averages four edit cases with the candidate batch sizes prewarmed. Wall time covers the synchronized engine edit call. CLIP scores target similarity on the displayed edit crop. All 16 trials kept the edit offscreen during steps 20–28 and returned to origin. [Ablation protocol](scripts/eval_wave5_edit_speed_ablation.py) · [Per-case scores and configuration means](outputs/wave5/edit_speed_ablation_metrics.json)
+
+| Steps, candidates | Edit time (s) | Time saved | CLIP target similarity | H/V edge ratio | Revisit PSNR (dB) | Border MAE |
+|---|---:|---:|---:|---:|---:|---:|
+| **20, 2** | **7.31** | — | **0.2945** | **0.8100** | 38.48 | 19.01 |
+| 14, 2 | 5.83 | 20.3% | 0.2874 | 0.7987 | 39.19 | 19.61 |
+| 16, 1 | 4.43 | 39.4% | 0.2694 | 0.7641 | 39.24 | 19.01 |
+| 14, 1 | 4.57 | 37.6% | 0.2684 | 0.7637 | 39.16 | 19.89 |
+
+**Visual QA Gate #2 retained the `ObjectEditor.edit_object` default of (20, 2).** The one-candidate edits lost pumpkin structure on `winter_alpine` and `edo_sakura` even though their revisit scores exceeded 39 dB. A repeatable crop can preserve a poorly formed object. Callers can select the faster two-candidate setting through the optional `num_steps=14, num_candidates=2` keywords on `WorldEditEngine.edit_object`. [Engine forwarding](src/world_engine.py) · [Edit measurements](outputs/wave5/edit_speed_ablation_metrics.json)

@@ -227,6 +227,8 @@ class WorldEditEngine:
             "original", torch.zeros((1, 1024), device=self.device, dtype=self.dtype)
         )
 
+        self._init_sampling_cache()
+
         self._z_trans_prev: Optional[torch.Tensor] = None
         self._trans_graph_b1 = self._trans_graph_b2 = None
         self._trans_buffers = {}
@@ -499,24 +501,23 @@ class WorldEditEngine:
 
     @torch.no_grad()
     def _decode_active(self, z: torch.Tensor) -> np.ndarray:
-        z_dec = (z / self.scaling_factor).to(dtype=self.dtype, memory_format=torch.channels_last)
+        z_dec = z / self.scaling_factor
         use_hd = self._loaded_decoder_tag is not None
-        if use_hd:
-            if self._hd_dec_graph is not None:
-                self._g_z_dec.copy_(z_dec)
-                self._hd_dec_graph.replay()
-                img = self._g_hd_img_out.float().clamp(-1.0, 1.0)
-            else:
-                feat_256, rgb_256 = decode_sd2_with_features(self.vae, z_dec)
-                img = self.hd_head(feat_256, rgb_256).float().clamp(-1.0, 1.0)
+        graph = self._hd_dec_graph if use_hd else self._dec_graph
+        if graph is not None:
+            # copy_ performs the cast and layout conversion into the captured input.
+            self._g_z_dec.copy_(z_dec)
+            graph.replay()
+            rgb = self._g_hd_img_out if use_hd else self._g_img_out
         else:
-            if self._dec_graph is not None:
-                self._g_z_dec.copy_(z_dec)
-                self._dec_graph.replay()
-                img = self._g_img_out.float().clamp(-1.0, 1.0)
+            z_dec = z_dec.to(dtype=self.dtype, memory_format=torch.channels_last)
+            if use_hd:
+                feat_256, rgb_256 = decode_sd2_with_features(self.vae, z_dec)
+                rgb = self.hd_head(feat_256, rgb_256)
             else:
-                img = self.vae.decoder(self.vae.post_quant_conv(z_dec)).float().clamp(-1.0, 1.0)
-        return ((img[0].permute(1, 2, 0).cpu().numpy() + 1.0) * 127.5).clip(0, 255).astype(np.uint8)
+                rgb = self.vae.decoder(self.vae.post_quant_conv(z_dec))
+        pixels = rgb[0].float().clamp(-1.0, 1.0).add_(1.0).mul_(127.5)
+        return pixels.permute(1, 2, 0).to(torch.uint8).cpu().numpy()
 
     @torch.no_grad()
     def _decode_canonical(self, z: torch.Tensor) -> np.ndarray:
@@ -578,14 +579,33 @@ class WorldEditEngine:
                 self._trans_graph_b1 = self._capture_translator(1)
                 self._trans_graph_b2 = self._capture_translator(2)
 
+    def _init_sampling_cache(self):
+        values = torch.arange(ACTION_SWITCH_THEME + 1, device=self.device)
+        self._indices = dict(enumerate(values.split(1)))
+        self._conditioning_cache = {}
+        self._conditioning_theme = getattr(self, "_active_theme_emb", None)
+        self._timesteps = {}
+        for steps in (1, 2, 3, 4, 6):
+            self._sampling_times(steps)
+
+    def _sampling_times(self, steps):
+        if steps not in self._timesteps:
+            dt = 1.0 / steps
+            values = [(1.0 - i * dt) * 999.0 for i in range(steps)]
+            self._timesteps[steps] = torch.tensor(values, device=self.device, dtype=self.dtype).split(1)
+        return self._timesteps[steps]
+
     @torch.no_grad()
     def _run_unet_step(self, x_in: torch.Tensor, t_tensor: torch.Tensor, enc_hidden: torch.Tensor) -> torch.Tensor:
         if self._unet_graph is not None:
-            self._g_x_in.copy_(x_in)
+            if x_in is not self._g_x_in:
+                self._g_x_in.copy_(x_in)
             self._g_t.copy_(t_tensor)
             self._g_enc.copy_(enc_hidden)
             self._unet_graph.replay()
-            return self._g_v_out.clone()
+            # Borrowed until the next replay. The Euler update consumes it on this stream.
+            return self._g_v_out
+        x_in = x_in.contiguous(memory_format=torch.channels_last)
         return self.world_model.unet(x_in, t_tensor, encoder_hidden_states=enc_hidden).sample
 
     @torch.no_grad()
@@ -608,26 +628,28 @@ class WorldEditEngine:
         generator: Optional[torch.Generator] = None,
     ) -> torch.Tensor:
         """Zero-overhead CUDAGraph Euler Rectified Flow sampler (WorldMem Cross-Attention OR legacy RePaint)."""
-        act_t = torch.tensor([action], device=self.device, dtype=torch.long)
-        nb_t = torch.zeros((1,), device=self.device, dtype=torch.long)
-        sh_t = torch.tensor([shift_cls], device=self.device, dtype=torch.long)
-        hm_t = torch.tensor([has_mem_flag], device=self.device, dtype=torch.long)
+        if not hasattr(self, "_indices"):
+            self._init_sampling_cache()
+        active_theme = getattr(self, "_active_theme_emb", None)
+        if self._conditioning_theme is not active_theme:
+            self._conditioning_cache.clear()
+            self._conditioning_theme = active_theme
+        key = (action, shift_cls, has_mem_flag)
+        cacheable = not self.use_worldmem_attn and theme_clip_emb is None and active_theme is not None
+        enc_hidden = self._conditioning_cache.get(key) if cacheable else None
+        if enc_hidden is None:
+            enc_hidden = self.world_model.build_conditioning_tokens(
+                action=self._indices[action], noise_bucket=self._indices[0],
+                shift_cls=self._indices[shift_cls], has_mem=self._indices[has_mem_flag],
+                theme_clip_emb=active_theme if theme_clip_emb is None else theme_clip_emb,
+                mem_z=mem_z, mem_edit_mask=mem_edit_mask, mem_rel_xy=mem_rel_xy, mem_valid=mem_valid,
+            ).to(dtype=self.dtype)
+            if cacheable:
+                self._conditioning_cache[key] = enc_hidden
 
-        enc_hidden = self.world_model.build_conditioning_tokens(
-            action=act_t,
-            noise_bucket=nb_t,
-            shift_cls=sh_t,
-            has_mem=hm_t,
-            theme_clip_emb=self._active_theme_emb if theme_clip_emb is None else theme_clip_emb,
-            mem_z=mem_z,
-            mem_edit_mask=mem_edit_mask,
-            mem_rel_xy=mem_rel_xy,
-            mem_valid=mem_valid,
-        ).to(dtype=self.dtype)
-
-        cond_cat = torch.cat([hist_z, z_mem, m_mem], dim=1)
+        graph_input = self._g_x_in if getattr(self, "_unet_graph", None) is not None else None
         eps = torch.randn((1, 4, self.latent_h, self.latent_w), device=self.device, dtype=self.dtype, generator=self._gen if generator is None else generator)
-        z = eps.clone()
+        z = eps
 
         has_pinned = (z_pinned is not None) and (m_pinned is not None) and (self.memory_mode in ("hard_repaint", "soft_worldmem"))
         # For Soft-Timestep WorldMem Guidance: feather boundary ring (3x3 avg pool) so edges harmonize smoothly
@@ -637,10 +659,9 @@ class WorldEditEngine:
             m_soft = F.avg_pool2d(m_pinned.float(), kernel_size=3, stride=1, padding=1).to(dtype=self.dtype)
 
         dt = 1.0 / steps
-        for i in range(steps):
+        for i, t_tensor in enumerate(self._sampling_times(steps)):
             t_val = 1.0 - i * dt
-            t_tensor = torch.tensor([t_val * 999.0], device=self.device, dtype=self.dtype)
-            x_in = torch.cat([z, cond_cat], dim=1).to(memory_format=torch.channels_last)
+            x_in = torch.cat((z, hist_z, z_mem, m_mem), dim=1, out=graph_input)
             v_pred = self._run_unet_step(x_in, t_tensor, enc_hidden)
             z = z - dt * v_pred
 
@@ -700,6 +721,7 @@ class WorldEditEngine:
             self._active_open_vocab_key = None
         self._active_ov_session = None
         self._prev_cam_xy = None
+        self._conditioning_cache = {}
         self.memory.reset()
         self.restyler.sessions.clear()
         self.restyler.active_style = None
@@ -862,7 +884,6 @@ class WorldEditEngine:
             display_z = self._composite_original_fallback_pin(z_next)
         disp_rgb = self._decode_active(display_z)
 
-        torch.cuda.synchronize()
         ms = (time.perf_counter() - t0) * 1000.0
         self.step_count += 1
         self.current_display_rgb = disp_rgb
@@ -1078,6 +1099,9 @@ class WorldEditEngine:
         prompt: str,
         seed: int = 42,
         override_box_px: Optional[Tuple[int, int, int, int]] = None,
+        *,
+        num_steps: Optional[int] = None,
+        num_candidates: Optional[int] = None,
     ) -> Dict[str, object]:
         """Phase 2: Contextual Masked Object Edit committed into WorldMem Cross-Attention Pool (~5-7s warm)."""
         assert self.hist, "Call reset() before edit_object()."
@@ -1089,12 +1113,18 @@ class WorldEditEngine:
         py0, px0, py1, px1 = self.memory._player_box_in_viewport(pad=1)
         player_box_px = (px0 * 8, py0 * 8, px1 * 8, py1 * 8)
 
+        edit_options = {}
+        if num_steps is not None:
+            edit_options["num_steps"] = num_steps
+        if num_candidates is not None:
+            edit_options["num_candidates"] = num_candidates
         res = self.editor.edit_object(
             image_rgb=edit_rgb,
             prompt=prompt,
             player_box_px=player_box_px,
             override_box_px=override_box_px,
             seed=seed,
+            **edit_options,
         )
         edited_rgb = res["edited_rgb"]
         mask_lat = res["mask_lat"].to(self.device)

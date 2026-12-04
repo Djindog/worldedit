@@ -66,6 +66,22 @@ class OpenVocabPixelTranslator(nn.Module):
         return [dict(params=params, lr=lr, weight_decay=weight_decay)
                 for params, lr in ((main, base_lr), (kv, base_lr * kv_lr_mult))]
 
+    def _sampling_constants(self, z, num_steps):
+        cache = getattr(self, "_const_cache", None)
+        if cache is None:
+            self._const_cache = cache = {}
+        # Timesteps follow torch.full's default float precision, even for fp16 latents.
+        time_dtype = torch.get_default_dtype()
+        key = (z.device, z.dtype, time_dtype)
+        if key not in cache:
+            cache[key] = (dict(enumerate(torch.arange(6, device=z.device).unbind())), {})
+        indices, schedules = cache[key]
+        if num_steps not in schedules:
+            values = [1 - i / num_steps for i in range(num_steps)]
+            times = torch.tensor(values, device=z.device, dtype=time_dtype) * 999.0
+            schedules[num_steps] = times.unbind()
+        return indices, schedules[num_steps]
+
     @torch.no_grad()
     def sample_step(self, z_canon, z_prev, clip_77, empty_clip_77=None, action=5,
                     has_prev=0, num_steps=2, cfg_scale=1.0, generator=None, unet_step=None, *,
@@ -82,23 +98,28 @@ class OpenVocabPixelTranslator(nn.Module):
             m_core = torch.broadcast_to(m_pinned.to(z), z[:, :1].shape).clamp(0.0, 1.0)
             m_soft = F.avg_pool2d(m_core.float(), 3, stride=1, padding=1).to(z.dtype)
             w_final = torch.maximum(m_core * 0.92, m_soft)
-        act, prev = [torch.as_tensor(v, device=device, dtype=torch.long).expand(b)
-                     for v in (action, has_prev)]
+        indices, times = self._sampling_constants(z, num_steps) if hasattr(self, "unet") else ({}, None)
+        act, prev = [
+            (indices[v] if isinstance(v, int) and v in indices else
+             torch.as_tensor(v, device=device, dtype=torch.long)).expand(b)
+            for v in (action, has_prev)
+        ]
         clip_77 = clip_77.expand(b, -1, -1)
         guided = cfg_scale > 1
         if guided:
             clip_77 = torch.cat((empty_clip_77.expand_as(clip_77), clip_77))
             z_canon, z_prev, act, prev = [torch.cat((v, v)) for v in (z_canon, z_prev, act, prev)]
-        bucket = torch.zeros_like(act)
+        bucket = indices[0].expand_as(act) if indices else torch.zeros_like(act)
         ctrl = self.ctrl_embedder(act, prev, bucket)
         context = torch.cat((clip_77.to(ctrl.dtype), ctrl), dim=1)
         for i in range(num_steps):
-            t = torch.full(act.shape, 1 - i / num_steps, device=device)
+            t = (times[i].expand_as(act) if times is not None else
+                 torch.full(act.shape, 1 - i / num_steps, device=device) * 999.0)
             inputs = torch.cat((torch.cat((z, z)) if guided else z, z_canon, z_prev), dim=1)
             if unet_step is None:
-                v = self.unet(inputs, t * 999.0, encoder_hidden_states=context).sample
+                v = self.unet(inputs, t, encoder_hidden_states=context).sample
             else:
-                v = unet_step(inputs, t * 999.0, context)
+                v = unet_step(inputs, t, context)
             if guided:
                 empty, cond = v.chunk(2)
                 v = empty + cfg_scale * (cond - empty)
