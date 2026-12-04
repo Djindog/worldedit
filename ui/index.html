@@ -55,7 +55,7 @@
       padding: 14px; display: flex; flex-direction: column; gap: 10px;
     }
     .card h2 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
-    textarea, input[type="text"], input[type="number"] {
+    select, textarea, input[type="text"], input[type="number"] {
       width: 100%; background: #0d1117; color: var(--text); border: 1px solid var(--border);
       border-radius: 8px; padding: 8px 10px; font-size: 13px; resize: vertical;
     }
@@ -97,7 +97,7 @@
       </div>
 
       <div class="controls-bar">
-        <span class="key-hint">Controls: <b>WASD / Arrows</b> to explore | <b>Drag a box</b> on screen to select any object to edit (SAM snap)</span>
+        <span class="key-hint">Controls: <b>WASD / Arrows</b> to explore | <b>Drag a box</b> on screen to select an edit region</span>
       </div>
 
       <div class="controls-bar">
@@ -119,8 +119,12 @@
     <div class="side-panel">
       <!-- Phase 2 Object Editing -->
       <div class="card">
-        <h2>Phase 2 — Object Editing (Box + SAM)</h2>
-        <div id="boxStatus" class="key-hint" style="color:#79c0ff">Step 1: Drag a box on the screen over an object (or leave blank for GroundingDINO auto-detect)</div>
+        <h2>Phase 2 — Region &amp; Object Editing</h2>
+        <select id="editMode" aria-label="Edit mode">
+          <option value="auto" selected>Fast Region Edit (Box) / NL Auto (~4–6s)</option>
+          <option value="object">Full Object Edit (SAM 2×20 HQ, ~7s)</option>
+        </select>
+        <div id="boxStatus" class="key-hint" style="color:#79c0ff">Drag a box to edit a region, or describe the object and its replacement for automatic detection.</div>
         <textarea id="editPrompt" rows="2" placeholder="Step 2: Target object (e.g., pumpkin, red sports car, medieval stone fortress)"></textarea>
         <div class="examples">
           <span class="chip" onclick="setEdit('pumpkin')">Pumpkin</span>
@@ -131,7 +135,7 @@
           <span class="chip" onclick="setEdit('glowing crystal fence')">Crystal Fence</span>
         </div>
         <div class="row">
-          <button id="editBtn" class="primary" style="flex:1" onclick="runEdit()">Apply Object Edit (~4s)</button>
+          <button id="editBtn" class="primary" style="flex:1" onclick="runEdit()">Apply Edit (~4-6s)</button>
           <button onclick="clearBox()">Clear Box</button>
         </div>
         <div id="editList"></div>
@@ -199,6 +203,7 @@
     let recording = false;
     let dragStart = null;
     let customBox = null;
+    const boxHint = document.getElementById('boxStatus').textContent;
     let lastFrameImg = new Image();
     let isStyledMode = false;
 
@@ -255,15 +260,15 @@
       const x0 = Math.min(dragStart[0], end[0]), y0 = Math.min(dragStart[1], end[1]);
       const x1 = Math.max(dragStart[0], end[0]), y1 = Math.max(dragStart[1], end[1]);
       dragStart = null;
-      if (x1 - x0 >= 8 && y1 - y0 >= 8) {
+      if (x1 - x0 >= 4 && y1 - y0 >= 4) {
         customBox = [x0, y0, x1, y1];
-        document.getElementById('boxStatus').textContent = `Selected Box: [${customBox.join(', ')}] (SAM auto-snap active)`;
+        document.getElementById('boxStatus').textContent = `Selected Box: [${customBox.join(', ')}]`;
         if (lastFrameImg.src) drawFrame(lastFrameImg.src);
       }
     });
     function clearBox() {
       customBox = null;
-      document.getElementById('boxStatus').textContent = 'Step 1: Drag a box on the screen over an object (or leave blank for GroundingDINO auto-detect)';
+      document.getElementById('boxStatus').textContent = boxHint;
       if (lastFrameImg.src) drawFrame(lastFrameImg.src);
     }
 
@@ -418,14 +423,20 @@
       if (!prompt) return;
       if (document.activeElement) document.activeElement.blur();
       const btn = document.getElementById('editBtn');
-      btn.disabled = true; btn.textContent = 'Editing object...';
+      const label = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Editing...';
       isBusy = true; inFlight = false;
       log(`Editing: "${prompt}" ...`);
       try {
-        const res = await fetch('/api/edit', {
+        const r = await fetch('/api/edit', {
           method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ prompt, seed: parseInt(document.getElementById('seedInput').value || '42'), override_box: customBox })
-        }).then(r => r.json());
+          body: JSON.stringify({
+            prompt, seed: parseInt(document.getElementById('seedInput').value || '42'),
+            override_box: customBox, edit_mode: document.getElementById('editMode').value
+          })
+        });
+        const res = await r.json();
+        if (!r.ok || res.error) throw new Error(res.error || r.statusText);
         isStyledMode = !!res.active_style;
         drawFrame(res.frame);
         if (showCanon) canonImg.src = res.canon_frame;
@@ -434,9 +445,12 @@
           e => `<div class="edit-item">#${e.id} <b>${e.target}</b> — ${e.prompt}</div>`
         ).join('');
         log(`Edit #${res.edit_id} done in ${res.total_sec}s (${res.loc_method}, box=${JSON.stringify(res.box_px)}). Saved to edit memory.`);
-      } catch (err) { log(`Edit failed: ${err}`); }
-      isBusy = false; inFlight = false;
-      btn.disabled = false; btn.textContent = 'Apply Object Edit (5-12s)';
+      } catch (err) {
+        log(`Edit failed: ${err.message}`);
+      } finally {
+        isBusy = false; inFlight = false;
+        btn.disabled = false; btn.textContent = label;
+      }
     }
 
     async function runStyle() {

@@ -300,3 +300,30 @@ The live engine keeps canonical movement and memory in Stage 1 and applies the t
 |---|---|---|
 | Track 3 · End-to-end edit and revisit | Over 224 frames, the edit took 14.812 s and spent nine frames offscreen. The walk returned to its starting pose with 16 visible pinned cells and **36.00 dB** edit-box PSNR. Peak allocated VRAM was **13.70 GB**. The full pytest suite passed **32/32**. | [E2E run record](outputs/wave6/e2e_metrics_w6.json) · [NCC regressions](tests/test_latent_ncc.py) · [Cache regression](tests/test_world_engine_cache.py) |
 | Track 4 · WebSocket frame delivery | Reset and step each use one worker dispatch for inference, the optional recording copy and JPEG/base64 encoding. Identical display and canonical frames share one encode. Uvicorn disables per-message deflate while the encoder retains Q96 and 4:4:4 sampling. | [Worker helpers, encoder and Uvicorn configuration](ui/server.py) |
+
+## Wave 7 Update
+
+| Decision | Measured result | Evidence |
+|---|---|---|
+| Track 1 · Route edits by selection | In Auto, a box selects fast region editing on the active architecture. Ground selections resolve to `place`, a framed building to `swap`, and a selection covering part of a larger object to `overlap`. Text-only requests, the Full Object Edit dropdown option and the `hq:` prefix select the full `ObjectEditor` 2×20 HQ path. The API returns HTTP 400 for unknown modes, empty prompts, a region request without a box, a box with the wrong coordinate count, or a region too small or wholly inside the player. | [Engine dispatch and pins](src/world_engine.py) · [Mode dropdown](ui/index.html) · [Request handling](ui/server.py) · [Routing and guard tests](tests/test_region_edit.py) |
+| Track 1 · Refine candidate selection and seams after visual QA | Orthogonal prompts specify a crisp silhouette for props and a straight roofline and vertical façade for buildings. The default uses Bayer dither blending and skips the redundant 20-step `_band_repaint` pass (`harmonize=False`). The four `place` / `overlap` edits used K=1 at 16 steps (**5.40–5.81 s**). Large building swaps automatically used Best-of-2 at 14 steps (**6.68–6.72 s**), ranked by CLIP target similarity, horizontal/vertical edge alignment and boundary harmony. | [Prompts, blending and candidate settings](src/region_edit.py) · [Default-setting regressions](tests/test_region_edit.py) · [Synchronized timings](outputs/wave7/region_edit_metrics.json) |
+
+**Track 2 · Six edit-and-return walks.** On a GRID A100D-20C with seed 42 and three Stage 1 steps, all six edits had zero visible pins throughout steps 20–28. After 56 steps, camera and player returned to origin with the original pin counts. Revisit PSNR compares the displayed edit box immediately after editing and on return. Border MAE measures the RGB change immediately after editing in a 16-pixel ring outside the edit core (0–255 scale). Walk timing includes the host frame copy. Peak allocated VRAM was **13.693 GB**. [Evaluation protocol](scripts/eval_wave7_region_edit.py) · [Per-case traces](outputs/wave7/region_edit_metrics.json)
+
+| Case | Architecture | Mode | Edit (s) | Revisit PSNR (dB) | Border MAE | Pins on return | Walk FPS |
+|---|---|---|---:|---:|---:|---:|---:|
+| `grass_fountain` | `original` | `place` | 5.40 | 32.40 | 9.78 | 52 | 19.08 |
+| `road_car` | `original` | `place` | 5.81 | 27.71 | 7.81 | 53 | 18.88 |
+| `shopfront_stall` | `original` | `overlap` | 5.44 | 26.05 | 13.59 | 66 | 18.90 |
+| `pumpkin_house` | `chinese_imperial` | `swap` | 6.68 | 46.27 | 16.17 | 305 | 14.44 |
+| `snow_fountain` | `winter_alpine` | `place` | 5.61 | 31.85 | 18.67 | 52 | 13.45 |
+| `lantern_shrine` | `edo_sakura` | `swap` | 6.72 | 50.37 | 16.86 | 348 | 14.46 |
+
+**Track 2 · Masked latent inversion.** Each pair uses identical target-image and mask hashes. Fidelity PSNR scores the decoded pinned latent against the blended RGB target over all committed pixels. Edge PSNR and MAE use only target luminance edges within that mask. The 32-step fit reduced edge MAE on both the grass fountain (722 edge pixels) and the pumpkin house (3,869 edge pixels). [Inversion and decoder handling](src/region_edit.py) · [Pixel counts, hashes and scores](outputs/wave7/region_edit_metrics.json)
+
+| Case | `invert_steps` | Edit (s) | Fidelity PSNR (dB) | Edge PSNR (dB) | Edge MAE |
+|---|---:|---:|---:|---:|---:|
+| `grass_fountain` | 0 | 4.12 | 17.58 | 15.32 | 29.23 |
+| `grass_fountain` | 32 | 5.40 | 18.29 | 15.98 | 21.22 |
+| `pumpkin_house` | 0 | 5.46 | 20.87 | 18.76 | 19.55 |
+| `pumpkin_house` | 32 | 6.68 | 22.51 | 19.99 | 14.81 |

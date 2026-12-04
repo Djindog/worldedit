@@ -104,6 +104,37 @@ STRATEGY_C_ALIASES = {
 }
 
 
+def _commit_surface_edit(engine, translated, z_merged, mask_lat, edited_rgb, prompt, parsed, seed):
+    """Pin a completed edit on its source surface and refresh the visible frames."""
+    if translated:
+        rec = engine.memory.write_arch_edit(
+            engine.active_arch, z_merged, mask_lat, prompt=prompt, target_desc=parsed.target_desc
+        )
+        engine._trans_gen.manual_seed(seed)
+        z_pin, m_pin = engine._visible_edit_pins()
+        engine._z_trans_prev = engine._translate(engine.hist[0], z_pinned=z_pin, m_pinned=m_pin)
+        engine.current_canon_rgb = engine._decode_canonical(engine.hist[0])
+        engine.current_display_rgb = engine._decode_active(engine._z_trans_prev)
+    else:
+        rec = engine.memory.write_edit(
+            z_merged, mask_lat, prompt=prompt, target_desc=parsed.target_desc, rgb_edited=None
+        )
+        engine.hist[0] = z_merged
+        engine.current_canon_rgb = edited_rgb
+        engine.current_display_rgb = engine._decode_active(z_merged)
+
+    return {
+        **({"edited_arch_rgb": edited_rgb} if translated else {}),
+        "frame": engine.current_display_rgb,
+        "canon_frame": engine.current_canon_rgb,
+        "edit_id": rec.edit_id,
+        "source_query": parsed.source_query,
+        "target_desc": parsed.target_desc,
+        "active_arch": engine.active_arch,
+        "active_style": None if engine.restyler.active_style is None else engine.restyler.active_style.split("::")[-1],
+    }
+
+
 class WorldEditEngine:
     """Canonical world dynamics, optional recurrent architecture translation and surface decoding."""
 
@@ -1100,10 +1131,21 @@ class WorldEditEngine:
         seed: int = 42,
         override_box_px: Optional[Tuple[int, int, int, int]] = None,
         *,
+        edit_mode: str = "object",
         num_steps: Optional[int] = None,
         num_candidates: Optional[int] = None,
     ) -> Dict[str, object]:
         """Phase 2: Contextual Masked Object Edit committed into WorldMem Cross-Attention Pool (~5-7s warm)."""
+        edit_options = {}
+        if num_steps is not None:
+            edit_options["num_steps"] = num_steps
+        if num_candidates is not None:
+            edit_options["num_candidates"] = num_candidates
+        if edit_mode == "region":
+            if override_box_px is None:
+                raise ValueError("box coordinates are required for region edit mode")
+            return self.edit_region(prompt=prompt, box_px=override_box_px, seed=seed, **edit_options)
+
         assert self.hist, "Call reset() before edit_object()."
         self._ensure_shared_sdxl()
 
@@ -1113,11 +1155,6 @@ class WorldEditEngine:
         py0, px0, py1, px1 = self.memory._player_box_in_viewport(pad=1)
         player_box_px = (px0 * 8, py0 * 8, px1 * 8, py1 * 8)
 
-        edit_options = {}
-        if num_steps is not None:
-            edit_options["num_steps"] = num_steps
-        if num_candidates is not None:
-            edit_options["num_candidates"] = num_candidates
         res = self.editor.edit_object(
             image_rgb=edit_rgb,
             prompt=prompt,
@@ -1131,34 +1168,21 @@ class WorldEditEngine:
         m4 = mask_lat[None, None].to(self.dtype)
         z_merged = self._encode_rgb(edited_rgb) * m4 + surface * (1.0 - m4)
 
-        if translated:
-            rec = self.memory.write_arch_edit(self.active_arch, z_merged, mask_lat,
-                                              prompt=prompt, target_desc=res["parsed"].target_desc)
-            self._trans_gen.manual_seed(seed)
-            z_pin, m_pin = self._visible_edit_pins()
-            self._z_trans_prev = self._translate(self.hist[0], z_pinned=z_pin, m_pinned=m_pin)
-            self.current_canon_rgb = self._decode_canonical(self.hist[0])
-            self.current_display_rgb = self._decode_active(self._z_trans_prev)
-        else:
-            rec = self.memory.write_edit(z_merged, mask_lat, prompt=prompt, target_desc=res["parsed"].target_desc)
-            self.hist[0] = z_merged
-            self.current_canon_rgb = edited_rgb
-            self.current_display_rgb = self._decode_active(z_merged)
-
+        result = _commit_surface_edit(self, translated, z_merged, mask_lat, edited_rgb, prompt, res["parsed"], seed)
         return {
-            **({"edited_arch_rgb": edited_rgb} if translated else {}),
-            "frame": self.current_display_rgb,
-            "canon_frame": self.current_canon_rgb,
-            "edit_id": rec.edit_id,
-            "source_query": res["parsed"].source_query,
-            "target_desc": res["parsed"].target_desc,
+            **result,
             "loc_method": res["loc_method"],
             "is_small_prop": res.get("is_small_prop", False),
             "box_px": res["box_px"],
             "total_sec": res["total_sec"],
-            "active_arch": self.active_arch,
-            "active_style": None if self.restyler.active_style is None else self.restyler.active_style.split("::")[-1],
         }
+
+    def edit_region(self, prompt: str, box_px: Tuple[int, int, int, int], seed: int = 42,
+                    **kwargs) -> Dict[str, object]:
+        """Edit a box on the current architecture's pixel-art surface."""
+        from src.region_edit import region_edit
+
+        return region_edit(self, prompt=prompt, box_px=box_px, seed=seed, **kwargs)
 
     def set_global_style(self, style_prompt: str, seed: int = 42, strength: float = 0.72) -> Dict[str, object]:
         """Knob 2 (Phase 3): Adapt HD 768x512 Base SD2 VAE Decoder to `style_prompt` over active World Architecture!"""

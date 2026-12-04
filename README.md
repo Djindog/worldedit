@@ -1,6 +1,6 @@
 # CreativeGen — Editable World Model
 
-**WorldEdit v3.4 · Strategy C Dual-Stream Zero-Odometry · Waves 1–6**
+**WorldEdit v3.4 · Strategy C Dual-Stream Zero-Odometry · Waves 1–7**
 
 Walk through Paper Town, change the architecture with a prompt, replace a shop with a pumpkin, then walk away and return to the edit. Two independent controls choose what is built and how its surface is rendered. The live engine starts only from Gaussian noise with empty spatial memory and uses **zero Tuxemon simulator assets at inference**. Offline training and evaluation use rendered references.
 
@@ -10,12 +10,13 @@ Walk through Paper Town, change the architecture with a prompt, replace a shop w
 
 1. **Canonical movement.** `WorldModel_v1_ZeroOdom` advances the SD2 latent with three rectified-flow steps. In `ncc_no_odom` mode, a protected probe and latent normalized cross-correlation (NCC) estimate camera and player displacement. The engine retrieves and writes spatial memory at the estimated pose without loading a learned odometry checkpoint.
 2. **Knob 1 · Architecture.** The v3.4 PixelTranslator conditions on 77 SD2 OpenCLIP text tokens. A four-step semantic world switch changes the buildings, and two-step recurrent translation carries that architecture through the walk. Movement history stays in the canonical stream.
-3. **Phase 2 · Local object edit.** Select an object with a box or text. On the active architecture, `edit_object` localizes the foreground and runs Best-of-2, 1024px SDXL Orthogonal-LoRA RePaint. Architecture-aware pins store the edit at its world position and restore it when the region comes back into view.
+3. **Phase 2 · Architecture-Aware Fast Region Editing.** Drag a box and describe the target. On the active architecture, the editor can place a prop on open ground, swap a framed building, or overlap part of a larger object. It blends the seam with a Bayer dither, refines the selected latent cells for 32 steps and pins them at their world position for the return walk. For the full `ObjectEditor` 2×20 HQ edit, choose **Full Object Edit** in the dropdown or prefix the prompt with `hq:`. Auto mode also uses the full editor for text-only requests.
 4. **Knob 2 · Surface medium.** `GlobalWorldRestyler` renders the chosen architecture and visible edits through an adapted decoder at 768×512. The same scene can be explored in pixel art, watercolor or clay.
 
 - **Waves 1–3** established the dual stream, made NCC the default, improved edit recall and shortened translated walks to two steps.
 - **Waves 4–5** promoted the Stage 1 EMA and translator v3.4, added architecture-aware pinning and measured engine speed, UI encoding and six adversarial routes. [Milestones](MILESTONES_AND_DECISIONS.md)
 - **Wave 6** changed how NCC tracks the player at the viewport edge. With the existing weights, held-out PSNR reached 35.12 dB. Training on a mix of archived episodes and a new 32-episode border shard raised it to 36.93 dB. [Wave 6 evidence](REPORT_EVIDENCE_AND_DECISIONS.md#wave-6-update)
+- **Wave 7** added fast box-guided edits. A ground prop takes one candidate, while a large building swap automatically ranks two candidates for the requested façade. [Region editor](src/region_edit.py)
 
 ## Recorded benchmarks
 
@@ -27,6 +28,8 @@ Walk through Paper Town, change the architecture with a prompt, replace a shop w
 | Phase 2 · architecture-aware edit pinning | Mean edit-box revisit PSNR was **35.70 dB** across seven cases. **7/7** returned to origin and **7/7** had the edit offscreen throughout steps 20–28. Across five same-architecture cases, border-harmony MAE fell **61.9%** (54.20 → 20.64). | [outputs/wave4/arch_edit_harmony_metrics.json](outputs/wave4/arch_edit_harmony_metrics.json) |
 | Wave 5 · engine throughput and live UI encoding | Over 50 warm steps per theme, original reached **19.23 FPS** (+7.54%), `edo_sakura` **14.60 FPS** (+2.16%) and `winter_alpine` **13.45 FPS** (+1.77%). Both 30-frame parity replays matched bit for bit before JPEG (`max_abs_diff = 0`). On original frames, UI 4:4:4 Q96 JPEG averaged **43.41 dB** (+10.45 dB vs 4:2:0 Q94). | [outputs/wave5/latency_profile_w5.json](outputs/wave5/latency_profile_w5.json) |
 | Wave 5 · Phase 2 edit-speed Pareto | The **(20, 2)** default averaged **7.31 s**, 0.2945 CLIP target similarity, 0.8100 horizontal/vertical edge ratio and 38.48 dB revisit PSNR. One candidate took 4.43–4.57 s but lost pumpkin structure on `winter_alpine` and `edo_sakura`. Optional **(14, 2)** took **5.83 s** (−20.3% time), with 0.2874 CLIP and 39.19 dB revisit. Select it with `num_steps=14, num_candidates=2` on `WorldEditEngine.edit_object`. | [outputs/wave5/edit_speed_ablation_metrics.json](outputs/wave5/edit_speed_ablation_metrics.json) |
+| Wave 7 · fast region editing | `place` / `overlap` took **5.40–5.81 s** (K=1, 16 steps). Building `swap` took **6.68–6.72 s** (Best-of-2, K=2, 14 steps). With Bayer dither blending, increasing masked latent inversion from 0 to 32 steps cut edge MAE from **29.23 → 21.22** on the grass fountain and **19.55 → 14.81** on the pumpkin house. | [Edit timings and inversion ablation](outputs/wave7/region_edit_metrics.json) |
+| Wave 7 · post-edit walk and revisit | In **6/6** cases the edit stayed offscreen throughout steps 20–28 and returned to origin at **26.05–50.37 dB** edit-box PSNR. Walks reached **18.9–19.1 FPS** on `original` and **13.5–14.5 FPS** on translated architectures. Peak allocated VRAM was **13.693 GB**. | [Per-case walk and pin traces](outputs/wave7/region_edit_metrics.json) |
 
 The OOD benchmark seeds each offline rollout with three reference frames and scores the next 120. Its PSNR pools RGB squared error across frames. Both `wall_ram_sequence` (**35.74 dB**) and `long_random_explore` (**31.77 dB**) recovered 120/120 camera shifts with zero full-delta misses. The other four routes still stall on off-center downward scrolls or in the north corridor at `probe_steps=1`. The throughput benchmark times host-visible engine steps on a GRID A100D-20C and measures JPEG encoding separately.
 
@@ -43,6 +46,7 @@ src/
   spatial_memory.py                    Canonical memory and architecture-specific edit pins
   pixel_translator.py                  Recurrent text-conditioned architecture translator
   object_editor.py                     Localization, RePaint and candidate ranking
+  region_edit.py                       Box-guided placement, swaps, overlap and masked latent inversion
   global_restyler.py                   HD surface-medium decoder adaptation
   world_engine.py                      Noise start, walking, translation and edit recall
 ui/
@@ -54,8 +58,10 @@ scripts/
   eval_wave5_latency_profile.py        Before/after timing, RGB parity and JPEG quality
   eval_wave5_stage1_ood_stress.py      Six offline 120-step trajectories
   eval_wave5_edit_speed_ablation.py    Edit steps and candidate-count sweep
+  eval_wave7_region_edit.py            Six region edits, return walks and inversion ablation
 tests/                                 Regression tests for memory, pins, caching and releases
   test_latent_ncc.py                   Camera shifts, sprite-core overlap and two-pass memory writes
+  test_region_edit.py                  Region footprints, inversion, edit routing and error handling
 ```
 
 ## Setup, evaluation and live UI

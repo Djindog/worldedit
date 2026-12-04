@@ -19,7 +19,7 @@ import asyncio
 import base64
 import os
 import time
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import cv2
 import imageio.v2 as imageio
@@ -66,6 +66,34 @@ class EditReq(BaseModel):
     prompt: str
     seed: int = 42
     override_box: Optional[List[int]] = None
+    edit_mode: str = "auto"
+
+
+def resolve_edit_request(
+    prompt: str, override_box: Optional[List[int]], edit_mode: str = "auto",
+) -> Tuple[str, Optional[Tuple[int, int, int, int]], str]:
+    """Resolve a prompt prefix, requested mode and optional viewport box."""
+    box = None
+    if override_box is not None:
+        if len(override_box) != 4:
+            raise ValueError("box must contain four coordinates")
+        box = tuple(override_box)
+
+    clean_prompt = prompt.strip()
+    prefix, sep, remainder = clean_prompt.partition(":")
+    prefixes = {"hq": "object", "object": "object", "region": "region"}
+    if sep and prefix.lower() in prefixes:
+        clean_prompt = remainder.strip()
+        edit_mode = prefixes[prefix.lower()]
+    if edit_mode == "auto":
+        edit_mode = "region" if box is not None else "object"
+    if edit_mode not in ("region", "object"):
+        raise ValueError(f"Unknown edit mode: {edit_mode}")
+    if edit_mode == "region" and box is None:
+        raise ValueError("box coordinates are required for region edit mode")
+    if not clean_prompt:
+        raise ValueError("An edit prompt is required.")
+    return clean_prompt, box, edit_mode
 
 
 class StyleReq(BaseModel):
@@ -156,8 +184,11 @@ async def api_step(req: StepReq):
 @app.post("/api/edit")
 async def api_edit(req: EditReq):
     async with engine_lock:
-        box = tuple(req.override_box) if req.override_box and len(req.override_box) == 4 else None
-        res = await asyncio.to_thread(engine.edit_object, req.prompt, req.seed, box)
+        try:
+            prompt, box, mode = resolve_edit_request(req.prompt, req.override_box, req.edit_mode)
+            res = await asyncio.to_thread(engine.edit_object, prompt, req.seed, box, edit_mode=mode)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
         if recording_active:
             for _ in range(8):
                 recorded_frames.append(res["frame"].copy())
@@ -169,6 +200,7 @@ async def api_edit(req: EditReq):
                 "source_query": res["source_query"],
                 "target_desc": res["target_desc"],
                 "loc_method": res["loc_method"],
+                "region_mode": res.get("region_mode"),
                 "box_px": list(res["box_px"]),
                 "total_sec": res["total_sec"],
                 "active_style": res["active_style"],
