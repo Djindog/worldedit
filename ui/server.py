@@ -90,49 +90,57 @@ async def index():
     })
 
 
+def _reset_and_encode(req: ResetReq):
+    res = engine.reset(req.seed, req.use_memory)
+    if recording_active:
+        recorded_frames.append(res["frame"].copy())
+    frame = encode_frame_b64(res["frame"])
+    return {
+        "frame": frame,
+        "canon_frame": frame if res["canon_frame"] is res["frame"] else encode_frame_b64(res["canon_frame"]),
+        "latency_ms": res["latency_ms"],
+        "fps": res["fps"],
+        "cam_pos": list(res["cam_pos"]),
+        "active_arch": res.get("active_arch", "original"),
+        "active_style": res["active_style"],
+        "worldmem_attn": res.get("worldmem_attn", False),
+        "use_memory": req.use_memory,
+        "edits": [],
+        "strategy_c": engine.use_strategy_c,
+        "stage1_mode": engine.stage1_mode,
+        "memory_mode": engine.memory_mode,
+    }
+
+
 async def _reset_payload(req: ResetReq):
     async with engine_lock:
-        res = await asyncio.to_thread(engine.reset, req.seed, req.use_memory)
-        if recording_active:
-            recorded_frames.append(res["frame"].copy())
-        frame = encode_frame_b64(res["frame"])
-        return {
-            "frame": frame,
-            "canon_frame": frame if res["canon_frame"] is res["frame"] else encode_frame_b64(res["canon_frame"]),
-            "latency_ms": res["latency_ms"],
-            "fps": res["fps"],
-            "cam_pos": list(res["cam_pos"]),
-            "active_arch": res.get("active_arch", "original"),
-            "active_style": res["active_style"],
-            "worldmem_attn": res.get("worldmem_attn", False),
-            "use_memory": req.use_memory,
-            "edits": [],
-            "strategy_c": engine.use_strategy_c,
-            "stage1_mode": engine.stage1_mode,
-            "memory_mode": engine.memory_mode,
-        }
+        return await asyncio.to_thread(_reset_and_encode, req)
+
+
+def _step_and_encode(req: StepReq):
+    res = engine.step(int(req.action), bool(req.show_canon))
+    if recording_active:
+        recorded_frames.append(res["frame"].copy())
+    payload = {
+        "frame": encode_frame_b64(res["frame"]),
+        "latency_ms": res["latency_ms"],
+        "fps": res["fps"],
+        "cam_pos": list(res["cam_pos"]),
+        "moved": res["moved"],
+        "stage1_mode": engine.stage1_mode,
+        "active_arch": res.get("active_arch", "original"),
+        "active_style": res["active_style"],
+        "num_edits": res["num_edits"],
+    }
+    if req.show_canon and res["canon_frame"] is not None:
+        payload["canon_frame"] = (payload["frame"] if res["canon_frame"] is res["frame"]
+                                  else encode_frame_b64(res["canon_frame"]))
+    return payload
 
 
 async def _step_payload(req: StepReq):
     async with engine_lock:
-        res = await asyncio.to_thread(engine.step, int(req.action), bool(req.show_canon))
-        if recording_active:
-            recorded_frames.append(res["frame"].copy())
-        payload = {
-            "frame": encode_frame_b64(res["frame"]),
-            "latency_ms": res["latency_ms"],
-            "fps": res["fps"],
-            "cam_pos": list(res["cam_pos"]),
-            "moved": res["moved"],
-            "stage1_mode": engine.stage1_mode,
-            "active_arch": res.get("active_arch", "original"),
-            "active_style": res["active_style"],
-            "num_edits": res["num_edits"],
-        }
-        if req.show_canon and res["canon_frame"] is not None:
-            payload["canon_frame"] = (payload["frame"] if res["canon_frame"] is res["frame"]
-                                      else encode_frame_b64(res["canon_frame"]))
-        return payload
+        return await asyncio.to_thread(_step_and_encode, req)
 
 
 @app.post("/api/reset")
@@ -233,35 +241,37 @@ async def api_memory_mode(req: MemModeReq):
 @app.post("/api/record/start")
 async def api_record_start():
     global recording_active, recorded_frames
-    recording_active = True
-    recorded_frames = []
-    if engine.current_display_rgb is not None:
-        recorded_frames.append(engine.current_display_rgb.copy())
+    async with engine_lock:
+        recording_active = True
+        recorded_frames = []
+        if engine.current_display_rgb is not None:
+            recorded_frames.append(engine.current_display_rgb.copy())
     return JSONResponse({"recording": True})
 
 
 @app.post("/api/record/stop")
 async def api_record_stop():
     global recording_active, recorded_frames
-    recording_active = False
-    if not recorded_frames:
-        return JSONResponse({"recording": False, "path": None, "frames": 0})
-    out_dir = project_path('outputs/recordings')
-    os.makedirs(out_dir, exist_ok=True)
-    ts = int(time.time())
-    out_path = os.path.join(out_dir, f"worldedit_session_{ts}.mp4")
-    # Ensure consistent resolution if recording spanned canonical 384x256 and HD 768x512 style
-    max_h = max(f.shape[0] for f in recorded_frames)
-    max_w = max(f.shape[1] for f in recorded_frames)
-    norm_frames = [
-        f if (f.shape[0] == max_h and f.shape[1] == max_w)
-        else cv2.resize(f, (max_w, max_h), interpolation=cv2.INTER_NEAREST)
-        for f in recorded_frames
-    ]
-    imageio.mimsave(out_path, norm_frames, fps=15)
-    n = len(norm_frames)
-    recorded_frames = []
-    return JSONResponse({"recording": False, "path": out_path, "frames": n})
+    async with engine_lock:
+        recording_active = False
+        if not recorded_frames:
+            return JSONResponse({"recording": False, "path": None, "frames": 0})
+        out_dir = project_path('outputs/recordings')
+        os.makedirs(out_dir, exist_ok=True)
+        ts = int(time.time())
+        out_path = os.path.join(out_dir, f"worldedit_session_{ts}.mp4")
+        # Ensure consistent resolution if recording spanned canonical 384x256 and HD 768x512 style
+        max_h = max(f.shape[0] for f in recorded_frames)
+        max_w = max(f.shape[1] for f in recorded_frames)
+        norm_frames = [
+            f if (f.shape[0] == max_h and f.shape[1] == max_w)
+            else cv2.resize(f, (max_w, max_h), interpolation=cv2.INTER_NEAREST)
+            for f in recorded_frames
+        ]
+        imageio.mimsave(out_path, norm_frames, fps=15)
+        n = len(norm_frames)
+        recorded_frames = []
+        return JSONResponse({"recording": False, "path": out_path, "frames": n})
 
 
 @app.websocket("/ws")
@@ -294,7 +304,7 @@ def main() -> None:
     engine.warmup()
     engine.reset(seed=42)
     print(f"WorldEdit Interactive UI ready on http://{args.host}:{args.port}")
-    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info", ws_per_message_deflate=False)
 
 
 if __name__ == "__main__":

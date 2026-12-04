@@ -1,0 +1,852 @@
+{
+  "archive_episodes": 160,
+  "ood_routes": 6,
+  "unique_reference_16mers": 7469,
+  "full_hash_matches": 0,
+  "matching_16mers": 0,
+  "audited_windows": 3456,
+  "leak_audit_passed": true,
+  "seed_actions": [
+    0,
+    0,
+    0
+  ],
+  "per_episode": [
+    {
+      "seed": 6000,
+      "retry": 0,
+      "circuit": "northwest_yard",
+      "start": [
+        96,
+        112
+      ],
+      "action_sha256": "3e06d57004ad426b6f3838c1dde92e9844955c7f4d825a104c6a1481861e0b92",
+      "scored_sha256": "e137bb76a642dcec182509a5d21bf59f3052e2f2243ada3e5c1c1c06b883d62c",
+      "transitions": {
+        "border_moves": 30,
+        "border_exits": 21,
+        "border_entries": 12,
+        "collisions": 10,
+        "post_collision_moves": 10,
+        "off_center_scrolls": 50,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 9,
+        "west_edge_moves": 0,
+        "north_edge_moves": 81,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6001,
+      "retry": 0,
+      "circuit": "north_corridor",
+      "start": [
+        208,
+        80
+      ],
+      "action_sha256": "b7bba5fe1a73e9bcf64204bbd40bea1d824169a076dc0fa226c52e23ce622ca0",
+      "scored_sha256": "b1d855973566535c47c6a542dd98889951b440ccb9c91f0b7bbd5614cf204f3a",
+      "transitions": {
+        "border_moves": 16,
+        "border_exits": 9,
+        "border_entries": 8,
+        "collisions": 0,
+        "post_collision_moves": 0,
+        "off_center_scrolls": 17,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 25,
+        "west_edge_moves": 0,
+        "north_edge_moves": 36,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6002,
+      "retry": 0,
+      "circuit": "west_shore",
+      "start": [
+        112,
+        144
+      ],
+      "action_sha256": "a2611c96f20631608b505d20999e92cccfc5d3636e1ebc87651ce0acdf7d9d46",
+      "scored_sha256": "c33b18744fa6d46a964c149772deb56d601dc6ed8274c734e23d568b8d04dd77",
+      "transitions": {
+        "border_moves": 46,
+        "border_exits": 26,
+        "border_entries": 23,
+        "collisions": 3,
+        "post_collision_moves": 3,
+        "off_center_scrolls": 63,
+        "off_center_down_scrolls": 31,
+        "down_scrolls": 31,
+        "west_edge_moves": 110,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6003,
+      "retry": 0,
+      "circuit": "west_bridge",
+      "start": [
+        96,
+        224
+      ],
+      "action_sha256": "cee1f1c4845ebf801c059c15d0d643597c05ee57e028fcc4249777d972739ff0",
+      "scored_sha256": "4566f3456930a793c50438c29cbffebbee66768898e8f4729504480da8bc9f84",
+      "transitions": {
+        "border_moves": 41,
+        "border_exits": 21,
+        "border_entries": 18,
+        "collisions": 4,
+        "post_collision_moves": 4,
+        "off_center_scrolls": 68,
+        "off_center_down_scrolls": 35,
+        "down_scrolls": 36,
+        "west_edge_moves": 111,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 10
+      }
+    },
+    {
+      "seed": 6004,
+      "retry": 0,
+      "circuit": "south_pickets",
+      "start": [
+        176,
+        240
+      ],
+      "action_sha256": "bb5fdd967a1e25424b03881aa4cf990bc107e91170106396616a2eeb6cd91d71",
+      "scored_sha256": "100013af5aceb09dbfca3fadfbe918c9f3caa456c8ad6732aa60c8c362946f94",
+      "transitions": {
+        "border_moves": 22,
+        "border_exits": 9,
+        "border_entries": 7,
+        "collisions": 3,
+        "post_collision_moves": 3,
+        "off_center_scrolls": 10,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 17,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 36
+      }
+    },
+    {
+      "seed": 6005,
+      "retry": 0,
+      "circuit": "east_road",
+      "start": [
+        480,
+        96
+      ],
+      "action_sha256": "ba2fa805b9a1c9ee82b15a583ee77cdf1cfe2a155924d78ee56c8333ed609bb6",
+      "scored_sha256": "119e17c260adf3def26a4658f4ab8f4d2ebba8a7a97437b71570b286dcec55f0",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 5,
+        "border_entries": 0,
+        "collisions": 4,
+        "post_collision_moves": 4,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 27,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 15,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6006,
+      "retry": 0,
+      "circuit": "shop_and_fence",
+      "start": [
+        192,
+        160
+      ],
+      "action_sha256": "cd1b96b83b5fdb3d85a3f80ce29e7d2fa2d64b069a6accbea64246715a814406",
+      "scored_sha256": "5bb3381ee368a924fa387efeddcdee4669df4b66940cf759e0f1caf619bd8d8c",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 3,
+        "border_entries": 0,
+        "collisions": 2,
+        "post_collision_moves": 2,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 41,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6007,
+      "retry": 0,
+      "circuit": "southeast_inlet",
+      "start": [
+        384,
+        208
+      ],
+      "action_sha256": "e2a96ac5d9517f4dd624774d4445a626c08e7b1394f7f4b713e17219ba0b3138",
+      "scored_sha256": "806b5cff26ad615defb7f8550bf4d7383f1cf32b8cbd7519d51e54afc1607fd2",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 4,
+        "border_entries": 0,
+        "collisions": 3,
+        "post_collision_moves": 3,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 33,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6008,
+      "retry": 1,
+      "circuit": "northwest_yard",
+      "start": [
+        96,
+        64
+      ],
+      "action_sha256": "890712c43a0c3760fd944873e466899847fe33c4b54dc03e554ccbb91b1c756b",
+      "scored_sha256": "239bf36e6815a4d4b09bc37dcbee1ddede5718f0c70d44e3a8994e82978aabc0",
+      "transitions": {
+        "border_moves": 29,
+        "border_exits": 18,
+        "border_entries": 12,
+        "collisions": 7,
+        "post_collision_moves": 7,
+        "off_center_scrolls": 46,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 16,
+        "west_edge_moves": 1,
+        "north_edge_moves": 77,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6009,
+      "retry": 0,
+      "circuit": "north_corridor",
+      "start": [
+        208,
+        80
+      ],
+      "action_sha256": "7a3756a0f22b4d1d92a1391da6440bbeb9a12a897c1de5c4f7887dd3edefd050",
+      "scored_sha256": "5fb50a8afb2901e650b2b6fbeb7e7c8594177e1262a6b8d6073b9870f7441acc",
+      "transitions": {
+        "border_moves": 16,
+        "border_exits": 10,
+        "border_entries": 9,
+        "collisions": 0,
+        "post_collision_moves": 0,
+        "off_center_scrolls": 24,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 28,
+        "west_edge_moves": 0,
+        "north_edge_moves": 42,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6010,
+      "retry": 0,
+      "circuit": "west_shore",
+      "start": [
+        96,
+        112
+      ],
+      "action_sha256": "d284fcc2c757817a25136bc6757dae61a41dce27b91fe9e2ac6d9d79ace4f55f",
+      "scored_sha256": "d825d5ba3cbc84d9aee345b9c4acda815afacacbd167fd8fb18d420ea08874e7",
+      "transitions": {
+        "border_moves": 50,
+        "border_exits": 23,
+        "border_entries": 23,
+        "collisions": 0,
+        "post_collision_moves": 0,
+        "off_center_scrolls": 56,
+        "off_center_down_scrolls": 28,
+        "down_scrolls": 38,
+        "west_edge_moves": 119,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6011,
+      "retry": 0,
+      "circuit": "west_bridge",
+      "start": [
+        96,
+        224
+      ],
+      "action_sha256": "4268f399474eaed236298e022360fe700bd42875f71fc3a0a32d23154d60f729",
+      "scored_sha256": "26e18b277dd3d53d73946db6c294b7dbcf4c8fe75d9945033f7f19a6ac71932f",
+      "transitions": {
+        "border_moves": 50,
+        "border_exits": 29,
+        "border_entries": 26,
+        "collisions": 3,
+        "post_collision_moves": 3,
+        "off_center_scrolls": 65,
+        "off_center_down_scrolls": 33,
+        "down_scrolls": 33,
+        "west_edge_moves": 116,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 7
+      }
+    },
+    {
+      "seed": 6012,
+      "retry": 0,
+      "circuit": "south_pickets",
+      "start": [
+        176,
+        240
+      ],
+      "action_sha256": "6501f6ec3ee985abe68485db87d9acd436c1728f7a06f5c3a2c2dca7e959c5a6",
+      "scored_sha256": "c5aa7e4173c137b200ca7345871e514053d6e5f7e3f7edff2b6e8f96ea5f7b26",
+      "transitions": {
+        "border_moves": 26,
+        "border_exits": 11,
+        "border_entries": 9,
+        "collisions": 3,
+        "post_collision_moves": 3,
+        "off_center_scrolls": 9,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 17,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 38
+      }
+    },
+    {
+      "seed": 6013,
+      "retry": 0,
+      "circuit": "east_road",
+      "start": [
+        496,
+        96
+      ],
+      "action_sha256": "623ab6aa3549c98731a456952c71470a24a2a8970a4ce46b14b506671852ae79",
+      "scored_sha256": "4c1380020d43da76c73e604f3da6968c88dc0b9a86cd7ea8d1aaa8af8809ebbe",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 6,
+        "border_entries": 0,
+        "collisions": 5,
+        "post_collision_moves": 5,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 28,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 11,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6014,
+      "retry": 0,
+      "circuit": "shop_and_fence",
+      "start": [
+        208,
+        160
+      ],
+      "action_sha256": "398e694cf4e1558cd1a39157917d59431cf44bf4a91b78e5121a7c7c20a7f14b",
+      "scored_sha256": "cc43bb0d3373fefddcad7accce11432056fcc97f3e5fe7a4d4135f84c4d4c2ca",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 3,
+        "border_entries": 0,
+        "collisions": 2,
+        "post_collision_moves": 2,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 41,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6015,
+      "retry": 0,
+      "circuit": "southeast_inlet",
+      "start": [
+        368,
+        224
+      ],
+      "action_sha256": "ef3fe870d2a55ed706a0d2cd79a71ccd12d42be44314989e4a514a9ad36432fe",
+      "scored_sha256": "4ce2ced3bcd25765b04e8566f1f43892d71d97913b8f7a76f0eb8d85fbf748a0",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 1,
+        "border_entries": 0,
+        "collisions": 0,
+        "post_collision_moves": 0,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 23,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6016,
+      "retry": 0,
+      "circuit": "northwest_yard",
+      "start": [
+        96,
+        112
+      ],
+      "action_sha256": "c7ceebc6b2b931541ab597dc9cd9ad3a340b03f3f748263777c9b07fddeb80cd",
+      "scored_sha256": "79c430ced28a3ea2f6a37b8addfcd93bd34e03bfd75784df910a66cc410c7103",
+      "transitions": {
+        "border_moves": 35,
+        "border_exits": 13,
+        "border_entries": 10,
+        "collisions": 7,
+        "post_collision_moves": 7,
+        "off_center_scrolls": 46,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 8,
+        "west_edge_moves": 0,
+        "north_edge_moves": 83,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6017,
+      "retry": 0,
+      "circuit": "north_corridor",
+      "start": [
+        192,
+        64
+      ],
+      "action_sha256": "5accc48be420d4eb4ca2ef7b274ddbd9bd86ec45f9f2c2128b5aa17cd9739f34",
+      "scored_sha256": "7c14947ec5390fe2136ec6b864895665b8d6e80ff00462545f2d927f8f56b5a2",
+      "transitions": {
+        "border_moves": 18,
+        "border_exits": 9,
+        "border_entries": 8,
+        "collisions": 0,
+        "post_collision_moves": 0,
+        "off_center_scrolls": 23,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 31,
+        "west_edge_moves": 0,
+        "north_edge_moves": 44,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6018,
+      "retry": 0,
+      "circuit": "west_shore",
+      "start": [
+        96,
+        112
+      ],
+      "action_sha256": "0ef39138fac3613fdd37e82ff4eeb473ab3d86db0141f273951c0e0dff9933a5",
+      "scored_sha256": "1fdfb547022935775184ccea5283b4342ec0ce444da22ba21d222d1748fa31e0",
+      "transitions": {
+        "border_moves": 50,
+        "border_exits": 26,
+        "border_entries": 25,
+        "collisions": 0,
+        "post_collision_moves": 0,
+        "off_center_scrolls": 66,
+        "off_center_down_scrolls": 37,
+        "down_scrolls": 39,
+        "west_edge_moves": 117,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6019,
+      "retry": 0,
+      "circuit": "west_bridge",
+      "start": [
+        112,
+        208
+      ],
+      "action_sha256": "ccaf15e51a231270336de0a3dfe4bd166a19f53ad73656d0393f9c1dfa03915e",
+      "scored_sha256": "fb1fac2b8302c4bdc1875a8eb1aa3e8e0739a509d7e6fc6013719ac0d1ceecbf",
+      "transitions": {
+        "border_moves": 42,
+        "border_exits": 27,
+        "border_entries": 23,
+        "collisions": 3,
+        "post_collision_moves": 3,
+        "off_center_scrolls": 63,
+        "off_center_down_scrolls": 34,
+        "down_scrolls": 36,
+        "west_edge_moves": 107,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 5
+      }
+    },
+    {
+      "seed": 6020,
+      "retry": 0,
+      "circuit": "south_pickets",
+      "start": [
+        160,
+        240
+      ],
+      "action_sha256": "fbe4a3bc8b00218af1fde59a6fd17b57773caa2200767e1754dffca6c8ca9f51",
+      "scored_sha256": "4733cb2de995c0ea3399f4f0e4de13e3f8d6891bebc51e2dc8cdba1f0cbda84f",
+      "transitions": {
+        "border_moves": 17,
+        "border_exits": 13,
+        "border_entries": 8,
+        "collisions": 5,
+        "post_collision_moves": 5,
+        "off_center_scrolls": 13,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 21,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 40
+      }
+    },
+    {
+      "seed": 6021,
+      "retry": 0,
+      "circuit": "east_road",
+      "start": [
+        496,
+        112
+      ],
+      "action_sha256": "1952aa89efdec5b4640af185233667c98fc462b8de3f9a0ed463659b3900656c",
+      "scored_sha256": "c8cd7e29e330f0dccf0394fa4b48b6eaf6a3258ce7ee2d2311c12cf30a7dd256",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 6,
+        "border_entries": 0,
+        "collisions": 5,
+        "post_collision_moves": 5,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 23,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 14,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6022,
+      "retry": 0,
+      "circuit": "shop_and_fence",
+      "start": [
+        192,
+        144
+      ],
+      "action_sha256": "1cf60b5d17f9b48a31c5fc13b85b9170d4728caa2f2eac774fd9611993e8e9f5",
+      "scored_sha256": "d019aa719a682b4877d342877063238e44fede563f018cb7ebc652a3d32a96bc",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 1,
+        "border_entries": 0,
+        "collisions": 0,
+        "post_collision_moves": 0,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 43,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6023,
+      "retry": 1,
+      "circuit": "southeast_inlet",
+      "start": [
+        368,
+        208
+      ],
+      "action_sha256": "8994ef229a891707486800579f92997c68224f25244e709a92b2c31401f61a09",
+      "scored_sha256": "587a1f0983dd755a52bcfa1b15f35b24936829e9697c612ea2464490abbb738b",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 2,
+        "border_entries": 0,
+        "collisions": 1,
+        "post_collision_moves": 1,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 34,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6024,
+      "retry": 0,
+      "circuit": "northwest_yard",
+      "start": [
+        96,
+        80
+      ],
+      "action_sha256": "21fd97a7200cc946d747bb1113d4e5a00c8811be24db72578011156cc243fe71",
+      "scored_sha256": "4bb42e9a71981fd990d39345b5bfa96992647b6ac03dd3408b8aa2ab8e11f9b4",
+      "transitions": {
+        "border_moves": 35,
+        "border_exits": 21,
+        "border_entries": 17,
+        "collisions": 6,
+        "post_collision_moves": 6,
+        "off_center_scrolls": 53,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 10,
+        "west_edge_moves": 0,
+        "north_edge_moves": 91,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6025,
+      "retry": 0,
+      "circuit": "north_corridor",
+      "start": [
+        208,
+        64
+      ],
+      "action_sha256": "6cb6c4044d70132fd21f272c9bf675958d1ff1c77e9677b5e3c15b38545c303f",
+      "scored_sha256": "8283d5a8679f5fb22b343d0e7c2a51b03ca27b66a2e2be54c487d56f6afc6a3b",
+      "transitions": {
+        "border_moves": 18,
+        "border_exits": 6,
+        "border_entries": 5,
+        "collisions": 1,
+        "post_collision_moves": 1,
+        "off_center_scrolls": 13,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 24,
+        "west_edge_moves": 0,
+        "north_edge_moves": 34,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6026,
+      "retry": 0,
+      "circuit": "west_shore",
+      "start": [
+        96,
+        128
+      ],
+      "action_sha256": "f5d81b63780630758d483c89bd2c3ea68bd6fc12fc7328518c0cc5a115c6f945",
+      "scored_sha256": "e0e596768d6418606e88817228435717bd3f1c80638b8cdb13996ad46fd83bdc",
+      "transitions": {
+        "border_moves": 55,
+        "border_exits": 20,
+        "border_entries": 19,
+        "collisions": 0,
+        "post_collision_moves": 0,
+        "off_center_scrolls": 57,
+        "off_center_down_scrolls": 30,
+        "down_scrolls": 31,
+        "west_edge_moves": 118,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6027,
+      "retry": 0,
+      "circuit": "west_bridge",
+      "start": [
+        96,
+        240
+      ],
+      "action_sha256": "20c158b80ec1aec97ffc5c7918f2e3cff49528c7e629917900936b0c629c28f3",
+      "scored_sha256": "e0057bad5190fb5a45aadeec67c88a75a476bbaee94276c6d27cd8886b7bc115",
+      "transitions": {
+        "border_moves": 40,
+        "border_exits": 22,
+        "border_entries": 17,
+        "collisions": 4,
+        "post_collision_moves": 4,
+        "off_center_scrolls": 66,
+        "off_center_down_scrolls": 34,
+        "down_scrolls": 36,
+        "west_edge_moves": 107,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 5
+      }
+    },
+    {
+      "seed": 6028,
+      "retry": 0,
+      "circuit": "south_pickets",
+      "start": [
+        144,
+        224
+      ],
+      "action_sha256": "be477cc92d0d992474403db36ca20318312be48035f3a4e76ce4acdb11c77be0",
+      "scored_sha256": "6c23c99fbf3f3a9f6333de49de0eacbb03839318112aec35e9642f786f721276",
+      "transitions": {
+        "border_moves": 24,
+        "border_exits": 10,
+        "border_entries": 8,
+        "collisions": 3,
+        "post_collision_moves": 3,
+        "off_center_scrolls": 12,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 20,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 38
+      }
+    },
+    {
+      "seed": 6029,
+      "retry": 0,
+      "circuit": "east_road",
+      "start": [
+        464,
+        112
+      ],
+      "action_sha256": "549d38dd77ffd6da4bd3544aaeb002fb8b43ac67979bba1f2984c11874c6335d",
+      "scored_sha256": "144d18fc91866230cf8695bfb5c75dc89f61074b722c8d599236ac236dbc6374",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 7,
+        "border_entries": 0,
+        "collisions": 6,
+        "post_collision_moves": 6,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 23,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 12,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6030,
+      "retry": 0,
+      "circuit": "shop_and_fence",
+      "start": [
+        192,
+        144
+      ],
+      "action_sha256": "fe27f51d7cd49a9e3f19feb25e089d64b1dfb7ccc8e2b4b43f8dcffed112fa19",
+      "scored_sha256": "fa34e3a33a70ddf9e773db1e0f4ff9a38591aceb6f101539a01eb006283e9c4c",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 1,
+        "border_entries": 0,
+        "collisions": 0,
+        "post_collision_moves": 0,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 42,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    },
+    {
+      "seed": 6031,
+      "retry": 0,
+      "circuit": "southeast_inlet",
+      "start": [
+        368,
+        224
+      ],
+      "action_sha256": "b5d546134884d6ffa8b66bc2bda1ed69e49c4f6f075d987f3b9ca6c1ea167b58",
+      "scored_sha256": "de7a633b50e2fabc13547b555596da213540fd92e4a2c796bf6d51fa9a8ee1ad",
+      "transitions": {
+        "border_moves": 0,
+        "border_exits": 2,
+        "border_entries": 0,
+        "collisions": 1,
+        "post_collision_moves": 1,
+        "off_center_scrolls": 0,
+        "off_center_down_scrolls": 0,
+        "down_scrolls": 26,
+        "west_edge_moves": 0,
+        "north_edge_moves": 0,
+        "east_reachable_edge_moves": 0,
+        "south_edge_moves": 0
+      }
+    }
+  ],
+  "shape": [
+    32,
+    123,
+    4,
+    32,
+    48
+  ],
+  "dtype": "float16",
+  "finite": true,
+  "grid_px": 4,
+  "scaling_factor": 0.18215,
+  "encoder": "SD2 fp16 posterior mode",
+  "bytes": 48477424,
+  "shard_sha256": "a5140a5cff24424fd963fa4d5e79fa605980f1ed2126a14b9892e1a5b598a048",
+  "transitions": {
+    "border_moves": 660,
+    "border_exits": 385,
+    "border_entries": 287,
+    "collisions": 91,
+    "post_collision_moves": 91,
+    "off_center_scrolls": 820,
+    "off_center_down_scrolls": 262,
+    "down_scrolls": 890,
+    "west_edge_moves": 906,
+    "north_edge_moves": 488,
+    "east_reachable_edge_moves": 52,
+    "south_edge_moves": 179
+  },
+  "max_camera_reachable": [
+    440,
+    192
+  ],
+  "max_camera_clamp": [
+    448,
+    192
+  ]
+}

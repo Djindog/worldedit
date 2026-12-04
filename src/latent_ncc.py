@@ -16,6 +16,40 @@ def _ncc(a, b):
     return (a * b).sum() / (a.norm() * b.norm()).clamp_min(1e-8)
 
 
+def _camera_evidence(cur, prev, dx, dy, x, y, player_h, player_w):
+    """Score scrolling against a fixed camera on the same background cells."""
+    _, h, w = cur.shape
+    mask = cur.new_ones((h, w))
+    mask[
+        max(0, y + min(dy, 0) - 2) : min(h, y + player_h + max(dy, 0) + 2),
+        max(0, x + min(dx, 0) - 2) : min(w, x + player_w + max(dx, 0) + 2),
+    ] = 0
+    weight = mask[1:-1, 1:-1] * mask[1 + dy : h - 1 + dy, 1 + dx : w - 1 + dx]
+    a = cur[:, 1:-1, 1:-1]
+    count = (weight.sum() * a.shape[0]).clamp_min(1)
+    ac = (a - (a * weight).sum() / count) * weight
+    norm = ac.norm()
+
+    def score(b):
+        bc = (b - (b * weight).sum() / count) * weight
+        return (ac * bc).sum() / (norm * bc.norm()).clamp_min(1e-8)
+
+    gain = score(prev[:, 1 + dy : h - 1 + dy, 1 + dx : w - 1 + dx]) - score(prev[:, 1:-1, 1:-1])
+    return gain.item(), weight
+
+
+def _player_gain(cur, prev, dx, dy, x0, x1, y0, y1):
+    """Return shifted minus stationary NCC, or None for missing registration evidence."""
+    if x1 <= x0 or y1 <= y0:
+        return None
+    patch = prev[:, y0:y1, x0:x1]
+    shifted = _ncc(patch, cur[:, y0 + dy : y1 + dy, x0 + dx : x1 + dx])
+    stationary = _ncc(patch, cur[:, y0:y1, x0:x1])
+    gain = (shifted - stationary).item()
+    # Flat patches have zero NCC under both hypotheses.
+    return None if gain == 0 and shifted.item() == 0 else gain
+
+
 @torch.no_grad()
 def estimate_deltas_from_latents(
     z_cur,
@@ -28,10 +62,10 @@ def estimate_deltas_from_latents(
     eps=0.01,
     debug=False,
 ):
-    """Return camera and world-player motion in latent cells for one frame pair."""
+    """Estimate camera and world-player deltas. Debug gains use background and sprite-core NCC."""
     dx, dy = ACTION_TO_DELTA.get(action, (0, 0))
-    stats = {"camera_gain": 0.0, "player_gain": 0.0} if debug else {}
     result = (0, 0, 0, 0)
+    camera_gain, player_gain = 0.0, None
     if dx or dy:
         cur, prev = (
             z.squeeze(0).float() if z.ndim == 4 else z.float() for z in (z_cur, z_prev)
@@ -40,49 +74,20 @@ def estimate_deltas_from_latents(
             raise ValueError("Expected matching CHW or 1CHW latents")
         _, h, w = cur.shape
         x, y = player_vx, player_vy
-        mask = cur.new_ones((h, w))
-        mask[
-            max(0, y + min(dy, 0) - 2) : min(h, y + player_h + max(dy, 0) + 2),
-            max(0, x + min(dx, 0) - 2) : min(w, x + player_w + max(dx, 0) + 2),
-        ] = 0
-        # Score both hypotheses on identical valid source/destination support.
-        weight = mask[1:-1, 1:-1] * mask[1 + dy : h - 1 + dy, 1 + dx : w - 1 + dx]
-        a = cur[:, 1:-1, 1:-1]
-
-        def background_score(b):
-            count = (weight.sum() * a.shape[0]).clamp_min(1)
-            ac = (a - (a * weight).sum() / count) * weight
-            bc = (b - (b * weight).sum() / count) * weight
-            return (ac * bc).sum() / (ac.norm() * bc.norm()).clamp_min(1e-8)
-
-        camera_gain = (
-            background_score(prev[:, 1 + dy : h - 1 + dy, 1 + dx : w - 1 + dx])
-            - background_score(prev[:, 1:-1, 1:-1])
-        ).item()
-        if debug:
-            stats["camera_gain"] = camera_gain
+        camera_gain, _ = _camera_evidence(cur, prev, dx, dy, x, y, player_h, player_w)
+        if debug or camera_gain <= eps:
+            # The top two latent rows contain mostly background. Clip both views of the core.
+            player_gain = _player_gain(
+                cur, prev, dx, dy, max(0, -dx, x), min(w, w - dx, x + player_w),
+                max(0, -dy, y + 2), min(h, h - dy, y + player_h),
+            )
         if camera_gain > eps:
             result = dx, dy, dx, dy
-        if debug or camera_gain <= eps:
-            x0, x1 = max(0, -dx, x), min(w, w - dx, x + player_w)
-            y0, y1 = max(0, -dy, y), min(h, h - dy, y + player_h)
-            if x1 > x0 and y1 > y0:
-                patch = prev[:, y0:y1, x0:x1]
-                player_gain = (
-                    _ncc(patch, cur[:, y0 + dy : y1 + dy, x0 + dx : x1 + dx])
-                    - _ncc(patch, cur[:, y0:y1, x0:x1])
-                ).item()
-                if debug:
-                    stats["player_gain"] = player_gain
-                if camera_gain <= eps:
-                    # Local reveal energy compensates for mixed sprite and background cells.
-                    reveal = (cur[:, y0:y1, x0:x1] - patch).abs().mean()
-                    noise = ((a - prev[:, 1:-1, 1:-1]).abs() * weight).sum() / (
-                        weight.sum() * a.shape[0]
-                    ).clamp_min(1)
-                    if player_gain > eps or (reveal - noise).item() > 0.44:
-                        result = 0, 0, dx, dy
-    return (result, stats) if debug else result
+        elif player_gain is not None and player_gain > -0.08:
+            result = 0, 0, dx, dy
+    if debug:
+        return result, {"camera_gain": camera_gain, "player_gain": player_gain or 0.0}
+    return result
 
 
 def gt_delta(meta, ep, t):

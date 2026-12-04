@@ -274,3 +274,29 @@ The live engine keeps canonical movement and memory in Stage 1 and applies the t
 | 14, 1 | 4.57 | 37.6% | 0.2684 | 0.7637 | 39.16 | 19.89 |
 
 **Visual QA Gate #2 retained the `ObjectEditor.edit_object` default of (20, 2).** The one-candidate edits lost pumpkin structure on `winter_alpine` and `edo_sakura` even though their revisit scores exceeded 39 dB. A repeatable crop can preserve a poorly formed object. Callers can select the faster two-candidate setting through the optional `num_steps=14, num_candidates=2` keywords on `WorldEditEngine.edit_object`. [Engine forwarding](src/world_engine.py) · [Edit measurements](outputs/wave5/edit_speed_ablation_metrics.json)
+
+## Wave 6 Update
+
+| Decision | Measured result | Evidence |
+|---|---|---|
+| Track 1 · Score the overlapping sprite core | On 28,512 clean ground-truth transitions from episodes 0–95, the −0.08 core NCC threshold preserved 28,512/28,512 camera shifts. Correct full deltas rose from 28,356 to 28,414, collisions from 2,307 to 2,344 of 2,347, and border moves from 2,643 to 2,664 of 2,759. With the step-3,750 weights, episodes 92–95 improved from 34.16 to **35.12 dB** and retained 240/240 camera shifts and 10/10 collisions. | [Tracker](src/latent_ncc.py) · [Ablation protocol](scripts/eval_wave6_ncc_upgrade.py) · [Clean and rollout results](outputs/wave6/ncc_upgrade_ablation.json) |
+| Track 1 · Compare the memory-free probe with the final pass | On `wall_ram_sequence` at t=53, the old probe correctly saw a stop, but the final pass reported player movement into the wall. With the new tracker and no further training, the route rose from 15.96 to **35.75 dB** with zero misses. On `double_figure_eight` at t=57, both passes still reported a stop as the reference camera and player moved down. On `border_corners_loop` at t=26, the final pass recovered the player’s downward motion but missed the scroll. | [Per-pass gains, deltas and ground truth](outputs/wave6/ncc_upgrade_ablation.json) |
+| Track 2 · Audit the border training shard | The 32 episodes contain 660 border moves and 820 off-center scrolls, including 262 downward. All 3,456 audited 16-action windows were absent from the 7,469 distinct reference windows across 160 archive episodes and six OOD routes. Full action-sequence hash matches also totaled zero. | [Shard generator](scripts/generate_stage1_border_shard.py) · [Manifest and leak audit](outputs/wave6/border_shard_manifest.json) |
+| Track 2 · Require both held-out and OOD gates | Sampling 62% archive and 38% shard, the `step=1000` EMA (4,750 cumulative) passed both gates at **36.93 dB** held-out, including **40.43 dB** on episode 92, with 240/240 camera shifts and 10/10 collisions. The `step=2000` EMA fell to 35.42 dB, 238/240 shifts and 9/10 collisions. At episode 95, t=40, both passes predicted a one-cell rightward camera and player move into the wall. Promoting the earlier EMA added **0 GB** of checkpoint storage. | [Training and gate criteria](scripts/train_stage1_ncc_mem_w6.py) · [Candidate scores and collision traces](outputs/wave6/stage1_ncc_mem_w6_eval.json) |
+
+**Track 2 · 720-step adversarial OOD stress.** Against Wave 5 on the same six routes, the promoted EMA gained 0.63 dB pooled RGB PSNR, 46 correct camera shifts, nine correct collisions and 14 correct border moves. Misses count any incorrect component of the camera/player delta. All 237 remaining misses occurred on four routes with off-center downward-scroll or north-corridor stalls at `probe_steps=1`. [Wave 5 baseline](outputs/wave5/stage1_ood_720step_metrics.json) · [Wave 6 scores and traces](outputs/wave6/stage1_ood_720step_w6_metrics.json)
+
+| Trajectory | RGB PSNR (dB) | Camera correct | Collisions correct | Border moves correct | Full-delta misses |
+|---|---:|---:|---:|---:|---:|
+| `wall_ram_sequence` | 35.74 | 120/120 | 24/24 | 14/14 | 0 |
+| `border_corners_loop` | 12.02 | 57/120 | 3/3 | 19/52 | 96 |
+| `double_figure_eight` | 13.60 | 69/120 | 2/2 | 3/4 | 52 |
+| `zigzag_obstacles` | 12.44 | 103/120 | 7/11 | 13/32 | 36 |
+| `pond_fence_gauntlet` | 12.81 | 77/120 | 2/5 | 10/28 | 53 |
+| `long_random_explore` | 31.77 | 120/120 | 8/8 | 44/44 | 0 |
+| **Pooled** | **14.42** | **546/720 (75.83%)** | **46/53 (86.79%)** | **103/174 (59.20%)** | **237** (Wave 5 had 276) |
+
+| Integration check | Wave 6 result | Evidence |
+|---|---|---|
+| Track 3 · End-to-end edit and revisit | Over 224 frames, the edit took 14.812 s and spent nine frames offscreen. The walk returned to its starting pose with 16 visible pinned cells and **36.00 dB** edit-box PSNR. Peak allocated VRAM was **13.70 GB**. The full pytest suite passed **32/32**. | [E2E run record](outputs/wave6/e2e_metrics_w6.json) · [NCC regressions](tests/test_latent_ncc.py) · [Cache regression](tests/test_world_engine_cache.py) |
+| Track 4 · WebSocket frame delivery | Reset and step each use one worker dispatch for inference, the optional recording copy and JPEG/base64 encoding. Identical display and canonical frames share one encode. Uvicorn disables per-message deflate while the encoder retains Q96 and 4:4:4 sampling. | [Worker helpers, encoder and Uvicorn configuration](ui/server.py) |

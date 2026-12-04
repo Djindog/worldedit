@@ -1,0 +1,5101 @@
+{
+  "reference_step": 3750,
+  "baseline_sha256": "9c763f9b946ea97c5b726dcdeb997b7189ba6abe5ebb842928838f77a3b4c5e6",
+  "promoted": true,
+  "history": [
+    {
+      "step": 1000,
+      "cumulative_step": 4750,
+      "heldout": {
+        "per_episode": {
+          "92": {
+            "rgb_psnr_db": 40.42757980523133,
+            "ms_per_frame": 137.2002792855104,
+            "camera_correct": 60,
+            "camera_total": 60,
+            "collision_correct": 1,
+            "collision_total": 1,
+            "events": [
+              {
+                "t": 12,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": -0.622741162776947,
+                  "player_gain": 0.4007734954357147,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6291449069976807,
+                  "player_gain": 0.43543681502342224,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 13,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": -0.62344890832901,
+                  "player_gain": 0.47902098298072815,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6297276616096497,
+                  "player_gain": 0.4816442131996155,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 14,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": -0.6219989061355591,
+                  "player_gain": 0.419048547744751,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6289676427841187,
+                  "player_gain": 0.4202670753002167,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 15,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": -0.6182973384857178,
+                  "player_gain": 0.4420560598373413,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6261217594146729,
+                  "player_gain": 0.44329318404197693,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 16,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.43026453256607056,
+                  "player_gain": -0.42119449377059937,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.60747230052948,
+                  "player_gain": -0.4350680708885193,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 17,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5987823009490967,
+                  "player_gain": -0.3830313980579376,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.6113500595092773,
+                  "player_gain": -0.3626706600189209,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 18,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5907719135284424,
+                  "player_gain": -0.4051048755645752,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.5999106764793396,
+                  "player_gain": -0.4323427677154541,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 19,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5912480354309082,
+                  "player_gain": -0.4237808883190155,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.5953704118728638,
+                  "player_gain": -0.3794950544834137,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 20,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.6022293567657471,
+                  "player_gain": -0.5093425512313843,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.6093610525131226,
+                  "player_gain": -0.5297225713729858,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 21,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.6056828498840332,
+                  "player_gain": -0.41041672229766846,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.6072245836257935,
+                  "player_gain": -0.4306785762310028,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 22,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5973918437957764,
+                  "player_gain": -0.44291388988494873,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.600175142288208,
+                  "player_gain": -0.4495905041694641,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 23,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.598071277141571,
+                  "player_gain": -0.3882160484790802,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.5999805927276611,
+                  "player_gain": -0.40513551235198975,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 24,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5902459025382996,
+                  "player_gain": -0.4860190153121948,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.5918657779693604,
+                  "player_gain": -0.4725121557712555,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 25,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5906419157981873,
+                  "player_gain": -0.42746737599372864,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.5953459739685059,
+                  "player_gain": -0.4009559750556946,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 33,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.4821356534957886,
+                  "player_gain": -0.9188911318778992,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.4885597825050354,
+                  "player_gain": -0.9109482169151306,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              }
+            ]
+          },
+          "93": {
+            "rgb_psnr_db": 41.1878707849379,
+            "ms_per_frame": 134.73019894833365,
+            "camera_correct": 60,
+            "camera_total": 60,
+            "collision_correct": 3,
+            "collision_total": 3,
+            "events": [
+              {
+                "t": 39,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.6068612337112427,
+                  "player_gain": -0.8778648376464844,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6320184469223022,
+                  "player_gain": -0.9295938014984131,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 40,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.6315178871154785,
+                  "player_gain": -0.8979489803314209,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6351855993270874,
+                  "player_gain": -0.9229686856269836,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 49,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.5643907189369202,
+                  "player_gain": -0.6774892807006836,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.5751818418502808,
+                  "player_gain": -0.6883308291435242,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              }
+            ]
+          },
+          "94": {
+            "rgb_psnr_db": 32.27683149447448,
+            "ms_per_frame": 139.5214321790263,
+            "camera_correct": 60,
+            "camera_total": 60,
+            "collision_correct": 2,
+            "collision_total": 2,
+            "events": [
+              {
+                "t": 16,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.4841510057449341,
+                  "player_gain": -0.7688261270523071,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.4914107322692871,
+                  "player_gain": -0.7653114199638367,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 61,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.5671690702438354,
+                  "player_gain": -0.6330798864364624,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.5772022008895874,
+                  "player_gain": -0.6315196752548218,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              }
+            ]
+          },
+          "95": {
+            "rgb_psnr_db": 33.83990482800597,
+            "ms_per_frame": 135.1506277297934,
+            "camera_correct": 60,
+            "camera_total": 60,
+            "collision_correct": 4,
+            "collision_total": 4,
+            "events": [
+              {
+                "t": 9,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.523418664932251,
+                  "player_gain": -0.8602063059806824,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6079836487770081,
+                  "player_gain": -0.858391284942627,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 10,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.6060059070587158,
+                  "player_gain": -0.8920301198959351,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6115891933441162,
+                  "player_gain": -0.8865242600440979,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 40,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.21898233890533447,
+                  "player_gain": -0.824444591999054,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.5029153227806091,
+                  "player_gain": -0.953759491443634,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 57,
+                "action": 3,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.5351077318191528,
+                  "player_gain": -0.9268175363540649,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.5867445468902588,
+                  "player_gain": -0.9353950619697571,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              }
+            ]
+          }
+        },
+        "mean": {
+          "rgb_psnr_db": 36.933046728162424,
+          "ms_per_frame": 136.65063453566594,
+          "camera_accuracy": 1.0,
+          "collision_accuracy": 1.0
+        },
+        "ep95_t40": {
+          "t": 40,
+          "action": 4,
+          "gt": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": true,
+          "probe": {
+            "camera_gain": -0.21898233890533447,
+            "player_gain": -0.824444591999054,
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "final": {
+            "camera_gain": -0.5029153227806091,
+            "player_gain": -0.953759491443634,
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "ambiguous": false,
+          "memory_read": true,
+          "memory_write": true
+        },
+        "pooled": {
+          "camera_correct": 240,
+          "camera_total": 240,
+          "collision_correct": 10,
+          "collision_total": 10
+        }
+      },
+      "ood": {
+        "per_trajectory": {
+          "wall_ram_sequence": {
+            "camera_total": 120,
+            "camera_correct": 120,
+            "collision_total": 24,
+            "collision_correct": 24,
+            "border_move_total": 14,
+            "border_move_correct": 14,
+            "rgb_squared_error": 613812468,
+            "rgb_samples": 35389440,
+            "revisit_steps": 57,
+            "revisit_rgb_squared_error": 438979734,
+            "revisit_rgb_samples": 16809984,
+            "mismatch_total": 0,
+            "camera_accuracy": 1.0,
+            "collision_accuracy": 1.0,
+            "border_move_accuracy": 1.0,
+            "rgb_psnr_db": 35.73918345569041,
+            "revisit_rgb_psnr_db": 33.962031899345234,
+            "first_mismatches": [],
+            "initial_pose": [
+              104,
+              168,
+              192,
+              224
+            ],
+            "action_sha256": "f6a4f5c08c5dbbf37c6399b9c0ffaf5b88d8ab0d3c860e58505e495ee99463ec",
+            "scored_actions": [
+              2,
+              2,
+              2,
+              2,
+              1,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              1,
+              2,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              3,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              1,
+              2,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          },
+          "border_corners_loop": {
+            "camera_total": 120,
+            "camera_correct": 57,
+            "collision_total": 3,
+            "collision_correct": 3,
+            "border_move_total": 52,
+            "border_move_correct": 19,
+            "rgb_squared_error": 144641603912,
+            "rgb_samples": 35389440,
+            "mismatch_total": 96,
+            "revisit_steps": 24,
+            "revisit_rgb_squared_error": 18379734494,
+            "revisit_rgb_samples": 7077888,
+            "camera_accuracy": 0.475,
+            "collision_accuracy": 1.0,
+            "border_move_accuracy": 0.36538461538461536,
+            "rgb_psnr_db": 12.016608223213641,
+            "revisit_rgb_psnr_db": 13.986448135206079,
+            "first_mismatches": [
+              {
+                "t": 14,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 26,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "collided": false
+              },
+              {
+                "t": 27,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "collided": false
+              },
+              {
+                "t": 28,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 29,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "collided": false
+              },
+              {
+                "t": 30,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 31,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 32,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 33,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 34,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              }
+            ],
+            "initial_pose": [
+              8,
+              8,
+              96,
+              64
+            ],
+            "action_sha256": "2e84bf1387712b5de90ce5e7c7a8eda4ce39256ee0063d9898f34dacacd47cbb",
+            "scored_actions": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              1,
+              3,
+              2
+            ]
+          },
+          "double_figure_eight": {
+            "camera_total": 120,
+            "camera_correct": 69,
+            "collision_total": 2,
+            "collision_correct": 2,
+            "border_move_total": 4,
+            "border_move_correct": 3,
+            "rgb_squared_error": 100417344500,
+            "rgb_samples": 35389440,
+            "revisit_steps": 54,
+            "revisit_rgb_squared_error": 83473504221,
+            "revisit_rgb_samples": 15925248,
+            "mismatch_total": 52,
+            "camera_accuracy": 0.575,
+            "collision_accuracy": 1.0,
+            "border_move_accuracy": 0.75,
+            "rgb_psnr_db": 13.601453188833545,
+            "revisit_rgb_psnr_db": 10.936179195065028,
+            "first_mismatches": [
+              {
+                "t": 57,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 58,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 59,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 60,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 61,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 62,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 67,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 68,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 69,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 70,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              }
+            ],
+            "initial_pose": [
+              136,
+              24,
+              224,
+              80
+            ],
+            "action_sha256": "0cef18159acd254ade10966c66ce3ff97b43efc71a42a744dae13b95543ba8f7",
+            "scored_actions": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4
+            ]
+          },
+          "zigzag_obstacles": {
+            "camera_total": 120,
+            "camera_correct": 103,
+            "collision_total": 11,
+            "collision_correct": 7,
+            "border_move_total": 32,
+            "border_move_correct": 13,
+            "rgb_squared_error": 131147641229,
+            "rgb_samples": 35389440,
+            "revisit_steps": 54,
+            "revisit_rgb_squared_error": 68780745149,
+            "revisit_rgb_samples": 15925248,
+            "mismatch_total": 36,
+            "camera_accuracy": 0.8583333333333333,
+            "collision_accuracy": 0.6363636363636364,
+            "border_move_accuracy": 0.40625,
+            "rgb_psnr_db": 12.441935673713667,
+            "revisit_rgb_psnr_db": 11.776996885683655,
+            "first_mismatches": [
+              {
+                "t": 22,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 23,
+                "action": 3,
+                "gt": [
+                  -1,
+                  0,
+                  -1,
+                  0
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 24,
+                "action": 3,
+                "gt": [
+                  -1,
+                  0,
+                  -1,
+                  0
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 26,
+                "action": 3,
+                "gt": [
+                  -1,
+                  0,
+                  -1,
+                  0
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 27,
+                "action": 3,
+                "gt": [
+                  -1,
+                  0,
+                  -1,
+                  0
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 29,
+                "action": 3,
+                "gt": [
+                  -1,
+                  0,
+                  -1,
+                  0
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 30,
+                "action": 3,
+                "gt": [
+                  -1,
+                  0,
+                  -1,
+                  0
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 37,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 40,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 43,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              }
+            ],
+            "initial_pose": [
+              104,
+              24,
+              192,
+              80
+            ],
+            "action_sha256": "0168f395a183b48bd945167011569c30e728c78864b3b70e10d3191678596eea",
+            "scored_actions": [
+              1,
+              1,
+              3,
+              3,
+              1,
+              1,
+              4,
+              4,
+              1,
+              1,
+              3,
+              3,
+              1,
+              1,
+              4,
+              4,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              2,
+              4,
+              2,
+              2,
+              3,
+              2,
+              2,
+              4,
+              2,
+              2,
+              3,
+              2,
+              2,
+              4,
+              2,
+              2,
+              3,
+              2,
+              4
+            ]
+          },
+          "pond_fence_gauntlet": {
+            "camera_total": 120,
+            "camera_correct": 77,
+            "collision_total": 5,
+            "collision_correct": 2,
+            "border_move_total": 28,
+            "border_move_correct": 10,
+            "rgb_squared_error": 120384747597,
+            "rgb_samples": 35389440,
+            "mismatch_total": 53,
+            "revisit_steps": 43,
+            "revisit_rgb_squared_error": 53488932751,
+            "revisit_rgb_samples": 12681216,
+            "camera_accuracy": 0.6416666666666667,
+            "collision_accuracy": 0.4,
+            "border_move_accuracy": 0.35714285714285715,
+            "rgb_psnr_db": 12.81382584775364,
+            "revisit_rgb_psnr_db": 11.879773282156005,
+            "first_mismatches": [
+              {
+                "t": 27,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 28,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 29,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 30,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 31,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 32,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 33,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 34,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 36,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  -1,
+                  0,
+                  -1
+                ],
+                "collided": false
+              },
+              {
+                "t": 37,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  -1,
+                  0,
+                  -1
+                ],
+                "collided": false
+              }
+            ],
+            "initial_pose": [
+              72,
+              168,
+              160,
+              224
+            ],
+            "action_sha256": "ec1a95118a461c89fe9f71f6cfaccca737ed81c70ee800dbdfb73eaeb3dd096b",
+            "scored_actions": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              1,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          },
+          "long_random_explore": {
+            "camera_total": 120,
+            "camera_correct": 120,
+            "collision_total": 8,
+            "collision_correct": 8,
+            "border_move_total": 44,
+            "border_move_correct": 44,
+            "rgb_squared_error": 1530738725,
+            "rgb_samples": 35389440,
+            "revisit_steps": 29,
+            "revisit_rgb_squared_error": 303606440,
+            "revisit_rgb_samples": 8552448,
+            "mismatch_total": 0,
+            "camera_accuracy": 1.0,
+            "collision_accuracy": 1.0,
+            "border_move_accuracy": 1.0,
+            "rgb_psnr_db": 31.770529820886082,
+            "revisit_rgb_psnr_db": 32.6285982373298,
+            "first_mismatches": [],
+            "initial_pose": [
+              8,
+              88,
+              96,
+              144
+            ],
+            "action_sha256": "8e726fc6caa992e51b88f61088fd1b22ba323856b2413f95e3c67ccb0b4c8cc3",
+            "scored_actions": [
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              1,
+              1,
+              1,
+              1,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              1,
+              1,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              4,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              1
+            ]
+          }
+        },
+        "pooled": {
+          "camera_total": 720,
+          "camera_correct": 546,
+          "collision_total": 53,
+          "collision_correct": 46,
+          "border_move_total": 174,
+          "border_move_correct": 103,
+          "rgb_squared_error": 498735888431,
+          "rgb_samples": 212336640,
+          "revisit_steps": 261,
+          "revisit_rgb_squared_error": 224865502789,
+          "revisit_rgb_samples": 76972032,
+          "mismatch_total": 237,
+          "camera_accuracy": 0.7583333333333333,
+          "collision_accuracy": 0.8679245283018868,
+          "border_move_accuracy": 0.5919540229885057,
+          "rgb_psnr_db": 14.422346810500333,
+          "revisit_rgb_psnr_db": 13.474904783235804
+        }
+      },
+      "gate_checks": {
+        "heldout_psnr": true,
+        "heldout_camera": true,
+        "heldout_collisions": true,
+        "ep95_t40": true,
+        "ood_psnr": true,
+        "ood_camera": true,
+        "ood_collisions": true,
+        "ood_border": true,
+        "long_random_explore": true,
+        "wall_ram_sequence": true
+      },
+      "eligible": true
+    },
+    {
+      "step": 2000,
+      "cumulative_step": 5750,
+      "heldout": {
+        "per_episode": {
+          "92": {
+            "rgb_psnr_db": 40.57616329014585,
+            "ms_per_frame": 161.15831842180341,
+            "camera_correct": 60,
+            "camera_total": 60,
+            "collision_correct": 1,
+            "collision_total": 1,
+            "events": [
+              {
+                "t": 12,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": -0.6239639520645142,
+                  "player_gain": 0.3992787301540375,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6292531490325928,
+                  "player_gain": 0.43110424280166626,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 13,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": -0.6242905259132385,
+                  "player_gain": 0.47516682744026184,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6298810243606567,
+                  "player_gain": 0.4770740568637848,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 14,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": -0.6227807402610779,
+                  "player_gain": 0.42306506633758545,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6290640830993652,
+                  "player_gain": 0.42086467146873474,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 15,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": -0.6193488836288452,
+                  "player_gain": 0.4401206374168396,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.626134991645813,
+                  "player_gain": 0.4435345232486725,
+                  "delta": [
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 16,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.4547170400619507,
+                  "player_gain": -0.42247381806373596,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.6075776219367981,
+                  "player_gain": -0.4354439079761505,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 17,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.600964367389679,
+                  "player_gain": -0.3821374177932739,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.6114622950553894,
+                  "player_gain": -0.3616601228713989,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 18,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5916665196418762,
+                  "player_gain": -0.4066535234451294,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.5999985933303833,
+                  "player_gain": -0.43189725279808044,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 19,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.591704249382019,
+                  "player_gain": -0.4246240556240082,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.5953714847564697,
+                  "player_gain": -0.3802974224090576,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 20,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.6030644774436951,
+                  "player_gain": -0.5083803534507751,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.6093131303787231,
+                  "player_gain": -0.5295664072036743,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 21,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.6060799360275269,
+                  "player_gain": -0.4126833379268646,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.6071392297744751,
+                  "player_gain": -0.43013936281204224,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 22,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5979849696159363,
+                  "player_gain": -0.44218626618385315,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.6004080772399902,
+                  "player_gain": -0.44829532504081726,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 23,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5986610651016235,
+                  "player_gain": -0.389871209859848,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.6001800298690796,
+                  "player_gain": -0.4065752625465393,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 24,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5909796953201294,
+                  "player_gain": -0.48595917224884033,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.59184730052948,
+                  "player_gain": -0.4722999334335327,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 25,
+                "action": 4,
+                "gt": [
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "collided": false,
+                "probe": {
+                  "camera_gain": 0.5913571119308472,
+                  "player_gain": -0.425231009721756,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.5953861474990845,
+                  "player_gain": -0.40024736523628235,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 33,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.48246103525161743,
+                  "player_gain": -0.91771000623703,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.48877233266830444,
+                  "player_gain": -0.9102408289909363,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              }
+            ]
+          },
+          "93": {
+            "rgb_psnr_db": 41.24380139801211,
+            "ms_per_frame": 147.11241303787878,
+            "camera_correct": 60,
+            "camera_total": 60,
+            "collision_correct": 3,
+            "collision_total": 3,
+            "events": [
+              {
+                "t": 39,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.6084370613098145,
+                  "player_gain": -0.884513795375824,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6321035027503967,
+                  "player_gain": -0.9331517815589905,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 40,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.6319020390510559,
+                  "player_gain": -0.9006055593490601,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6352828741073608,
+                  "player_gain": -0.9237293004989624,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 49,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.565045952796936,
+                  "player_gain": -0.6563490033149719,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.5755302309989929,
+                  "player_gain": -0.6638261079788208,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              }
+            ]
+          },
+          "94": {
+            "rgb_psnr_db": 32.30097789607795,
+            "ms_per_frame": 140.81738679669797,
+            "camera_correct": 60,
+            "camera_total": 60,
+            "collision_correct": 2,
+            "collision_total": 2,
+            "events": [
+              {
+                "t": 16,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.4844268560409546,
+                  "player_gain": -0.7644736170768738,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.49133384227752686,
+                  "player_gain": -0.7603956460952759,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 61,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.5677413940429688,
+                  "player_gain": -0.6334831714630127,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.5773254632949829,
+                  "player_gain": -0.6317582130432129,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              }
+            ]
+          },
+          "95": {
+            "rgb_psnr_db": 27.54422350473899,
+            "ms_per_frame": 142.90632063833377,
+            "camera_correct": 58,
+            "camera_total": 60,
+            "collision_correct": 3,
+            "collision_total": 4,
+            "events": [
+              {
+                "t": 9,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.5481208562850952,
+                  "player_gain": -0.8668138980865479,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6079521179199219,
+                  "player_gain": -0.8606588840484619,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 10,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.6064954996109009,
+                  "player_gain": -0.8935427069664001,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.6113701462745667,
+                  "player_gain": -0.8851763010025024,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 40,
+                "action": 4,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": 0.4695664048194885,
+                  "player_gain": -0.7737582325935364,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": 0.47263532876968384,
+                  "player_gain": -0.7782291173934937,
+                  "delta": [
+                    1,
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              },
+              {
+                "t": 57,
+                "action": 3,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": true,
+                "probe": {
+                  "camera_gain": -0.5389113426208496,
+                  "player_gain": -0.9276897311210632,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "final": {
+                  "camera_gain": -0.5868974924087524,
+                  "player_gain": -0.9374248385429382,
+                  "delta": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "ambiguous": false,
+                "memory_read": true,
+                "memory_write": true
+              }
+            ]
+          }
+        },
+        "mean": {
+          "rgb_psnr_db": 35.416291522243725,
+          "ms_per_frame": 147.9986097236785,
+          "camera_accuracy": 0.9916666666666667,
+          "collision_accuracy": 0.9
+        },
+        "ep95_t40": {
+          "t": 40,
+          "action": 4,
+          "gt": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "collided": true,
+          "probe": {
+            "camera_gain": 0.4695664048194885,
+            "player_gain": -0.7737582325935364,
+            "delta": [
+              1,
+              0,
+              1,
+              0
+            ]
+          },
+          "final": {
+            "camera_gain": 0.47263532876968384,
+            "player_gain": -0.7782291173934937,
+            "delta": [
+              1,
+              0,
+              1,
+              0
+            ]
+          },
+          "ambiguous": false,
+          "memory_read": true,
+          "memory_write": true
+        },
+        "pooled": {
+          "camera_correct": 238,
+          "camera_total": 240,
+          "collision_correct": 9,
+          "collision_total": 10
+        }
+      },
+      "ood": {
+        "per_trajectory": {
+          "wall_ram_sequence": {
+            "camera_total": 120,
+            "camera_correct": 120,
+            "collision_total": 24,
+            "collision_correct": 24,
+            "border_move_total": 14,
+            "border_move_correct": 14,
+            "rgb_squared_error": 615129094,
+            "rgb_samples": 35389440,
+            "revisit_steps": 57,
+            "revisit_rgb_squared_error": 439460287,
+            "revisit_rgb_samples": 16809984,
+            "mismatch_total": 0,
+            "camera_accuracy": 1.0,
+            "collision_accuracy": 1.0,
+            "border_move_accuracy": 1.0,
+            "rgb_psnr_db": 35.72987782810027,
+            "revisit_rgb_psnr_db": 33.957280259347236,
+            "first_mismatches": [],
+            "initial_pose": [
+              104,
+              168,
+              192,
+              224
+            ],
+            "action_sha256": "f6a4f5c08c5dbbf37c6399b9c0ffaf5b88d8ab0d3c860e58505e495ee99463ec",
+            "scored_actions": [
+              2,
+              2,
+              2,
+              2,
+              1,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              1,
+              2,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              3,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              1,
+              2,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          },
+          "border_corners_loop": {
+            "camera_total": 120,
+            "camera_correct": 45,
+            "collision_total": 3,
+            "collision_correct": 3,
+            "border_move_total": 52,
+            "border_move_correct": 19,
+            "rgb_squared_error": 147388477595,
+            "rgb_samples": 35389440,
+            "mismatch_total": 94,
+            "revisit_steps": 24,
+            "revisit_rgb_squared_error": 19523055247,
+            "revisit_rgb_samples": 7077888,
+            "camera_accuracy": 0.375,
+            "collision_accuracy": 1.0,
+            "border_move_accuracy": 0.36538461538461536,
+            "rgb_psnr_db": 11.934905183513035,
+            "revisit_rgb_psnr_db": 13.724362637153455,
+            "first_mismatches": [
+              {
+                "t": 14,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 26,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "collided": false
+              },
+              {
+                "t": 27,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "collided": false
+              },
+              {
+                "t": 28,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 29,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "collided": false
+              },
+              {
+                "t": 30,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "collided": false
+              },
+              {
+                "t": 31,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "collided": false
+              },
+              {
+                "t": 32,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 33,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 34,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              }
+            ],
+            "initial_pose": [
+              8,
+              8,
+              96,
+              64
+            ],
+            "action_sha256": "2e84bf1387712b5de90ce5e7c7a8eda4ce39256ee0063d9898f34dacacd47cbb",
+            "scored_actions": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              1,
+              3,
+              2
+            ]
+          },
+          "double_figure_eight": {
+            "camera_total": 120,
+            "camera_correct": 69,
+            "collision_total": 2,
+            "collision_correct": 2,
+            "border_move_total": 4,
+            "border_move_correct": 3,
+            "rgb_squared_error": 100418973117,
+            "rgb_samples": 35389440,
+            "revisit_steps": 54,
+            "revisit_rgb_squared_error": 83496970296,
+            "revisit_rgb_samples": 15925248,
+            "mismatch_total": 52,
+            "camera_accuracy": 0.575,
+            "collision_accuracy": 1.0,
+            "border_move_accuracy": 0.75,
+            "rgb_psnr_db": 13.601382753427773,
+            "revisit_rgb_psnr_db": 10.934958477811751,
+            "first_mismatches": [
+              {
+                "t": 57,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 58,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 59,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 60,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 61,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 62,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 67,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 68,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 69,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 70,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              }
+            ],
+            "initial_pose": [
+              136,
+              24,
+              224,
+              80
+            ],
+            "action_sha256": "0cef18159acd254ade10966c66ce3ff97b43efc71a42a744dae13b95543ba8f7",
+            "scored_actions": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4
+            ]
+          },
+          "zigzag_obstacles": {
+            "camera_total": 120,
+            "camera_correct": 107,
+            "collision_total": 11,
+            "collision_correct": 7,
+            "border_move_total": 32,
+            "border_move_correct": 8,
+            "rgb_squared_error": 75421688778,
+            "rgb_samples": 35389440,
+            "revisit_steps": 54,
+            "revisit_rgb_squared_error": 38258203432,
+            "revisit_rgb_samples": 15925248,
+            "mismatch_total": 37,
+            "camera_accuracy": 0.8916666666666667,
+            "collision_accuracy": 0.6363636363636364,
+            "border_move_accuracy": 0.25,
+            "rgb_psnr_db": 14.84457798785213,
+            "revisit_rgb_psnr_db": 14.324419929660287,
+            "first_mismatches": [
+              {
+                "t": 22,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 23,
+                "action": 3,
+                "gt": [
+                  -1,
+                  0,
+                  -1,
+                  0
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 24,
+                "action": 3,
+                "gt": [
+                  -1,
+                  0,
+                  -1,
+                  0
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 31,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 34,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 37,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 40,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 43,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 46,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 49,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              }
+            ],
+            "initial_pose": [
+              104,
+              24,
+              192,
+              80
+            ],
+            "action_sha256": "0168f395a183b48bd945167011569c30e728c78864b3b70e10d3191678596eea",
+            "scored_actions": [
+              1,
+              1,
+              3,
+              3,
+              1,
+              1,
+              4,
+              4,
+              1,
+              1,
+              3,
+              3,
+              1,
+              1,
+              4,
+              4,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              1,
+              3,
+              3,
+              2,
+              3,
+              3,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              4,
+              4,
+              1,
+              4,
+              4,
+              2,
+              2,
+              4,
+              2,
+              2,
+              3,
+              2,
+              2,
+              4,
+              2,
+              2,
+              3,
+              2,
+              2,
+              4,
+              2,
+              2,
+              3,
+              2,
+              4
+            ]
+          },
+          "pond_fence_gauntlet": {
+            "camera_total": 120,
+            "camera_correct": 77,
+            "collision_total": 5,
+            "collision_correct": 2,
+            "border_move_total": 28,
+            "border_move_correct": 10,
+            "rgb_squared_error": 120371141937,
+            "rgb_samples": 35389440,
+            "mismatch_total": 53,
+            "revisit_steps": 43,
+            "revisit_rgb_squared_error": 53485641753,
+            "revisit_rgb_samples": 12681216,
+            "camera_accuracy": 0.6416666666666667,
+            "collision_accuracy": 0.4,
+            "border_move_accuracy": 0.35714285714285715,
+            "rgb_psnr_db": 12.814316707028432,
+            "revisit_rgb_psnr_db": 11.880040497478605,
+            "first_mismatches": [
+              {
+                "t": 27,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 28,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 29,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 30,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 31,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 32,
+                "action": 2,
+                "gt": [
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 33,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 34,
+                "action": 2,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "pred": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "collided": false
+              },
+              {
+                "t": 36,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  -1,
+                  0,
+                  -1
+                ],
+                "collided": false
+              },
+              {
+                "t": 37,
+                "action": 1,
+                "gt": [
+                  0,
+                  0,
+                  0,
+                  -1
+                ],
+                "pred": [
+                  0,
+                  -1,
+                  0,
+                  -1
+                ],
+                "collided": false
+              }
+            ],
+            "initial_pose": [
+              72,
+              168,
+              160,
+              224
+            ],
+            "action_sha256": "ec1a95118a461c89fe9f71f6cfaccca737ed81c70ee800dbdfb73eaeb3dd096b",
+            "scored_actions": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              1,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          },
+          "long_random_explore": {
+            "camera_total": 120,
+            "camera_correct": 120,
+            "collision_total": 8,
+            "collision_correct": 8,
+            "border_move_total": 44,
+            "border_move_correct": 44,
+            "rgb_squared_error": 1537315655,
+            "rgb_samples": 35389440,
+            "revisit_steps": 29,
+            "revisit_rgb_squared_error": 304945148,
+            "revisit_rgb_samples": 8552448,
+            "mismatch_total": 0,
+            "camera_accuracy": 1.0,
+            "collision_accuracy": 1.0,
+            "border_move_accuracy": 1.0,
+            "rgb_psnr_db": 31.75191001544337,
+            "revisit_rgb_psnr_db": 32.609490755019976,
+            "first_mismatches": [],
+            "initial_pose": [
+              8,
+              88,
+              96,
+              144
+            ],
+            "action_sha256": "8e726fc6caa992e51b88f61088fd1b22ba323856b2413f95e3c67ccb0b4c8cc3",
+            "scored_actions": [
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              1,
+              1,
+              1,
+              1,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              1,
+              1,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              1,
+              1,
+              1,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              4,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              1
+            ]
+          }
+        },
+        "pooled": {
+          "camera_total": 720,
+          "camera_correct": 538,
+          "collision_total": 53,
+          "collision_correct": 46,
+          "border_move_total": 174,
+          "border_move_correct": 98,
+          "rgb_squared_error": 445752726176,
+          "rgb_samples": 212336640,
+          "revisit_steps": 261,
+          "revisit_rgb_squared_error": 195508276163,
+          "revisit_rgb_samples": 76972032,
+          "mismatch_total": 236,
+          "camera_accuracy": 0.7472222222222222,
+          "collision_accuracy": 0.8679245283018868,
+          "border_move_accuracy": 0.5632183908045977,
+          "rgb_psnr_db": 14.910112937441035,
+          "revisit_rgb_psnr_db": 14.082481661375672
+        }
+      },
+      "gate_checks": {
+        "heldout_psnr": true,
+        "heldout_camera": false,
+        "heldout_collisions": false,
+        "ep95_t40": false,
+        "ood_psnr": true,
+        "ood_camera": true,
+        "ood_collisions": true,
+        "ood_border": false,
+        "long_random_explore": true,
+        "wall_ram_sequence": true
+      },
+      "eligible": false
+    }
+  ],
+  "sampling": {
+    "archive_share": 0.62,
+    "shard_share": 0.38,
+    "memory_drop": 0.4,
+    "start_given_drop": 0.08,
+    "start_pool": "archived clean starts 0..23"
+  },
+  "training": {
+    "steps": 2000,
+    "batch": 16,
+    "grad_accum": 2,
+    "lr": [
+      1.5e-05,
+      4e-06
+    ],
+    "weight_decay": 0.0001,
+    "grad_clip": 1.0,
+    "ema_decay_per_update": 0.999,
+    "ema_update_interval": 10,
+    "seed": 46
+  },
+  "inference": {
+    "use_memory": true,
+    "probe_steps": 1,
+    "eps": 0.01,
+    "protect": true
+  },
+  "free_bytes_after_overwrite": 16961056768,
+  "promoted_step": 1000,
+  "selected_step": 1000,
+  "selected_cumulative_step": 4750,
+  "selection": "promoted",
+  "deployed_sha256": "357f4052fd6f04dc1877f6fb7f60000bc3f5a4f96d66de15d7af2009342455b5",
+  "checkpoint_growth_bytes": 0,
+  "noise_start": {
+    "seed": 42,
+    "shape": [
+      256,
+      384,
+      3
+    ],
+    "rgb_std": 59.97647876494645,
+    "mean_abs_horizontal_edge": 3.6583306789398193,
+    "mean_abs_vertical_edge": 5.754697799682617,
+    "rgb_sha256": "26987c34ee2d31f49bb8ec9e6f6807ec8415e7c2cc04dd54936c3419f4611a08"
+  }
+}

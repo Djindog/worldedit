@@ -1,6 +1,6 @@
 # CreativeGen — Editable World Model
 
-**WorldEdit v3.4 · Strategy C Dual-Stream Zero-Odometry · Waves 1–5**
+**WorldEdit v3.4 · Strategy C Dual-Stream Zero-Odometry · Waves 1–6**
 
 Walk through Paper Town, change the architecture with a prompt, replace a shop with a pumpkin, then walk away and return to the edit. Two independent controls choose what is built and how its surface is rendered. The live engine starts only from Gaussian noise with empty spatial memory and uses **zero Tuxemon simulator assets at inference**. Offline training and evaluation use rendered references.
 
@@ -13,20 +13,22 @@ Walk through Paper Town, change the architecture with a prompt, replace a shop w
 3. **Phase 2 · Local object edit.** Select an object with a box or text. On the active architecture, `edit_object` localizes the foreground and runs Best-of-2, 1024px SDXL Orthogonal-LoRA RePaint. Architecture-aware pins store the edit at its world position and restore it when the region comes back into view.
 4. **Knob 2 · Surface medium.** `GlobalWorldRestyler` renders the chosen architecture and visible edits through an adapted decoder at 768×512. The same scene can be explored in pixel art, watercolor or clay.
 
-Wave 1 established the dual stream and tested zero-odometry tracking. Wave 2 made NCC the default and improved edit recall. Wave 3 retained three movement steps and shortened translated walks to two steps. Wave 4 promoted the Stage 1 EMA and translator v3.4 and added architecture-aware pinning. Wave 5 measured the engine and UI encoder, challenged movement on six new routes, and tested the cost of faster edits. [MILESTONES_AND_DECISIONS.md](MILESTONES_AND_DECISIONS.md) · [REPORT_EVIDENCE_AND_DECISIONS.md](REPORT_EVIDENCE_AND_DECISIONS.md)
+- **Waves 1–3** established the dual stream, made NCC the default, improved edit recall and shortened translated walks to two steps.
+- **Waves 4–5** promoted the Stage 1 EMA and translator v3.4, added architecture-aware pinning and measured engine speed, UI encoding and six adversarial routes. [Milestones](MILESTONES_AND_DECISIONS.md)
+- **Wave 6** changed how NCC tracks the player at the viewport edge. With the existing weights, held-out PSNR reached 35.12 dB. Training on a mix of archived episodes and a new 32-episode border shard raised it to 36.93 dB. [Wave 6 evidence](REPORT_EVIDENCE_AND_DECISIONS.md#wave-6-update)
 
 ## Recorded benchmarks
 
 | Evaluation | Result | Run record |
 |---|---|---|
-| Stage 1 · held-out episodes 92–95 | The step-3,750 EMA in `ncc_no_odom` mode averaged **34.16 dB** RGB PSNR across four episodes. It recovered **240/240 (100%)** camera shifts and **10/10 (100%)** collisions. | [outputs/wave4/stage1_ncc_mem_w4_eval.json](outputs/wave4/stage1_ncc_mem_w4_eval.json) |
-| Wave 5 · 720-step adversarial OOD stress | Six 120-action routes pooled to **13.79 dB**, with **500/720 (69.44%)** camera shifts, **37/53 (69.81%)** collisions and **89/174 (51.15%)** border moves correct. `long_random_explore` reached **31.82 dB**, 120/120 camera, 8/8 collisions and 44/44 border. The other five routes exposed downward-scroll stalls and border-zone `player_vx/vy` drift at corners and obstacles. | [outputs/wave5/stage1_ood_720step_metrics.json](outputs/wave5/stage1_ood_720step_metrics.json) |
+| Stage 1 · zero-odometry, held-out episodes 92–95 | The step-4,750 EMA (Wave 6 +1,000) averaged **36.93 dB** RGB PSNR, up from 34.16 dB in Wave 4. Episode 92 reached **40.43 dB**. The tracker recovered **240/240 (100%)** camera shifts and **10/10 (100%)** collisions. | [Held-out evaluation](outputs/wave6/stage1_ncc_mem_w6_eval.json) |
+| Wave 6 · 720-step adversarial Stage 1 OOD stress | Across six routes, pooled RGB PSNR reached **14.42 dB** (+0.63 dB over Wave 5). Correct counts rose to **546/720 (75.83%)** camera shifts (+46), **46/53 (86.79%)** collisions (+9) and **103/174 (59.20%)** border moves (+14). Full-delta misses fell from **276 to 237**. | [Per-route results](outputs/wave6/stage1_ood_720step_w6_metrics.json) · [Wave 5 baseline](outputs/wave5/stage1_ood_720step_metrics.json) |
 | Semantic translator v3.4 · five shards, 2,064 leak-audited pairs | At step 45,000, mean seen validation PSNR was **34.355 dB**. Edo Sakura scored **29.68 dB** at CFG 1.0. Mean unseen canonical edge cosine was **0.512** (0.5124 to four decimals). | [outputs/strategy_c_v3_4/translator_train_log.json](outputs/strategy_c_v3_4/translator_train_log.json) · [Shard audit](scripts/generate_strategy_c_shard4_biomes.py) |
 | Phase 2 · architecture-aware edit pinning | Mean edit-box revisit PSNR was **35.70 dB** across seven cases. **7/7** returned to origin and **7/7** had the edit offscreen throughout steps 20–28. Across five same-architecture cases, border-harmony MAE fell **61.9%** (54.20 → 20.64). | [outputs/wave4/arch_edit_harmony_metrics.json](outputs/wave4/arch_edit_harmony_metrics.json) |
 | Wave 5 · engine throughput and live UI encoding | Over 50 warm steps per theme, original reached **19.23 FPS** (+7.54%), `edo_sakura` **14.60 FPS** (+2.16%) and `winter_alpine` **13.45 FPS** (+1.77%). Both 30-frame parity replays matched bit for bit before JPEG (`max_abs_diff = 0`). On original frames, UI 4:4:4 Q96 JPEG averaged **43.41 dB** (+10.45 dB vs 4:2:0 Q94). | [outputs/wave5/latency_profile_w5.json](outputs/wave5/latency_profile_w5.json) |
 | Wave 5 · Phase 2 edit-speed Pareto | The **(20, 2)** default averaged **7.31 s**, 0.2945 CLIP target similarity, 0.8100 horizontal/vertical edge ratio and 38.48 dB revisit PSNR. One candidate took 4.43–4.57 s but lost pumpkin structure on `winter_alpine` and `edo_sakura`. Optional **(14, 2)** took **5.83 s** (−20.3% time), with 0.2874 CLIP and 39.19 dB revisit. Select it with `num_steps=14, num_candidates=2` on `WorldEditEngine.edit_object`. | [outputs/wave5/edit_speed_ablation_metrics.json](outputs/wave5/edit_speed_ablation_metrics.json) |
 
-The OOD benchmark seeds each offline rollout with three reference frames and scores the next 120. Its PSNR pools RGB squared error across frames. The throughput benchmark times host-visible engine steps on a GRID A100D-20C and measures JPEG encoding separately.
+The OOD benchmark seeds each offline rollout with three reference frames and scores the next 120. Its PSNR pools RGB squared error across frames. Both `wall_ram_sequence` (**35.74 dB**) and `long_random_explore` (**31.77 dB**) recovered 120/120 camera shifts with zero full-delta misses. The other four routes still stall on off-center downward scrolls or in the north corridor at `probe_steps=1`. The throughput benchmark times host-visible engine steps on a GRID A100D-20C and measures JPEG encoding separately.
 
 ![Stage 1 odometry ablation on held-out Paper Town trajectories](docs/showcase/hero1_odometry_ablation_q1.jpg)
 
@@ -47,12 +49,13 @@ ui/
   server.py                            FastAPI HTTP and WebSocket endpoints
   index.html                           Interactive walk, edit and style controls
 scripts/
-  train_stage1_ncc_mem_w4.py           Stage 1 EMA continuation and promotion gate
+  train_stage1_ncc_mem_w6.py           Stage 1 held-out and adversarial OOD promotion gates
   eval_wave4_arch_edit_harmony.py      Seven edit-and-return cases
   eval_wave5_latency_profile.py        Before/after timing, RGB parity and JPEG quality
   eval_wave5_stage1_ood_stress.py      Six offline 120-step trajectories
   eval_wave5_edit_speed_ablation.py    Edit steps and candidate-count sweep
 tests/                                 Regression tests for memory, pins, caching and releases
+  test_latent_ncc.py                   Camera shifts, sprite-core overlap and two-pass memory writes
 ```
 
 ## Setup, evaluation and live UI
@@ -82,4 +85,4 @@ To launch the live UI, run:
 python ui/server.py --host 0.0.0.0 --port 7860 --steps 3
 ```
 
-Open `http://localhost:7860`. Walk with WASD or the arrow keys, choose an architecture and surface medium independently, and select a region to edit. Source, training-asset and checkpoint attributions are collected in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Open `http://localhost:7860`. For low-latency WebSocket streaming, reset and step encode 4:4:4 Q96 JPEGs on the engine worker and use `ws_per_message_deflate=False`. Walk with WASD or the arrow keys, choose an architecture and surface medium independently, and select a region to edit. Source, training-asset and checkpoint attributions are collected in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
