@@ -3,7 +3,7 @@ titles, captions, boxes and frames around close-ups are overlays). Waiting time 
 adaptation) is cut and the measured time is printed on screen.
 
   1 world model walk            2 camera lock: before / after (same keys)
-  3 region edit                 4 Knob 2 presets while walking
+  3 edits: 6 box sizes / places, team editor vs region edit, measured times      4 Knob 2 presets while walking
   5 Knob 2 before / after       6 open-vocabulary prompts
   7 doors -> generated rooms    8 museum of the journey (close-ups)
 
@@ -39,7 +39,7 @@ from src.paths import project_path
 from src.region_edit import region_edit
 from src.world_engine import WorldEditEngine
 from eval_world_fixes import cap_colour, detect_caps, key_sequence
-from style_bank import pick_box
+from style_bank import ground_mask, pick_box
 
 U, D, L, R = 1, 2, 3, 4
 W, H = 1536, 864
@@ -47,6 +47,7 @@ FB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 F_T, F_M, F_S = ImageFont.truetype(FB, 36), ImageFont.truetype(FB, 24), ImageFont.truetype(FR, 22)
 F_L = ImageFont.truetype(FR, 27)
+F_MONO = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 24)
 GREEN, ORANGE, WHITE, GREY = (140, 230, 160), (255, 196, 120), (240, 242, 248), (170, 178, 192)
 NUM = {}
 
@@ -90,7 +91,7 @@ def pair(a, b, title, la, lb, sub="", ca=ORANGE, cb=GREEN):
     return np.asarray(im)
 
 
-def card(title, lines=(), image=None, frame=False):
+def card(title, lines=(), image=None, frame=False, mono=False):
     im = Image.new("RGB", (W, H), (12, 14, 20))
     d = ImageDraw.Draw(im)
     if image is not None:
@@ -111,7 +112,7 @@ def card(title, lines=(), image=None, frame=False):
         y = H // 2 - 30 * len(lines) - 20
         text(d, (W // 2, y), title, F_T, WHITE)
         for k, line in enumerate(lines):
-            text(d, (W // 2, y + 76 + 46 * k), line, F_L, GREY)
+            text(d, (W // 2, y + 76 + 46 * k), line, F_MONO if mono else F_L, GREY)
     return np.asarray(im)
 
 
@@ -228,30 +229,68 @@ def main():
         s.close()
 
     # ------------------------------------------------------------------ 3 region edit vs team editor
+    EDIT_CASES = [("small", (32, 32), "a small campfire", "ground"),
+                  ("medium", (64, 48), "a red sports car", "ground"),
+                  ("wide", (160, 40), "a row of flower beds", "ground"),
+                  ("tall", (40, 96), "a tall stone tower", "ground"),
+                  ("large", (128, 96), "a pond with lily pads", "ground"),
+                  ("on a building", (96, 80), "a castle", "building")]
+
+    def place(canon, size, where):
+        """box of the given size away from the player: the most ground-like (or most building-like) spot"""
+        g = ground_mask(canon)
+        w, h = size
+        best, score = None, None
+        for y in range(8, 256 - h - 8, 8):
+            for x in range(8, 384 - w - 8, 8):
+                if x < (HOME_VX + 6) * 8 and x + w > (HOME_VX - 2) * 8 and y < (HOME_VY + 10) * 8 and y + h > (HOME_VY - 2) * 8:
+                    continue
+                f = g[y:y + h, x:x + w].mean()
+                sc = f if where == "ground" else -f
+                sc -= 0.002 * (abs(x + w / 2 - 192) + abs(y + h / 2 - 128)) / 8   # stay near the middle
+                if score is None or sc > score:
+                    best, score = (x, y, x + w, y + h), sc
+        return best
+
     def s3(name):
         s = Seg(a.out, name)
         engine.reset(seed=a.town)
-        for k in [R] * 10 + [D] * 6:
+        rows_ = []
+        walks = [[R] * 10 + [D] * 6, [L] * 14, [D] * 12, [R] * 16, [U] * 14, [L] * 10 + [U] * 6]
+        for (label, size, prompt, where), wk in zip(EDIT_CASES, walks):
+            for k in wk:
+                out = engine.step(k)
+                s.add(single(out["frame"], "Edit any region with words", "drag a box, type what should be there"))
+            canon = engine.current_canon_rgb if engine.current_canon_rgb is not None else out["frame"]
+            box = place(canon, size, where)
+            shown = canon.copy()
+            cv2.rectangle(shown, box[:2], (box[2] - 1, box[3] - 1), (255, 220, 0), 2)
+            s.hold(single(shown, "Edit any region with words", f"case: {label} box {size[0]}x{size[1]} px",
+                          badge=f'"{prompt}"', badge_col=(255, 220, 0)), 1.0)
+            snap = snapshot(engine)
+            t = time.perf_counter()
+            team = engine.edit_object(prompt, 42, box)
+            team_s = time.perf_counter() - t
+            restore(engine, snap)
+            t = time.perf_counter()
+            reg = region_edit(engine, prompt, box, seed=42)
+            reg_s = time.perf_counter() - t
+            rows_.append((label, f"{size[0]}x{size[1]}", round(team_s, 1), round(reg_s, 1), reg.get("mode", "")))
+            ta, rb = team["canon_frame"].copy(), reg["edited_canon"].copy()
+            for f in (ta, rb):
+                cv2.rectangle(f, box[:2], (box[2] - 1, box[3] - 1), (255, 220, 0), 1)
+            s.hold(pair(ta, rb, f"Edit: {label} box ({size[0]}x{size[1]} px), \"{prompt}\"",
+                        f"team editor, 2x20 ({team_s:.1f} s)", f"region edit, play-UI default ({reg_s:.1f} s)",
+                        "same box, prompt and seed; waiting cut, measured times shown\n"
+                        "team editor: SDXL fills the box, SAM may snap it to the object; region edit: only the box, "
+                        "seam dithered, latent refined"), 2.6)
+        NUM["edits"] = rows_
+        lines = [f"{l:14s} {sz:>8s}   team {ts:5.1f} s   region {rs:5.1f} s   ({md})" for l, sz, ts, rs, md in rows_]
+        s.hold(card("Edit time by box size and place", lines + ["", "shared 20 GB vGPU; times vary with its load"],
+                    mono=True), 4.5)
+        for k in [L] * 10 + [R] * 10:
             out = engine.step(k)
-            s.add(single(out["frame"], "Edit any region with words", "drag a box, type what should be there"))
-        canon = out["frame"]
-        pbox = engine.memory._player_box_in_viewport(pad=0)
-        box = pick_box(canon, pbox, np.random.default_rng(3), prefer=(HOME_VX * 8 + 70, HOME_VY * 8 + 40))
-        prompt = "a pumpkin patch"
-        shown = canon.copy()
-        cv2.rectangle(shown, box[:2], (box[2] - 1, box[3] - 1), (255, 220, 0), 2)
-        s.hold(single(shown, "Edit any region with words", "drag a box, type what should be there",
-                      badge=f'"{prompt}"', badge_col=(255, 220, 0)), 1.5)
-        t = time.perf_counter()
-        res = engine.edit_object(prompt, 42, box)       # team editor, default 2 candidates x 20 steps
-        sec = time.perf_counter() - t
-        NUM["edit_s"] = round(sec, 1)
-        s.hold(single(res["frame"], "Edit any region with words",
-                      "SDXL + the team pixel-art LoRA repaint the box; the result is pinned in the world memory",
-                      badge=f"edit {sec:.1f} s (wait cut)"), 2.0)
-        for k in [L] * 14 + [R] * 14:
-            out = engine.step(k)
-            s.add(single(out["frame"], "Walk away and come back: the edit stays", "pinned in the spatial memory"))
+            s.add(single(out["frame"], "Walk away and come back: the edits stay", "pinned in the spatial memory"))
         s.close()
 
     # ------------------------------------------------------------------ 4 presets + 5 before/after
@@ -379,10 +418,13 @@ def main():
 
     def s7(name):
         s = Seg(a.out, name)
+        NUM["room_s"] = []
+        NUM.pop("door_fallback_E", None)
+        NUM.pop("reenter_s", None)
         if it.inside is not None:
             it.exit()
         it.enabled = True
-        out = find_door(s, "Doors open into generated rooms", "walk up into a door")
+        out = find_door(s, "Experimental: doors open into generated rooms", "off by default in the demo UI (Rooms checkbox)")
         kind = it.inside["kind"]
         s.hold(single(out["frame"], f"Inside: a generated {kind}",
                       "drawn once by SDXL + the team pixel-art LoRA from a code-drawn layout, stored in memory",
@@ -420,7 +462,7 @@ def main():
     def s8(name):
         s = Seg(a.out, name)
         it.next_kind, it.enabled = "gallery", True
-        out = find_door(s, "A museum of your journey", "a building set to be a museum", seed=31)
+        out = find_door(s, "Experimental: a museum of your journey", "a building set to be a museum (Rooms checkbox on)", seed=31)
         it.next_kind = None
         s.hold(single(out["frame"], "A museum of your journey",
                       "9 places you walked through, each painted by a Knob 2 preset; re-hung on every visit",
@@ -459,7 +501,7 @@ def main():
         lines = [f"world model: {NUM.get('step_ms', '?')} ms per step (camera-locked walk, pixel decoder)",
                  f"camera lock: player off-centre / doubled {NUM.get('off_before', '?')}% -> {NUM.get('off_after', '?')}% "
                  f"of frames (town {a.town})",
-                 f"object edit {NUM.get('edit_s', '?')} s (SDXL + team LoRA, 2 candidates x 20 steps)",
+                 "edits: " + ", ".join(f"{l} {rs} s" for l, _, _, rs, _ in NUM.get("edits", [])) + " (region edit)",
                  f"Knob 2 preset switch {NUM.get('preset_switch_s', '?')} s vs team adaptation {NUM.get('team_adapt_s', '?')} s",
                  f"open-vocabulary prompt -> first frame {np.mean(ov) if ov else 0:.2f} s",
                  f"new room {', '.join(str(x) for x in NUM.get('room_s', []))} s"

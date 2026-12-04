@@ -87,11 +87,20 @@ def building_kind(canon: np.ndarray, vx: int = HOME_VX, vy: int = HOME_VY) -> st
 
 
 REJECT: Dict[str, int] = {}
+LEFT_, RIGHT_ = 3, 4
+
+
+def _bob(crop: np.ndarray, mask: np.ndarray, dy: int = 2):
+    """The same pose 2 px (one native pixel) lower: the step bob of the game's walk cycle."""
+    c, mk = np.zeros_like(crop), np.zeros_like(mask)
+    c[dy:], mk[dy:] = crop[:-dy], mask[:-dy]
+    return c, mk
 
 
 def _cut(crop: np.ndarray, mask: np.ndarray):
-    """Largest 8-connected piece of `mask` with holes filled; None unless it looks like a whole player: sprite-sized,
-    tall enough for head and body, with cap and shirt pixels (a half-hidden player is not kept)."""
+    """Largest 8-connected piece of `mask` with holes filled; None unless it looks like a whole, solid player:
+    sprite-sized, tall enough for head and body, with cap, shirt and dark outline pixels (a half-hidden or faded player
+    is not kept)."""
     n, lab, st, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
     if n <= 1:
         return None
@@ -105,8 +114,15 @@ def _cut(crop: np.ndarray, mask: np.ndarray):
     c = crop.astype(np.int32)
     cap = (np.abs(c - np.array([116, 156, 224])).sum(-1) < 70) & piece
     shirt = (c[..., 0] > 180) & (c[..., 1] > 60) & (c[..., 1] < 170) & (c[..., 2] < 120) & piece
-    why = ("area" if not 180 <= piece.sum() <= 750 else "size" if not (14 <= w <= 30 and 26 <= h <= 46)
-           else "cap" if cap.sum() < 10 else "shirt" if shirt.sum() < 6 else None)
+    outline = (c.max(-1) < 75) & piece                      # a faded / half-transparent player has no dark outline
+    ys = np.nonzero(piece)[0]
+    low = piece.copy()
+    low[:ys.min() + int(0.7 * (ys.max() - ys.min()))] = False   # bottom 30 % of the player: legs and shoes
+    legs = (c.max(-1) < 110) & low
+    below = shirt.any() and cap.any() and np.nonzero(shirt)[0].mean() > np.nonzero(cap)[0].mean() + 4
+    why = ("area" if not 180 <= piece.sum() <= 750 else "size" if not (14 <= w <= 30 and 28 <= h <= 46)
+           else "cap" if cap.sum() < 10 else "shirt" if shirt.sum() < 12 or not below
+           else "outline" if outline.sum() < 25 else "legs" if legs.sum() < 6 else None)
     if why:
         REJECT[why] = REJECT.get(why, 0) + 1
         return None
@@ -216,7 +232,7 @@ class Interiors:
         self.rooms: Dict = {}
         self.snap: Optional[Dict] = None
         self.last: Dict = {}
-        self.sprites = {d: deque(maxlen=4) for d in (1, 2, 3, 4)}
+        self.sprites = {d: deque(maxlen=8) for d in (1, 2, 3, 4)}   # (crop, mask, from_ground) per facing direction
         self.face, self.phase = DOWN, 0
         self.next_kind: Optional[str] = None            # set from the UI; None = museum if a museum edit is above
         self.pos = [0, 0]                                # own world position (latent cells), see track()
@@ -249,8 +265,13 @@ class Interiors:
         if not palette and not self.c_mode and not (m.valid[:, y0:y0 + 8, x0:x0 + 4] < 0.5).any():
             bg = e._decode_active(m.canvas[:, m.cam_y:m.cam_y + VIEW_H, m.cam_x:m.cam_x + VIEW_W].unsqueeze(0))
         sp = extract_sprite(canon, bg, m.player_vx, m.player_vy)
-        if sp is not None:
-            self.sprites[action].append(sp)
+        if sp is None:
+            return
+        crop, mask = sp
+        for c2, m2, _ in self.sprites[action]:                   # skip a near-duplicate of a kept pose
+            if (m2 == mask).mean() > 0.97 and np.abs(c2[mask].astype(np.int16) - crop[mask].astype(np.int16)).mean() < 10:
+                return
+        self.sprites[action].append((crop, mask, bg is not None))
 
     def step(self, action: int, return_canon: bool = False):
         if self.inside is None:
@@ -263,8 +284,9 @@ class Interiors:
             res = self._step(action, return_canon)
             self.n_out = getattr(self, "n_out", 0) + 1
             self.track(action, res.get("canon_frame"))
-            if (action in self.sprites and self.n_out % 2 == 0 and res.get("canon_frame") is not None
-                    and (self.e.memory.player_vx, self.e.memory.player_vy) == (HOME_VX, HOME_VY)):
+            if (action in self.sprites and res.get("canon_frame") is not None
+                    and (self.e.memory.player_vx, self.e.memory.player_vy) == (HOME_VX, HOME_VY)
+                    and door_score(res["canon_frame"]) < 0.3):    # at a door the model hides the body (game's door entry)
                 self.capture(res["canon_frame"], action)
             return res
         m, r = self.e.memory, self.inside
@@ -297,11 +319,50 @@ class Interiors:
             self.journey.append((tuple(self.pos), self.e.hist[0].detach().clone()))
 
     # ------------------------------------------------------------------ inside
+    def _poses(self, d: int):
+        """Whole-looking poses for facing `d`: cut-out from remembered ground preferred over the palette rule; poses much
+        smaller than the typical one (a half-hidden or half-cut player) dropped; front / back poses must be roughly
+        left-right balanced."""
+        bank = list(self.sprites[d])
+        if any(g for _, _, g in bank):
+            bank = [b for b in bank if b[2]]
+        areas = [mk.sum() for _, mk, _ in (b for dd in self.sprites.values() for b in dd)]
+        if len(areas) >= 3:
+            bank = [b for b in bank if b[1].sum() >= 0.8 * np.median(areas)]
+        if d in (UP, DOWN):
+            keep = []
+            for b in bank:
+                ys, xs = np.nonzero(b[1])
+                cx = (xs.min() + xs.max()) / 2.0
+                if abs((xs < cx).sum() - (xs > cx).sum()) <= 0.2 * len(xs):
+                    keep.append(b)
+            bank = keep
+        return [(c, mk) for c, mk, _ in bank]
+
+    def walk_cycle(self, d: int):
+        """Frames for walking toward `d`. Missing side = mirror of the other side; a single front / back pose is
+        alternated with its mirror image (left / right step) and a one-pixel bob, so the player never slides."""
+        poses = self._poses(d)
+        if not poses and d in (LEFT_, RIGHT_):
+            other = self._poses(RIGHT_ if d == LEFT_ else LEFT_)
+            poses = [(c[:, ::-1].copy(), mk[:, ::-1].copy()) for c, mk in other]
+        if not poses:
+            poses = self._poses(DOWN) or next((self._poses(k) for k in (UP, LEFT_, RIGHT_) if self._poses(k)), [])
+        if not poses:
+            return []
+        if len(poses) == 1:
+            c, mk = poses[0]
+            mir = (c[:, ::-1].copy(), mk[:, ::-1].copy()) if d in (UP, DOWN) else (c, mk)
+            poses = [poses[0], _bob(*mir), mir, _bob(c, mk)]
+        return poses
+
     def sprite(self, moved: bool):
-        bank = self.sprites[self.face] or self.sprites[DOWN] or next((b for b in self.sprites.values() if b), None)
-        if not bank:
+        cyc = self.walk_cycle(self.face)
+        if not cyc:
             return None
-        return bank[self.phase % len(bank)] if moved else bank[-1]
+        if moved:
+            return cyc[self.phase % len(cyc)]
+        return max(cyc, key=lambda p: p[1].sum())
 
     @torch.no_grad()
     def room_pixels(self) -> np.ndarray:
@@ -335,7 +396,7 @@ class Interiors:
         view = pix[ry:ry + VIEW_H * 8, rx:rx + VIEW_W * 8].copy()
         sp = self.sprite(moved)
         if sp is not None:
-            crop, mask = sp
+            crop, mask = sp[0], sp[1]
             y0, x0 = HOME_VY * 8, HOME_VX * 8
             view[y0:y0 + 64, x0:x0 + 32][mask] = crop[mask]
         z = e._encode_rgb(view)
@@ -435,7 +496,7 @@ class Interiors:
         t0 = time.perf_counter()
         e, m = self.e, self.e.memory
         canon = e._decode_canonical(e.hist[0]) if canon is None else canon
-        if not any(self.sprites.values()):
+        if not any(self.sprites.values()):                       # nothing captured yet: last resort
             self.capture(canon, DOWN, palette=True)
         key = key if key is not None else (self.pos[0] // 4, self.pos[1] // 4)
         made = key not in self.rooms

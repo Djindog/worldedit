@@ -46,9 +46,11 @@ def install(engine, camera_lock: bool = True, pin_bg: bool = True) -> Dict[str, 
     def write_observation(z_frame, rgb_frame=None, ema_alpha: float = 0.15):
         return write_obs(z_frame, rgb_frame, ema_alpha=0.0 if state["pin_bg"] else ema_alpha)
 
-    def fast_sample(*args, z_pinned: Optional[torch.Tensor] = None, m_pinned: Optional[torch.Tensor] = None, **kw):
+    def fast_sample(*args, **kw):
+        if not state["pin_bg"]:
+            return sample(*args, **kw)
         has_mem = kw.get("has_mem_flag", args[5] if len(args) > 5 else 0)
-        if state["pin_bg"] and has_mem and engine.use_memory and engine.memory_mode == "hard_repaint":
+        if has_mem and engine.use_memory and engine.memory_mode == "hard_repaint":
             y0, x0 = mem.cam_y, mem.cam_x
             sl = (slice(None), slice(y0, y0 + mem.latent_h), slice(x0, x0 + mem.latent_w))
             z = mem.canvas[sl].clone()
@@ -56,8 +58,12 @@ def install(engine, camera_lock: bool = True, pin_bg: bool = True) -> Dict[str, 
             p0, q0, p1, q1 = mem._player_box_in_viewport(pad=0)
             keep[:, p0:p1, q0:q1] = 0
             z[:, p0:p1, q0:q1] = 0
-            z_pinned, m_pinned = z.unsqueeze(0), keep.unsqueeze(0)
-        return sample(*args, z_pinned=z_pinned, m_pinned=m_pinned, **kw)
+            if len(args) > 7:                       # pins passed positionally (newer engine call sites)
+                args = list(args)
+                args[7:9] = [z.unsqueeze(0), keep.unsqueeze(0)]
+            else:
+                kw["z_pinned"], kw["m_pinned"] = z.unsqueeze(0), keep.unsqueeze(0)
+        return sample(*args, **kw)
 
     odo.predict_deltas, mem.write_observation, engine._fast_sample = predict_deltas, write_observation, fast_sample
     return state

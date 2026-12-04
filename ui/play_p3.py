@@ -66,7 +66,11 @@ def page() -> str:
     row = html.rindex('<div class="examples">', 0, chip)
     html = html[:row] + block + html[row:]
     html = html.replace("Adapt Style Decoder (VGG+Gram, 21 FPS)", "Apply Style (preset / open-vocab / teacher:)")
-    hint = ('<div style="font-size:12px;color:#e3d38f;margin:6px 0">Doors: walk up into a door or press <b>E</b> to go '
+    hint = ('<div style="font-size:12px;color:#e3d38f;margin:6px 0"><label style="color:#fff"><input type="checkbox" '
+            'id="roomsOn" onchange="fetch(\'/api/rooms_enabled\',{method:\'POST\',headers:{\'Content-Type\':'
+            '\'application/json\'},body:JSON.stringify({enabled:this.checked})}).then(r=>r.json()).then(d=>'
+            '{if(d.frame)applyStepPayload(d);log(d.note)})"> <b>Rooms (experimental)</b></label> - when on: '
+            'Doors: walk up into a door or press <b>E</b> to go '
             'inside a generated room; walk down at its door or press <b>E</b> to leave. Next new building: '
             '<select id="roomKind" onchange="fetch(\'/api/room_kind\',{method:\'POST\',headers:{\'Content-Type\':'
             '\'application/json\'},body:JSON.stringify({kind:this.value})})">'
@@ -80,7 +84,7 @@ def page() -> str:
           "if (e.code !== 'KeyE' || ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;"
           "e.preventDefault(); log('Door: generating / loading the room...');"
           "const d = await fetch('/api/enter', {method: 'POST'}).then(r => r.json());"
-          "applyStepPayload(d); log(d.note || 'done'); });"
+          "if (d.frame) applyStepPayload(d); log(d.note || 'done'); });"
           "window.addEventListener('keydown', async e => {"
           "const ov = document.getElementById('artView');"
           "if (ov.style.display === 'flex') { ov.style.display = 'none'; e.preventDefault(); return; }"
@@ -139,6 +143,21 @@ def install(engine: WorldEditEngine) -> None:
 FAST_EDIT = dict(num_candidates=1, num_steps=14)
 
 
+@app.post("/api/rooms_enabled")
+async def api_rooms_enabled(req: dict):
+    """Doors / rooms / museum are experimental and off by default (demo checkbox)."""
+    async with S.engine_lock:
+        it = S.engine.interiors
+        it.enabled = bool(req.get("enabled"))
+        out = {"enabled": it.enabled, "note": "rooms on: walk up into a door or press E" if it.enabled else "rooms off"}
+        if not it.enabled and it.inside is not None:
+            res = await S.asyncio.to_thread(it.exit)
+            out.update({"frame": S.encode_frame_b64(res["frame"]), "latency_ms": 0, "fps": 0,
+                        "cam_pos": list(res["cam_pos"]), "moved": True, "active_arch": res["active_arch"],
+                        "active_style": res["active_style"], "num_edits": res["num_edits"], "note": "rooms off: left the room"})
+        return S.JSONResponse(out)
+
+
 @app.post("/api/room_kind")
 async def api_room_kind(req: dict):
     k = req.get("kind")
@@ -165,6 +184,8 @@ async def api_enter():
     async with S.engine_lock:
         e = S.engine
         it = e.interiors
+        if not it.enabled and it.inside is None:
+            return S.JSONResponse({"note": "rooms are off - tick 'Rooms (experimental)' first"})
 
         def run():
             return it.exit() if it.inside is not None else it.enter()
@@ -224,7 +245,7 @@ def main() -> None:
     install(engine)
     install_edit(engine)
     world_fixes.install(engine, camera_lock=True, pin_bg=False)
-    Interiors(engine)
+    Interiors(engine).enabled = False                              # rooms are opt-in (UI checkbox)
     print("Warming up SDXL, a preset and the open-vocabulary decoder...", flush=True)
     for p in ("watercolor", "pointillism painting", "pixel art"):
         engine.set_global_style(p)

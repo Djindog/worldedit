@@ -76,14 +76,17 @@ def main():
 
     walk([U] * 8 + [L] * 8 + [R] * 8 + [D] * 8, "out")
     print(json.dumps({d: len(b) for d, b in engine.interiors.sprites.items()}), json.dumps(REJECT), flush=True)
-    bank = [sp for d in (1, 2, 3, 4) for sp in engine.interiors.sprites[d]]
-    if bank:
+    rows_ = []
+    for d in (1, 2, 3, 4):                                  # walk cycle actually shown inside, per direction
+        cyc = engine.interiors.walk_cycle(d)
         tiles = []
-        for crop, mask in bank:
-            t = crop.copy()
-            t[~mask] = (255, 0, 255)
+        for crop, mask in cyc[:8]:
+            t = np.full_like(crop, 200)
+            t[mask] = crop[mask]
             tiles.append(cv2.resize(t, (64, 128), interpolation=cv2.INTER_NEAREST))
-        cv2.imwrite(os.path.join(a.out, "sprite_bank.jpg"), cv2.cvtColor(np.concatenate(tiles, 1), cv2.COLOR_RGB2BGR))
+        tiles += [np.zeros((128, 64, 3), np.uint8)] * (8 - len(tiles))
+        rows_.append(np.concatenate(tiles, 1))
+    cv2.imwrite(os.path.join(a.out, "walk_cycles.jpg"), cv2.cvtColor(np.concatenate(rows_, 0), cv2.COLOR_RGB2BGR))
     for n, kind in enumerate(["shop", "home", "cabin", "lab"]):
         walk([R] * 6 + [D] * 4, "out")
         t = time.perf_counter()
