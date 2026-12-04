@@ -368,8 +368,18 @@ class WorldEditEngine:
 
     def _visible_edit_pins(self):
         if self.use_memory and self.memory.edits:
-            return self.memory.query_pinned(mask_player=True)
+            return self.memory.query_display_pinned(self.active_arch, mask_player=True)
         return None, None
+
+    def _composite_original_fallback_pin(self, display_z):
+        if (self.use_memory and self.memory.edits and self.memory.fallback_edit_pinned.any()
+                and not self.memory.pinned.any()):
+            z_pin, m_pin = self.memory.query_display_pinned("original", mask_player=True)
+            if m_pin.max().item() > 0.5:
+                m_soft = F.avg_pool2d(m_pin.float(), 3, stride=1, padding=1).to(display_z.dtype)
+                w = torch.maximum(m_pin.to(display_z.dtype) * 0.92, m_soft)
+                return display_z * (1.0 - w) + z_pin.to(display_z.dtype) * w
+        return display_z
 
     def _translate(self, z, action=5, previous=None, generator=None, *,
                    z_pinned: Optional[torch.Tensor] = None, m_pinned: Optional[torch.Tensor] = None):
@@ -750,8 +760,7 @@ class WorldEditEngine:
                 probe_steps=1, eps=0.01, protect=True,
             )
             self.hist = [frame, *self.hist[:2]]
-            pins = self._visible_edit_pins() if self._z_trans_prev is not None else (None, None)
-            return frame, delta[2:] != (0, 0), *pins
+            return frame, delta[2:] != (0, 0), None, None
 
         sess = self._active_ov_session
         if self.use_strategy_c and self.stage1_mode == "raw_no_odom":
@@ -840,14 +849,17 @@ class WorldEditEngine:
         assert self.hist, "Call reset() before step()."
         t0 = time.perf_counter()
 
-        z_next, moved, z_pin, m_pin = self._advance_canonical(action)
+        z_next, moved, _, _ = self._advance_canonical(action)
 
         # Single Unified VAE Decode (Pixel-Art Decoder OR HD Style-Adapted Base SD2 VAE Decoder, CUDAGraph!)
         display_z = z_next
         if self._z_trans_prev is not None:
+            z_pin, m_pin = self._visible_edit_pins()
             self._z_trans_prev = self._translate(
                 z_next, action, self._z_trans_prev, z_pinned=z_pin, m_pinned=m_pin)
             display_z = self._z_trans_prev
+        elif self.use_strategy_c:
+            display_z = self._composite_original_fallback_pin(z_next)
         disp_rgb = self._decode_active(display_z)
 
         torch.cuda.synchronize()
@@ -855,7 +867,7 @@ class WorldEditEngine:
         self.step_count += 1
         self.current_display_rgb = disp_rgb
 
-        if self.restyler.active_style is None and self._z_trans_prev is None:
+        if self.restyler.active_style is None and display_z is z_next:
             canon_rgb = disp_rgb
             self.current_canon_rgb = canon_rgb
         elif return_canon:
@@ -938,7 +950,9 @@ class WorldEditEngine:
                 z_pin, m_pin = self._visible_edit_pins()
                 self._z_trans_prev = self._translate(z, z_pinned=z_pin, m_pinned=m_pin)
             self.current_canon_rgb = self._decode_canonical(z)
-            self.current_display_rgb = self._decode_active(z if self._z_trans_prev is None else self._z_trans_prev)
+            display_z = (self._composite_original_fallback_pin(z) if self._z_trans_prev is None
+                         else self._z_trans_prev)
+            self.current_display_rgb = self._decode_active(display_z)
             style = self.restyler.active_style
             return dict(active_arch=key, active_style=style.split("::")[-1] if style else None,
                         switch_sec=0.0 if key == "original" else time.perf_counter()-t0,
@@ -1069,42 +1083,42 @@ class WorldEditEngine:
         assert self.hist, "Call reset() before edit_object()."
         self._ensure_shared_sdxl()
 
-        canon_cur = self._decode_canonical(self.hist[0])
+        translated = self.use_strategy_c and self._z_trans_prev is not None
+        surface = self._z_trans_prev if translated else self.hist[0]
+        edit_rgb = self._decode_canonical(surface)
         py0, px0, py1, px1 = self.memory._player_box_in_viewport(pad=1)
         player_box_px = (px0 * 8, py0 * 8, px1 * 8, py1 * 8)
 
         res = self.editor.edit_object(
-            image_rgb=canon_cur,
+            image_rgb=edit_rgb,
             prompt=prompt,
             player_box_px=player_box_px,
             override_box_px=override_box_px,
             seed=seed,
         )
-        edited_canon = res["edited_rgb"]
+        edited_rgb = res["edited_rgb"]
         mask_lat = res["mask_lat"].to(self.device)
-
-        z_edit_full = self._encode_rgb(edited_canon)
         m4 = mask_lat[None, None].to(self.dtype)
-        z_merged = z_edit_full * m4 + self.hist[0] * (1.0 - m4)
+        z_merged = self._encode_rgb(edited_rgb) * m4 + surface * (1.0 - m4)
 
-        rec = self.memory.write_edit(
-            z_edited=z_merged,
-            edit_mask_lat=mask_lat,
-            prompt=prompt,
-            target_desc=res["parsed"].target_desc,
-            rgb_edited=None,
-        )
-        self.hist[0] = z_merged
-        self.current_canon_rgb = edited_canon
-        if self._z_trans_prev is not None:
+        if translated:
+            rec = self.memory.write_arch_edit(self.active_arch, z_merged, mask_lat,
+                                              prompt=prompt, target_desc=res["parsed"].target_desc)
             self._trans_gen.manual_seed(seed)
             z_pin, m_pin = self._visible_edit_pins()
-            self._z_trans_prev = self._translate(z_merged, z_pinned=z_pin, m_pinned=m_pin)
-        self.current_display_rgb = self._decode_active(z_merged if self._z_trans_prev is None else self._z_trans_prev)
+            self._z_trans_prev = self._translate(self.hist[0], z_pinned=z_pin, m_pinned=m_pin)
+            self.current_canon_rgb = self._decode_canonical(self.hist[0])
+            self.current_display_rgb = self._decode_active(self._z_trans_prev)
+        else:
+            rec = self.memory.write_edit(z_merged, mask_lat, prompt=prompt, target_desc=res["parsed"].target_desc)
+            self.hist[0] = z_merged
+            self.current_canon_rgb = edited_rgb
+            self.current_display_rgb = self._decode_active(z_merged)
 
         return {
+            **({"edited_arch_rgb": edited_rgb} if translated else {}),
             "frame": self.current_display_rgb,
-            "canon_frame": edited_canon,
+            "canon_frame": self.current_canon_rgb,
             "edit_id": rec.edit_id,
             "source_query": res["parsed"].source_query,
             "target_desc": res["parsed"].target_desc,

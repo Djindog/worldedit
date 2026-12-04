@@ -1,0 +1,203 @@
+{
+  "inference": {
+    "probe_steps": 1,
+    "eps": 0.01,
+    "protect": true
+  },
+  "promoted": true,
+  "history": [
+    {
+      "per_episode": {
+        "92": {
+          "rgb_psnr_db": 33.31255883964902,
+          "ms_per_frame": 150.06019497911134,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 1,
+          "collision_total": 1,
+          "camera_accuracy": 1.0,
+          "collision_accuracy": 1.0
+        },
+        "93": {
+          "rgb_psnr_db": 41.209190892347436,
+          "ms_per_frame": 151.86008451661715,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 3,
+          "collision_total": 3,
+          "camera_accuracy": 1.0,
+          "collision_accuracy": 1.0
+        },
+        "94": {
+          "rgb_psnr_db": 27.812016004998284,
+          "ms_per_frame": 131.78284127109995,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 2,
+          "collision_total": 2,
+          "camera_accuracy": 1.0,
+          "collision_accuracy": 1.0
+        },
+        "95": {
+          "rgb_psnr_db": 34.317408267961845,
+          "ms_per_frame": 129.77515873499215,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 4,
+          "collision_total": 4,
+          "camera_accuracy": 1.0,
+          "collision_accuracy": 1.0
+        }
+      },
+      "mean": {
+        "rgb_psnr_db": 34.16279350123915,
+        "ms_per_frame": 140.86956987545514,
+        "camera_accuracy": 1.0,
+        "collision_accuracy": 1.0
+      },
+      "pooled": {
+        "camera_correct": 240,
+        "camera_total": 240,
+        "collision_correct": 10,
+        "collision_total": 10
+      },
+      "step": 1250,
+      "cumulative_step": 3750,
+      "ep95_t40": {
+        "t": 40,
+        "action": 4,
+        "gt": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "collided": true,
+        "probe": {
+          "camera_gain": -0.18341803550720215,
+          "player_gain": -0.619970977306366,
+          "delta": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "final": {
+          "camera_gain": -0.5037078261375427,
+          "player_gain": -0.755799412727356,
+          "delta": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ambiguous": false,
+        "memory_read": true,
+        "memory_write": true
+      },
+      "checkpoint_updated": true,
+      "previous_best_promoted": 33.35,
+      "free_bytes_after_overwrite": 2905124864
+    },
+    {
+      "per_episode": {
+        "92": {
+          "rgb_psnr_db": 41.64221659465869,
+          "ms_per_frame": 162.02968356665224,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 1,
+          "collision_total": 1,
+          "camera_accuracy": 1.0,
+          "collision_accuracy": 1.0
+        },
+        "93": {
+          "rgb_psnr_db": 40.972706113094844,
+          "ms_per_frame": 138.38897362972298,
+          "camera_correct": 60,
+          "camera_total": 60,
+          "collision_correct": 3,
+          "collision_total": 3,
+          "camera_accuracy": 1.0,
+          "collision_accuracy": 1.0
+        },
+        "94": {
+          "rgb_psnr_db": 17.311648593481546,
+          "ms_per_frame": 146.99340678441027,
+          "camera_correct": 51,
+          "camera_total": 60,
+          "collision_correct": 2,
+          "collision_total": 2,
+          "camera_accuracy": 0.85,
+          "collision_accuracy": 1.0
+        },
+        "95": {
+          "rgb_psnr_db": 27.549564770074852,
+          "ms_per_frame": 156.61377775638053,
+          "camera_correct": 58,
+          "camera_total": 60,
+          "collision_correct": 3,
+          "collision_total": 4,
+          "camera_accuracy": 0.9666666666666667,
+          "collision_accuracy": 0.75
+        }
+      },
+      "mean": {
+        "rgb_psnr_db": 31.869034017827484,
+        "ms_per_frame": 151.00646043429148,
+        "camera_accuracy": 0.9541666666666667,
+        "collision_accuracy": 0.9
+      },
+      "pooled": {
+        "camera_correct": 229,
+        "camera_total": 240,
+        "collision_correct": 9,
+        "collision_total": 10
+      },
+      "step": 2500,
+      "cumulative_step": 5000,
+      "ep95_t40": {
+        "t": 40,
+        "action": 4,
+        "gt": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "collided": true,
+        "probe": {
+          "camera_gain": 0.47035330533981323,
+          "player_gain": -0.5294709205627441,
+          "delta": [
+            1,
+            0,
+            1,
+            0
+          ]
+        },
+        "final": {
+          "camera_gain": 0.4731549620628357,
+          "player_gain": -0.537061870098114,
+          "delta": [
+            1,
+            0,
+            1,
+            0
+          ]
+        },
+        "ambiguous": false,
+        "memory_read": true,
+        "memory_write": true
+      },
+      "checkpoint_updated": false,
+      "previous_best_promoted": 34.16279350123915
+    }
+  ],
+  "promoted_step": 1250,
+  "strip_step": 1250,
+  "strip_rgb_psnr_db": 34.16279350123915,
+  "best_promoted": 34.16279350123915
+}

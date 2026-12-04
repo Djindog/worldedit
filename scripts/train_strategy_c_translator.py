@@ -274,30 +274,32 @@ def link_replace(source, dest):
         link.unlink(missing_ok=True)
 
 
-def publish(model, directory, step, score, best_score, best_only=False):
+def publish(model, directory, step, score, best_score, best_only=False, force_promote=False):
     last, best = (directory / f"translator_{key}.pt" for key in ("last", "best"))
-    improved = not best.exists() or score > best_score
+    improved = not best.exists() or score > best_score or force_promote
+    out_best = max(score, best_score) if improved else best_score
+    extra = dict(step=step, score=score, best_score=out_best)
     if best_only:
         if not improved:
-            return best_score
+            return out_best, False
         # The compact state stores two bytes per element; allow for archive headers.
         estimate = sum(v.numel() * 2 for v in model.state_dict().values()) + 8 * 1024**2
-        reserve = math.ceil(1.2 * 1024**3)
+        reserve = 512 * 1024**2
         if shutil.disk_usage(directory).free < estimate + reserve or shutil.disk_usage("/root").free < reserve:
             raise OSError("Insufficient disk headroom to stage the best checkpoint")
         with TemporaryDirectory(dir=directory) as tmp:
             staged = Path(tmp) / best.name
-            model.save_checkpoint(staged, dict(step=step, score=score, best_score=score))
+            model.save_checkpoint(staged, extra)
             if shutil.disk_usage(directory).free < reserve:
                 raise OSError("Insufficient disk headroom to replace the best checkpoint")
             staged.replace(best)
-        return score
+        return out_best, True
     if best.exists() and last.exists():
         link_replace(best, last)
-    model.save_checkpoint(last, dict(step=step, score=score, best_score=score if improved else best_score))
+    model.save_checkpoint(last, extra)
     if improved:
         link_replace(last, best)
-    return score if improved else best_score
+    return out_best, improved
 
 
 @torch.no_grad()
@@ -350,9 +352,15 @@ def evaluate(model, ema, optimizer, vae, data, cache, args, step, loss, best):
                 rows.append((name, pred))
             save_grid(vis / f"step_{step:06d}_unseen.png", rows, (0, 10, 20, 29))
         score = float(np.mean(list(seen.values())))
-        best = publish(model, args.ckpt_dir, step, score, best, args.save_best_only)
+        mean_unseen_edge = float(np.mean([v["canonical_edge_cosine"] for v in unseen.values()]))
+        best, updated = publish(
+            model, args.ckpt_dir, step, score, best, args.save_best_only,
+            force_promote=(getattr(args, "allow_unseen_promote", False)
+                           and score >= 33.75 and mean_unseen_edge >= 0.475),
+        )
         return dict(step=step, loss=loss, seen_psnr_db=seen, mean_seen_psnr_db=score,
-                    unseen=unseen, best_psnr_db=best)
+                    unseen=unseen, mean_unseen_edge_cosine=mean_unseen_edge,
+                    best_psnr_db=best, checkpoint_updated=updated)
     finally:
         vae.cpu()
         if live is not None:
@@ -421,10 +429,11 @@ def train(args):
     best_path = args.ckpt_dir / "translator_best.pt"
     best = -math.inf
     if args.resume and best_path.exists() and args.resume.samefile(best_path):
-        best = extra["score"]
+        best = extra.get("best_score", extra["score"])
     elif args.resume and best_path.exists():
         saved = torch.load(best_path, map_location="cpu", weights_only=True, mmap=True)
-        best = saved["extra"]["score"]
+        best_extra = saved["extra"]
+        best = best_extra.get("best_score", best_extra["score"])
         del saved
     t_log = time.perf_counter()
     last_log_step = start
@@ -461,7 +470,7 @@ def train(args):
             )
             t_log = time.perf_counter()
             last_log_step = step
-        if step in (args.early_val_step, args.max_steps) or step % args.val_every == 0:
+        if step in (args.early_val_step, args.max_steps) or (step - start) % args.val_every == 0:
             row = evaluate(model, ema, optimizer, vae, data, cache, args, step, total.item(), best)
             best = row["best_psnr_db"]
             history.append(row)
@@ -599,11 +608,15 @@ def check_cpu():
         only.mkdir()
         best = -math.inf
         for step, score, expected_step in [(10, 20., 10), (20, 19., 10), (30, 21., 30)]:
-            best = publish(model, only, step, score, best, best_only=True)
+            best, updated = publish(model, only, step, score, best, best_only=True)
+            assert updated == (step == expected_step)
             checkpoint, = only.iterdir()
             assert checkpoint.name == "translator_best.pt"
             assert torch.load(checkpoint, weights_only=True)["extra"]["step"] == expected_step
-        best = publish(model, root, 10, 20., -math.inf)
+        best, updated = publish(model, only, 40, 20., best, best_only=True, force_promote=True)
+        assert updated and best == 21.
+        assert torch.load(checkpoint, weights_only=True)["extra"] == dict(step=40, score=20., best_score=21.)
+        best, _ = publish(model, root, 10, 20., -math.inf)
         publish(model, root, 20, 19., best)
         restored = OpenVocabPixelTranslator(root, load_pretrained=False)
         for name, step in (("best", 10), ("last", 20)):
@@ -629,6 +642,7 @@ def main():
         parser.add_argument("--" + name, type=Path, default=ROOT / default)
     parser.add_argument("--shard-weights", default="", help="Per-example weights in sorted shard order, comma-separated")
     parser.add_argument("--theme-upweight", default="", help="Comma-separated theme:weight entries")
+    parser.add_argument("--allow-unseen-promote", action="store_true")
     parser.add_argument("--save-best-only", action="store_true")
     parser.add_argument("--grad-ckpt", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--resume", type=Path, nargs="?", const=Path("translator_last.pt"),

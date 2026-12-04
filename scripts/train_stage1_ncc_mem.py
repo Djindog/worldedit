@@ -16,7 +16,7 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-from scripts.eval_stage1_no_odom import EPISODES, TIMES, DTYPE, decode, strip_frames
+from scripts.eval_stage1_no_odom import EPISODES, STRIP_TIMES, TIMES, DTYPE, decode, strip_frames
 from scripts.train_stage1_papertown_no_odom import VAL_EPS, load_vae
 from src.latent_ncc import DATA, check_cpu, gt_delta, two_pass_step
 from src.paths import pretrained_snapshot
@@ -30,10 +30,11 @@ STEPS = 3000
 
 
 class Samples(Dataset):
-    def __init__(self, latents, meta):
+    def __init__(self, latents, meta, *, episodes=None):
         self.frames = torch.from_numpy(latents)
         self.meta = meta
-        self.episodes = sorted(set(range(len(latents))) - VAL_EPS)
+        self.episodes = (sorted(set(range(len(latents))) - VAL_EPS)
+                         if episodes is None else list(episodes))
         self.starts = [
             e for e in self.episodes if e < 24 and not meta["is_augmented"][e]
         ]
@@ -123,7 +124,7 @@ def loss_for(model, batch, schedule=legacy_timesteps):
 
 
 @torch.inference_mode()
-def episode(model, vae, latents, meta, ep, record_events=False, **inference):
+def episode(model, vae, latents, meta, ep, record_events=False, strip_times=STRIP_TIMES, **inference):
     gt = torch.from_numpy(latents[ep, :63]).cuda()
     seed = gt[:3].to(DTYPE)
     bank = SpatialMemoryBank(device=seed.device, dtype=DTYPE)
@@ -176,7 +177,7 @@ def episode(model, vae, latents, meta, ep, record_events=False, **inference):
     )
     if record_events:
         row['events'] = events
-    return row, (strip_frames(target), strip_frames(rgb))
+    return row, (strip_frames(target, strip_times), strip_frames(rgb, strip_times))
 
 
 def evaluate(model, vae, latents, meta, **inference):

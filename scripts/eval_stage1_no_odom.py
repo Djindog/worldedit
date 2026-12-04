@@ -92,8 +92,8 @@ def decode(vae, latents):
     return rgb
 
 
-def strip_frames(frames):
-    return [frames[t - TIMES.start].copy() for t in STRIP_TIMES]
+def strip_frames(frames, times=STRIP_TIMES):
+    return [frames[t - TIMES.start].copy() for t in times]
 
 
 def save_strip(columns):

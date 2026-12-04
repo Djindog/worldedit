@@ -9,7 +9,7 @@ STRICT RULE COMPLIANCE (CreativeGen Section 5.3):
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import torch
 
@@ -63,6 +63,10 @@ class SpatialMemoryBank:
         # Pinned regions belong to explicit Phase 2 user object edits; regular exploration frames
         # will never overwrite pinned regions so edits never decay over long exploration.
         self.pinned = torch.zeros((1, self.canvas_h, self.canvas_w), device=self.device, dtype=torch.bool)
+        self.arch_edit_canvas: Dict[str, torch.Tensor] = {}
+        self.arch_edit_pinned: Dict[str, torch.Tensor] = {}
+        self.fallback_edit_canvas = torch.zeros_like(self.canvas)
+        self.fallback_edit_pinned = torch.zeros_like(self.pinned)
         # Optional RGB canonical memory for crisp Phase 3 restyling (8x latent resolution)
         self.rgb_canvas: Optional[torch.Tensor] = None  # lazily allocated on CPU if needed (3, H*8, W*8) uint8
         self.rgb_valid: Optional[torch.Tensor] = None
@@ -221,6 +225,37 @@ class SpatialMemoryBank:
 
         return z_pin.unsqueeze(0), m_pin.unsqueeze(0)
 
+    def query_display_pinned(self, arch_key: str, mask_player: bool = True) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Return the latest edit per cell, preferring the active architecture's own edits."""
+        view = self._viewport_slice()
+        z = self.fallback_edit_canvas[view].clone()
+        mask = self.fallback_edit_pinned[view].clone()
+        if arch_key == "original":
+            canvas, pinned = self.canvas, self.pinned
+        else:
+            canvas = self.arch_edit_canvas.get(arch_key)
+            pinned = self.arch_edit_pinned.get(arch_key)
+        if pinned is not None:
+            native = pinned[view]
+            z = torch.where(native, canvas[view], z)
+            mask |= native
+
+        m = mask.to(dtype=self.dtype)
+        if mask_player:
+            py0, px0, py1, px1 = self._player_box_in_viewport(pad=0)
+            m[:, py0:py1, px0:px1] = 0
+            z[:, py0:py1, px0:px1] = 0
+        return z.unsqueeze(0), m.unsqueeze(0)
+
+    def _viewport_slice(self):
+        return (slice(None), slice(self.cam_y, self.cam_y + self.latent_h),
+                slice(self.cam_x, self.cam_x + self.latent_w))
+
+    def _write_pin(self, canvas, pinned, z, mask):
+        view = self._viewport_slice()
+        canvas[view] = torch.where(mask, z, canvas[view])
+        pinned[view] |= mask
+
     def write_observation(
         self,
         z_frame: torch.Tensor,
@@ -276,20 +311,35 @@ class SpatialMemoryBank:
     ) -> EditRecord:
         """Commit a Phase 2 object edit into Spatial Memory and pin it permanently (until re-edited)."""
         z = z_edited.squeeze(0).to(device=self.device, dtype=self.dtype)
-        m = edit_mask_lat.squeeze().to(device=self.device) > 0.5  # (H, W) bool
-        y0, x0 = self.cam_y, self.cam_x
-        y1, x1 = y0 + self.latent_h, x0 + self.latent_w
-
-        m_3d = m.unsqueeze(0)
-        self.canvas[:, y0:y1, x0:x1] = torch.where(m_3d, z, self.canvas[:, y0:y1, x0:x1])
-        self.valid[:, y0:y1, x0:x1] = torch.where(
-            m_3d, torch.ones_like(self.valid[:, y0:y1, x0:x1]), self.valid[:, y0:y1, x0:x1]
-        )
-        self.pinned[:, y0:y1, x0:x1] = self.pinned[:, y0:y1, x0:x1] | m_3d
+        m = edit_mask_lat.reshape(self.latent_h, self.latent_w).to(device=self.device) > 0.5
+        self._write_pin(self.canvas, self.pinned, z, m)
+        self.valid[self._viewport_slice()].masked_fill_(m, 1)
+        self._write_pin(self.fallback_edit_canvas, self.fallback_edit_pinned, z, m)
 
         if rgb_edited is not None:
             self._write_rgb(rgb_edited, write_mask_lat=m.cpu(), force=True)
 
+        rec = self._record_edit(m, prompt, target_desc)
+        self.record_memory_unit(z_edited, is_edit=True, edit_mask_lat=m.to(dtype=self.dtype))
+        return rec
+
+    def write_arch_edit(
+        self, arch_key: str, z_edited: torch.Tensor, edit_mask_lat: torch.Tensor,
+        prompt: str, target_desc: str,
+    ) -> EditRecord:
+        """Commit translated tiles to display memory only."""
+        if arch_key not in self.arch_edit_canvas:
+            self.arch_edit_canvas[arch_key] = torch.zeros_like(self.canvas)
+            self.arch_edit_pinned[arch_key] = torch.zeros_like(self.pinned)
+        z = z_edited.squeeze(0).to(device=self.device, dtype=self.dtype)
+        m = edit_mask_lat.reshape(self.latent_h, self.latent_w).to(device=self.device) > 0.5
+        self._write_pin(self.arch_edit_canvas[arch_key], self.arch_edit_pinned[arch_key], z, m)
+        self._write_pin(self.fallback_edit_canvas, self.fallback_edit_pinned, z, m)
+        return self._record_edit(m, prompt, target_desc)
+
+    def _record_edit(self, m, prompt, target_desc) -> EditRecord:
+        y0, x0 = self.cam_y, self.cam_x
+        y1, x1 = y0 + self.latent_h, x0 + self.latent_w
         # Record bounding box in canvas latent coords
         ys, xs = torch.where(m)
         if len(ys) > 0:
@@ -309,8 +359,6 @@ class SpatialMemoryBank:
         )
         self._next_edit_id += 1
         self.edits.append(rec)
-        # Always register edited frame as a high-priority WorldMem Cross-Attention memory unit!
-        self.record_memory_unit(z_edited, is_edit=True, edit_mask_lat=m.to(dtype=self.dtype))
         return rec
 
     def _write_rgb(self, rgb_frame: torch.Tensor, write_mask_lat: torch.Tensor, force: bool = False) -> None:

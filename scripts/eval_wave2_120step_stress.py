@@ -71,7 +71,7 @@ def main():
     torch.manual_seed(42)
     torch.set_num_threads(4)
     engine = WorldEditEngine(use_strategy_c=True)
-    if args.tag == "w3":
+    if args.tag in ("w3", "w4"):
         assert engine._unseen_walk == (True, 2, 1.8)
     engine.warmup()
     rows, runs, prompts = [], {}, {}

@@ -78,3 +78,128 @@ def test_viewport_pins_follow_memory_toggle_pose_and_exclude_sprite():
     assert torch.equal(render(), baseline)
     bank.advance_pose(0, 32, 0, 32)
     assert torch.equal(render(), edited)
+
+
+def test_arch_pins_prefer_native_cells_and_reset_with_the_bank():
+    from src.spatial_memory import SpatialMemoryBank
+
+    bank = SpatialMemoryBank(canvas_h=64, canvas_w=64, device="cpu", dtype=torch.float32)
+    z = torch.full((4, 32, 48), 3.)
+    mask = torch.zeros(32, 48)
+    mask[1, 2:4] = 1
+    rec = bank.write_arch_edit("edo", z, mask, "shop", "pumpkin")
+    assert bank.edits == [rec]
+    assert (rec.y0, rec.x0, rec.y1, rec.x1) == (bank.cam_y+1, bank.cam_x+2, bank.cam_y+2, bank.cam_x+4)
+    for key in ("original", "winter", "edo"):
+        pins, visible = bank.query_display_pinned(key)
+        torch.testing.assert_close(visible[0, 0], mask)
+        torch.testing.assert_close(pins[0], z * mask)
+
+    overlap = torch.zeros_like(mask)
+    overlap[1, 3] = 1
+    bank.write_arch_edit("winter", (z+1).unsqueeze(0), overlap, "shop", "fortress")
+    assert torch.all(bank.query_display_pinned("edo")[0][..., 1, 3] == 3)
+    assert torch.all(bank.query_display_pinned("original")[0][..., 1, 3] == 4)
+    assert not bank.canvas.any() and not bank.pinned.any()
+    assert not bank.valid.any() and not bank.memory_units
+
+    bank.reset()
+    assert not bank.arch_edit_canvas and not bank.arch_edit_pinned
+    assert not bank.fallback_edit_canvas.any() and not bank.fallback_edit_pinned.any()
+
+
+def test_canonical_display_pins_transfer_and_exclude_exact_player_box():
+    from src.spatial_memory import SpatialMemoryBank
+
+    bank = SpatialMemoryBank(canvas_h=64, canvas_w=64, device="cpu", dtype=torch.float32)
+    z = torch.ones(1, 4, 32, 48)
+    mask = torch.ones(32, 48)
+    bank.write_edit(z, mask, "shop", "pumpkin")
+    y0, x0, y1, x1 = bank._player_box_in_viewport(pad=0)
+    expected = mask.clone()
+    expected[y0:y1, x0:x1] = 0
+    for key in ("original", "edo"):
+        pins, visible = bank.query_display_pinned(key)
+        torch.testing.assert_close(visible[0, 0], expected)
+        torch.testing.assert_close(pins, z * expected)
+        assert bank.query_display_pinned(key, mask_player=False)[1].all()
+
+    bank.write_arch_edit("winter", 2*z, mask, "shop", "fortress")
+    assert torch.equal(bank.query_display_pinned("original", False)[0], z)
+    assert torch.equal(bank.query_display_pinned("edo", False)[0], 2*z)
+
+
+def test_arch_only_pin_composites_original_display_without_mutating_history(monkeypatch):
+    from types import SimpleNamespace
+    from src.spatial_memory import SpatialMemoryBank
+    from src.world_engine import WorldEditEngine
+
+    engine = WorldEditEngine.__new__(WorldEditEngine)
+    engine.memory = bank = SpatialMemoryBank(canvas_h=96, canvas_w=96, device="cpu", dtype=torch.float32)
+    engine.use_strategy_c = engine.use_memory = True
+    engine.use_worldmem_attn = False
+    engine.stage1_mode = "ncc_no_odom"
+    engine.step_count = 0
+    engine.restyler = SimpleNamespace(active_style=None)
+    engine._seq_cache = {}
+    canon = torch.zeros(1, 4, 32, 48)
+    engine.hist = [canon]
+    engine._decode_canonical = engine._decode_active = lambda z: z.clone()
+    engine._advance_canonical = lambda action: (canon, False, None, None)
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda: None)
+
+    mask = torch.zeros(32, 48)
+    mask[2:5, 2:5] = 1
+    bank.write_arch_edit("winter", torch.ones_like(canon), mask, "shop", "pumpkin")
+    switched = engine.set_world_architecture("original")
+    stepped = engine.step(3, return_canon=True)
+    for result in (switched, stepped):
+        assert torch.all(result["frame"][..., 3, 3] == 1)
+        torch.testing.assert_close(result["frame"][..., 2, 2], torch.full((1, 4), .92))
+        assert not result["canon_frame"].any()
+    assert not canon.any() and not bank.canvas.any() and not bank.pinned.any()
+
+
+def test_edit_object_uses_translated_surface_once_and_preserves_canonical_history():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from src.spatial_memory import SpatialMemoryBank
+    from src.world_engine import WorldEditEngine
+
+    engine = WorldEditEngine.__new__(WorldEditEngine)
+    engine.use_strategy_c = True
+    engine.active_arch = "edo"
+    engine.dtype = torch.float32
+    engine.device = torch.device("cpu")
+    engine.restyler = SimpleNamespace(active_style=None)
+    engine.memory = SpatialMemoryBank(canvas_h=64, canvas_w=64, device="cpu", dtype=engine.dtype)
+    engine._ensure_shared_sdxl = lambda: None
+    engine._encode_rgb = engine._decode_canonical = engine._decode_active = lambda z: z.clone()
+    canonical = torch.ones(1, 4, 32, 48)
+    translated = 2 * canonical
+    engine.use_memory = True
+    engine._trans_gen = torch.Generator(device=engine.device)
+    harmonized = 4 * canonical
+    engine._translate = Mock(return_value=harmonized)
+    engine.hist = [canonical]
+    engine._z_trans_prev = translated
+    mask = torch.zeros(32, 48)
+    mask[2:5, 2:5] = 1
+    editor_output = dict(edited_rgb=3*canonical, mask_lat=mask, loc_method="sam", box_px=(16, 16, 40, 40),
+                         parsed=SimpleNamespace(source_query="shop", target_desc="pumpkin"), total_sec=0.)
+    editor_call = Mock(return_value=editor_output)
+    engine.editor = SimpleNamespace(edit_object=editor_call)
+
+    result = engine.edit_object("pumpkin")
+    editor_call.assert_called_once()
+    assert torch.equal(editor_call.call_args.kwargs["image_rgb"], translated)
+    engine._translate.assert_called_once()
+    assert engine._translate.call_args.args[0] is canonical
+    pins = engine._translate.call_args.kwargs
+    assert torch.equal(pins["m_pinned"].squeeze(), mask)
+    assert torch.all(pins["z_pinned"][..., mask.bool()] == 3)
+    assert engine._trans_gen.initial_seed() == 42
+    assert engine._z_trans_prev is harmonized and torch.equal(result["frame"], harmonized)
+    assert torch.equal(result["edited_arch_rgb"], editor_output["edited_rgb"])
+    assert engine.hist[0] is canonical and torch.equal(result["canon_frame"], torch.ones_like(canonical))
+    assert not engine.memory.canvas.any() and not engine.memory.pinned.any()

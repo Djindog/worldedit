@@ -55,7 +55,7 @@ def main():
     draw = ImageDraw.Draw(matrix)
     count = 0
 
-    def walk(actions, surface, switch_ms, writer, edit_label=""):
+    def walk(actions, surface, switch_ms, writer, edit_label="", visible_cells=None):
         nonlocal count
         elapsed = 0
         positions = []
@@ -64,6 +64,9 @@ def main():
             result = engine.step(action)
             elapsed += perf_counter() - t
             positions.append(result["cam_pos"])
+            if visible_cells is not None:
+                _, mask = engine.memory.query_display_pinned(engine.active_arch, mask_player=False)
+                visible_cells.append(int(mask.count_nonzero().item()))
             rgb = result["frame"]
             if surface.startswith("HD"):
                 assert rgb.shape == (512, 768, 3)
@@ -101,7 +104,7 @@ def main():
             assert torch.equal(reference_latent, engine.hist[0])
             print(arch, fps, ms, flush=True)
 
-        matrix_arches = ["original", "edo_sakura", WINTER, LAVA] if args.tag == "w3" else ["original", "edo_sakura", LAVA, SNOWY_EDO]
+        matrix_arches = ["original", "edo_sakura", WINTER, LAVA] if args.tag in ("w3", "w4") else ["original", "edo_sakura", LAVA, SNOWY_EDO]
         for row, arch in enumerate(matrix_arches):
             for col, (label, prompt) in enumerate([("16-bit Pixel Art", ""), *STYLES.items()]):
                 start = engine.reset(seed=42)
@@ -132,14 +135,15 @@ def main():
         metrics["edit_sec"] = round(perf_counter()-t, 3)
         assert len(engine.memory.edits) == 1 and engine._z_trans_prev is not None
         origin = engine.memory.cam_x, engine.memory.cam_y
+        initial_pin, initial_mask = engine.memory.query_display_pinned(engine.active_arch, mask_player=False)
+        assert initial_mask.any()
+        visible_cells = []
         _, path, revisit = walk([4]*6+[1]*6+[3]*6+[2]*6, "16-bit Pixel Art", res["switch_sec"]*1000, writer,
-                       edit_label="   |   Edit: orange pumpkin")
-        pin, mask = engine.memory.query_pinned()
-        assert mask.any() and torch.equal(engine.hist[0]*mask, pin*mask)
+                       edit_label="   |   Edit: orange pumpkin", visible_cells=visible_cells)
+        pin, mask = engine.memory.query_display_pinned(engine.active_arch, mask_player=False)
+        assert torch.equal(mask, initial_mask) and torch.equal(pin*mask, initial_pin*initial_mask)
         distances = [abs(cx-origin[0])+abs(cy-origin[1]) for cx, cy in path]
-        record = engine.memory.edits[0]
-        offscreen = sum(record.x1 <= cx or record.y1 <= cy or record.x0 >= cx+engine.latent_w
-                        or record.y0 >= cy+engine.latent_h for cx, cy in path)
+        offscreen = visible_cells.count(0)
         assert offscreen and path[-1] == origin, "The edit must leave the viewport and return"
 
         x0, y0, x1, y1 = edit["box_px"]

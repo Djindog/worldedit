@@ -488,8 +488,14 @@ class NaturalLanguageObjectEditor:
         ]
 
         max_allowed_area = min(0.35 * H * W, max(12.0 * box_area, 165.0 * 165.0))
+        is_large_box = box_area >= 0.08 * H * W
+        if is_large_box:
+            allowed = np.zeros_like(box_m)
+            allowed[max(0, y0 - 16) : min(H, y1 + 16), max(0, x0 - 16) : min(W, x1 + 16)] = True
 
         for src, raw_mk, sam_iou in all_cands:
+            if is_large_box:
+                raw_mk = raw_mk & allowed
             n_lbl, lbl_img = cv2.connectedComponents(raw_mk.astype(np.uint8))
             touching_lbls = set(lbl_img[box_m].tolist()) - {0}
             if not touching_lbls:
@@ -516,7 +522,9 @@ class NaturalLanguageObjectEditor:
                 continue
 
             # Strongly reward clean whole-object expansion (point_expand with high SAM confidence & near-zero ground leak!)
-            expand_bonus = 0.28 * min(1.0, ext_frac * 2.0) if (src == "point_expand" and ground_leak < 0.22 and sam_iou >= 0.80) else 0.0
+            expand_bonus = 0.0
+            if not is_large_box and src == "point_expand" and ground_leak < 0.22 and sam_iou >= 0.80:
+                expand_bonus = 0.28 * min(1.0, ext_frac * 2.0)
             score = sam_iou + 0.35 * recall + expand_bonus - 0.85 * ground_leak * ext_frac
             if score > best_score:
                 best_score = score

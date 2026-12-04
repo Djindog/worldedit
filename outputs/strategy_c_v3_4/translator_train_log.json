@@ -1,0 +1,58 @@
+[
+  {
+    "step": 45000,
+    "loss": 0.033460959792137146,
+    "seen_psnr_db": {
+      "original cfg=1.0": 42.25050813782376,
+      "original cfg=1.8": 39.15999270516265,
+      "medieval_stone cfg=1.0": 33.45613021559865,
+      "medieval_stone cfg=1.8": 33.24846937990115,
+      "edo_sakura cfg=1.0": 29.6833851580487,
+      "edo_sakura cfg=1.8": 29.540090517436774,
+      "cyberpunk_neon cfg=1.0": 34.01739185717444,
+      "cyberpunk_neon cfg=1.8": 33.487427892700964
+    },
+    "mean_seen_psnr_db": 34.35542448298088,
+    "unseen": {
+      "unseen_winter_alpine": {
+        "canonical_edge_cosine": 0.5572813749313354,
+        "camera_warped_rgb_mae": 0.057404115295792604
+      },
+      "unseen_egypt_pyramid": {
+        "canonical_edge_cosine": 0.5603476166725159,
+        "camera_warped_rgb_mae": 0.038048745676291046
+      },
+      "unseen_atlantis_coral": {
+        "canonical_edge_cosine": 0.5489416122436523,
+        "camera_warped_rgb_mae": 0.04063027566299381
+      },
+      "unseen_comp_cyber_sakura": {
+        "canonical_edge_cosine": 0.4041345715522766,
+        "camera_warped_rgb_mae": 0.017132683564453313
+      },
+      "unseen_comp_medieval_lava": {
+        "canonical_edge_cosine": 0.4998709261417389,
+        "camera_warped_rgb_mae": 0.03482440194843301
+      },
+      "unseen_comp_snowy_edo": {
+        "canonical_edge_cosine": 0.4659971594810486,
+        "camera_warped_rgb_mae": 0.03964243506829969
+      },
+      "unseen_comp_underwater_roman": {
+        "canonical_edge_cosine": 0.4973961412906647,
+        "camera_warped_rgb_mae": 0.04055896383719417
+      },
+      "unseen_comp_steampunk_crystal": {
+        "canonical_edge_cosine": 0.5564548373222351,
+        "camera_warped_rgb_mae": 0.04050856402779585
+      },
+      "unseen_comp_desert_pagoda": {
+        "canonical_edge_cosine": 0.5210137963294983,
+        "camera_warped_rgb_mae": 0.0379227529780195
+      }
+    },
+    "mean_unseen_edge_cosine": 0.5123820039961073,
+    "best_psnr_db": 34.35542448298088,
+    "checkpoint_updated": true
+  }
+]

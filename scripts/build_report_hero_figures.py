@@ -2,19 +2,23 @@
 
 Hero 2 expects the same town-center evaluation for both checkpoints. Run the
 baseline with --out-dir outputs/wave3/baseline_v3 --suffix _v3 and the same
-CFG and walk steps as the final evaluation. Hero 3 also runs two live edits.
+CFG and walk steps as the final evaluation. Heroes 1 and 3 run live rollouts.
 """
 import io
 import json
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 from statistics import mean
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-OUT = ROOT / "outputs/wave3"
+OUT = ROOT / "outputs/wave4"
+W3 = ROOT / "outputs/wave3"
 W2 = ROOT / "outputs/wave2"
 SHOW = ROOT / "docs/showcase"
 INK, MUTED, ACCENT = "#192d32", "#435c60", "#09655b"
@@ -70,8 +74,27 @@ def publish(name, page):
 
 
 def hero1():
+    from scripts.train_stage1_ncc_mem import CKPT, DATA, evaluate, load_vae
+    from src.paths import pretrained_snapshot
+    from src.world_model import EditableWorldModel
+
     controls = read(ROOT/"outputs/strategy_c/stage1_odometry_free_ablation.json")["modes"]
-    ncc = read(W2/"stage1_ncc_mem_w2_eval.json")["final"]["mean"]
+    report = read(OUT/"stage1_ncc_mem_w4_eval.json")
+    promoted = next(r for r in report["history"] if r["step"] == report["promoted_step"] and r["checkpoint_updated"])
+    ncc, counts = promoted["mean"], promoted["pooled"]
+    snap = pretrained_snapshot("sd2")
+    model = EditableWorldModel(sd2_snapshot=snap, use_worldmem_attn=False)
+    model.load_checkpoint(str(CKPT))
+    model.cuda().eval()
+    vae = load_vae(snap).cuda()
+    latents = np.load(DATA/"latents.npy", mmap_mode="c")
+    with np.load(DATA/"meta.npz") as archive:
+        measured, strips = evaluate(model, vae, latents, dict(archive), **report["inference"])
+    assert round(measured["mean"]["rgb_psnr_db"], 2) == round(ncc["rgb_psnr_db"], 2)
+    for key, expected in counts.items():
+        assert sum(row[key] for row in measured["per_episode"].values()) == expected, key
+    print("Reloaded Stage 1 checkpoint:", measured["mean"], flush=True)
+    predictions = strips[92][1] + strips[94][1]
     source = Image.open(W2/"qa_w2_ncc_stage1_strip.png")
     page = plate(1776, 2180, "FIGURE 1   /   CANONICAL WORLD MODEL",
                  "How much does odometry contribute?",
@@ -79,7 +102,9 @@ def hero1():
     headings = [("Ground Truth", "(Tuxemon Sim)", "VAE-decoded reference"),
                 ("No Odom / No Mem", "Mode C", f"{controls['C_pt_v1_action_shift_no_mem']['mean']['rgb_psnr_db']:.2f} dB"),
                 ("Learned Odom + Mem", "Mode E", f"{controls['E_ref_with_odom_mem']['mean']['rgb_psnr_db']:.2f} dB"),
-                ("Zero-Odom Self-NCC + Mem", "Ours", f"{ncc['rgb_psnr_db']:.2f} dB | {ncc['camera_accuracy']:.2%} Cam | {ncc['collision_accuracy']:.0%} Coll")]
+                ("Zero-Odom Self-NCC + Mem",
+                 f"{counts['camera_correct']}/{counts['camera_total']} cam  ·  {counts['collision_correct']}/{counts['collision_total']} coll",
+                 f"{ncc['rgb_psnr_db']:.2f} dB | {ncc['camera_accuracy']:.0%} Cam | {ncc['collision_accuracy']:.0%} Coll")]
     for col, (name, method, score) in enumerate(headings):
         x = 170 + col*398
         label(page, x, 177, name, 23, W, bold=True)
@@ -90,7 +115,8 @@ def hero1():
             if col == 0:
                 label(page, 24, y+98, f"Ep {92 if idx < 4 else 94}", 24, 140, bold=True)
                 label(page, 24, y+139, f"t = {(3, 18, 38, 62)[idx % 4]}", 21, 140, MUTED)
-            cell(page, crop(source, 112+388*col, 60+260*idx), x, y)
+            frame = Image.fromarray(predictions[idx]) if col == 3 else crop(source, 112+388*col, 60+260*idx)
+            cell(page, frame, x, y)
     publish("hero1_odometry_ablation_q1", page)
 
 
@@ -112,8 +138,8 @@ def town_frame(data, grids, key, t):
 
 
 def hero2():
-    base = town(OUT/"baseline_v3", "v3", 30000)
-    final = town(OUT, "w3", 41500)
+    base = town(W3/"baseline_v3", "v3", 30000)
+    final = town(OUT, "w4", 45000)
     for field in ("trajectory", "seed", "prompts", "switch_steps", "seen_walk_steps",
                   "unseen_walk_steps", "seen_cfg", "unseen_switch_cfg", "unseen_walk_cfg"):
         assert base[0][field] == final[0][field], field
@@ -128,7 +154,7 @@ def hero2():
     for j, (t, title) in enumerate([(0, "Switch"), (28, "North yard"), (56, "Revisit")]):
         x = 214+j*800
         label(page, x, 178, f"t = {t}   /   {title}", 28, 780, bold=True)
-        for arm, (run, name) in enumerate([(base, "Baseline v3  ·  30,000"), (final, "Final v3.3  ·  41,500")]):
+        for arm, (run, name) in enumerate([(base, "Baseline v3  ·  30,000"), (final, "Final v3.4  ·  45,000")]):
             left = x+arm*392
             label(page, left, 226, name, 22, W, ACCENT, True)
             for i, (theme, key) in enumerate(rows):
@@ -141,13 +167,19 @@ def hero2():
                     kind = "Shared input" if i == 0 else ("Seen" if i == 1 else ("Composition" if i > 3 else "Unseen"))
                     label(page, 18, y+136, kind, 18, 192, MUTED)
                 cell(page, frame, left, y)
-    label(page, 24, 2160, "At t = 28, Alpine snow and orange lava cover the paths. The Egyptian north yard retains green ground around the building.", 23, page.width-48, MUTED)
-    publish("hero2_iterative_evolution_v3_to_v3_3", page)
+    coverage = []
+    for theme, key in (rows[3], rows[5], rows[6]):
+        r, g, b = np.asarray(town_frame(*final, key, 28), dtype=np.int16).transpose(2, 0, 1)
+        green = (g >= r + 20) & (g >= b + 20)
+        coverage.append(f"{green.mean():.2%} of {theme}")
+    label(page, 24, 2160, f"At t = 28, the Egyptian yard is olive. Strong green covers {coverage[0]}, "
+          f"{coverage[1]} and {coverage[2]} in the final frames.", 23, page.width-48, MUTED)
+    publish("hero2_iterative_evolution_v3_to_v3_4", page)
 
 
 def hero3():
     import torch
-    from scripts.eval_wave2_edit_visibility import PROMPTS, PUMPKIN, rollout
+    from scripts.eval_wave4_arch_edit_harmony import PUMPKIN, border_mae, edit, psnr, switch, walk
     from src.world_engine import WorldEditEngine
 
     torch.manual_seed(42)
@@ -157,7 +189,7 @@ def hero3():
     page = plate(1860, 2040, "FIGURE 3   /   LIVE WORLD EDITING",
                  "Architecture, medium, movement and persistent edits",
                  "Seed 42 starts from Gaussian noise, with zero real frames at t = 0. Each architecture and medium shares the same starting scene.")
-    matrix = Image.open(OUT/"strategy_c_4x3_disentanglement_w3.png")
+    matrix = Image.open(OUT/"strategy_c_4x3_disentanglement_w4.png")
     for col, medium in enumerate(["Pixel Art", "HD Watercolor", "HD Clay Diorama"]):
         x = 249+col*554
         label(page, x, 185, medium, 26, W, ACCENT, True)
@@ -169,32 +201,44 @@ def hero3():
                     label(page, 24, y+133, "Composition", 21, 220, MUTED)
             cell(page, crop(matrix, col*W, row*284+28), x, y)
     label(page, 24, 1330, "A pumpkin edit leaves the viewport and returns", 32, 1800, bold=True)
-    cases = read(W2/"edit_visibility_final_metrics.json")["cases"]
-    before, after = (mean(r[arm]["revisit_psnr"] for r in cases) for arm in ("before", "after"))
-    label(page, 24, 1380, f"Wave 2 seven-case edit-box PSNR: {before:.2f} dB without pin guidance, {after:.2f} dB with feathering. Wave 3 examples below.", 22, 1800, MUTED)
-    evidence = {}
-    columns = ["Original (before edit)", "After feathered edit-pin", "Off-screen at t = 28", "Revisit at t = 56"]
+    cases = read(OUT/"arch_edit_harmony_metrics.json")["cases"]
+    native = [r for r in cases if " -> " not in r["route"]]
+    before, after = (mean(r[k] for r in native) for k in ("wave3_border_harmony_mae", "border_harmony_mae"))
+    revisit = mean(r["revisit_psnr"] for r in cases)
+    label(page, 24, 1380, f"Mean revisit PSNR across {len(cases)} cases is {revisit:.2f} dB. "
+          f"Across {len(native)} native edits, mean border MAE fell from {before:.2f} to {after:.2f}.", 22, 1800, MUTED)
+    evidence = dict(source="arch_edit_harmony_metrics.json", case_count=len(cases), mean_revisit_psnr_db=revisit,
+                    native_case_count=len(native), wave3_native_border_mae=before, wave4_native_border_mae=after,
+                    examples={})
+    columns = ["Before edit", "Architecture-pinned edit", "Off-screen at t = 28", "Revisit at t = 56"]
     for i, title in enumerate(columns):
         label(page, 249+396*i, 1435, title, 23, W, ACCENT, True)
     for row, (theme, title) in enumerate([("winter_alpine", "Winter Alpine"), ("chinese_imperial", "Chinese Imperial")]):
         engine.reset(seed=42)
-        original = engine.set_world_architecture(PROMPTS.get(theme, theme))["frame"].copy()
-        metrics, frames = rollout(engine, theme, PUMPKIN, True)
-        evidence[theme] = metrics
-        assert 28 in metrics["offscreen_steps"]
+        original = switch(engine, theme).copy()
+        edited, foreground = edit(engine, PUMPKIN)
+        initial, box = edited["frame"], edited["box_px"]
+        metrics, midpoint, final = walk(engine)
+        assert metrics["returned_to_origin"] and metrics["offscreen_20_to_28"] and metrics["pinned_cells_revisit"] > 0
+        metrics.update(edit=PUMPKIN, box_px=box, localization=edited["loc_method"],
+                       border_harmony_mae=border_mae(original, initial, box, foreground),
+                       revisit_psnr=psnr(initial, final, box))
+        evidence["examples"][theme] = metrics
         y = 1480 + 273*row
         label(page, 22, y+74, title, 22, 220, bold=True)
         label(page, 22, y+117, f"{len(metrics['offscreen_steps'])} frames off-screen", 18, 220, MUTED)
         label(page, 22, y+150, f"{metrics['revisit_psnr']:.2f} dB revisit", 19, 220, ACCENT)
-        for col, frame in enumerate([original, frames["edit"], frames["offscreen"], frames["revisit"]]):
+        for col, frame in enumerate([original, initial, midpoint, final]):
             cell(page, Image.fromarray(frame), 249+396*col, y)
-    (OUT/"hero3_edit_metrics_w3.json").write_text(json.dumps(evidence, indent=2, allow_nan=False)+"\n")
+    (OUT/"hero3_edit_metrics_w4.json").write_text(json.dumps(evidence, indent=2, allow_nan=False)+"\n")
     publish("hero3_unified_4axis_showcase", page)
 
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     SHOW.mkdir(parents=True, exist_ok=True)
-    hero1()
+    # Release the offline evaluator's model and CUDA allocator before loading the live editor.
+    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as worker:
+        worker.submit(hero1).result()
     hero2()
     hero3()
