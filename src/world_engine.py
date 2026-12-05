@@ -35,6 +35,7 @@ import torch.nn.functional as F
 from diffusers import AutoencoderKL, DDIMScheduler, StableDiffusionXLImg2ImgPipeline
 from transformers import CLIPTextModel, CLIPTokenizer
 
+from src.gallery_world import GalleryWorld, JourneyRecorder, is_mart_door, BLOCKED_MSG
 from src.global_restyler import GlobalWorldRestyler, HDStyleDecoderHead, decode_sd2_with_features
 from src.object_editor import NaturalLanguageObjectEditor
 from src.latent_ncc import two_pass_step
@@ -122,7 +123,7 @@ def _commit_surface_edit(engine, translated, z_merged, mask_lat, edited_rgb, pro
         )
         engine.hist[0] = z_merged
         engine.current_canon_rgb = edited_rgb
-        engine.current_display_rgb = engine._decode_active(z_merged)
+        engine.current_display_rgb = engine._decode_active(engine._composite_original_fallback_pin(z_merged))
 
     return {
         **({"edited_arch_rgb": edited_rgb} if translated else {}),
@@ -307,6 +308,7 @@ class WorldEditEngine:
 
         # 5) Single shared SDXL pipeline (lazily loaded once on first Phase 2 edit or Phase 3 HD style switch!)
         self._shared_sdxl: Optional[StableDiffusionXLImg2ImgPipeline] = None
+        self.region_codec = None
         self.editor = NaturalLanguageObjectEditor(sdxl_pipe=None, device=self.device, dtype=self.dtype)
         self.restyler = GlobalWorldRestyler(
             sd2_snapshot=sd2_snapshot, sdxl_pipe=None, device=self.device, dtype=self.dtype
@@ -328,6 +330,31 @@ class WorldEditEngine:
         self._active_ov_session: Optional[OpenVocabArchSession] = None
         self._prev_cam_xy: Optional[Tuple[int, int]] = None
 
+        self.gallery = GalleryWorld(self, steps=num_steps)
+        self.journey = JourneyRecorder()
+
+    def _guard_gallery(self):
+        if getattr(self, "gallery", None) and self.gallery.inside:
+            raise ValueError(BLOCKED_MSG)
+
+    @torch.no_grad()
+    def enter_gallery(self):
+        self._guard_gallery()
+        canon = self._decode_canonical(self.hist[0])
+        if not is_mart_door(canon, self.memory.player_vx, self.memory.player_vy, loose=True):
+            raise ValueError("Stand at the door of the building marked M to enter the museum.")
+        return self._enter_from_door(canon)
+
+    def _enter_from_door(self, canon):
+        self.current_canon_rgb = canon
+        self.journey.observe(self, self.current_display_rgb, canon, force="At the museum entrance")
+        try:
+            return self.gallery.enter()
+        except Exception:
+            self.gallery.clear()
+            self._activate_active_style_decoder()
+            raise
+
     @torch.no_grad()
     def _sequence(self, prompt):
         if prompt not in self._seq_cache:
@@ -347,25 +374,7 @@ class WorldEditEngine:
         for key, canonical in STRATEGY_C_PROMPTS.items():
             if raw == canonical:
                 return key, canonical
-        if any("가" <= char <= "힣" for char in raw):
-            return raw, self._korean_architecture_prompt(raw)
         return raw, raw
-
-    @torch.no_grad()
-    def _korean_architecture_prompt(self, raw):
-        if not hasattr(self, "_ko_text_cache"):
-            from transformers import MarianMTModel, MarianTokenizer
-
-            model = "Helsinki-NLP/opus-mt-ko-en"
-            revision = "e42d1f41b66194e6d10512f8a27bebc1f4f5097e"
-            self._ko_tokenizer = MarianTokenizer.from_pretrained(model, revision=revision)
-            self._ko_model = MarianMTModel.from_pretrained(model, revision=revision).eval()
-            self._ko_text_cache = {}
-        if raw not in self._ko_text_cache:
-            inputs = self._ko_tokenizer(raw, return_tensors="pt", truncation=True)
-            output = self._ko_model.generate(**inputs, max_new_tokens=96)
-            self._ko_text_cache[raw] = self._ko_tokenizer.decode(output[0], skip_special_tokens=True)
-        return self._ko_text_cache[raw]
 
     def _capture_translator(self, batch):
         x = torch.zeros((batch, 12, 32, 48), device=self.device, dtype=self.dtype).contiguous(memory_format=torch.channels_last)
@@ -407,14 +416,15 @@ class WorldEditEngine:
         return None, None
 
     def _composite_original_fallback_pin(self, display_z):
-        if (self.use_memory and self.memory.edits and self.memory.fallback_edit_pinned.any()
-                and not self.memory.pinned.any()):
-            z_pin, m_pin = self.memory.query_display_pinned("original", mask_player=True)
-            if m_pin.max().item() > 0.5:
-                m_soft = F.avg_pool2d(m_pin.float(), 3, stride=1, padding=1).to(display_z.dtype)
-                w = torch.maximum(m_pin.to(display_z.dtype) * 0.92, m_soft)
-                return display_z * (1.0 - w) + z_pin.to(display_z.dtype) * w
-        return display_z
+        if not self.use_strategy_c or not self.use_memory or not self.memory.arch_edit_pinned:
+            return display_z
+        z_pin, visible = self.memory.query_original_fallback()
+        if not visible.any():
+            return display_z
+        density = F.avg_pool2d(visible.float(), 3, stride=1, padding=1)
+        # Feather inward. Outside the support, preserve canonical pixels and the player.
+        weight = visible * density.clamp_min(0.92).to(display_z.dtype)
+        return torch.lerp(display_z, z_pin.to(display_z.dtype), weight)
 
     def _translate(self, z, action=5, previous=None, generator=None, *,
                    z_pinned: Optional[torch.Tensor] = None, m_pinned: Optional[torch.Tensor] = None):
@@ -750,6 +760,9 @@ class WorldEditEngine:
     @torch.no_grad()
     def reset(self, seed: int = 42, use_memory: bool = True, arch_theme: str = "original") -> Dict[str, object]:
         """Start a fresh session purely from Gaussian noise + seed (ZERO real frames!)."""
+        if getattr(self, "gallery", None):
+            self.gallery.clear()
+            self.journey = JourneyRecorder()
         t0 = time.perf_counter()
         if self._base_unet_backup is not None:
             OpenVocabArchDistiller.restore_base_engine(self, self._base_unet_backup)
@@ -763,6 +776,7 @@ class WorldEditEngine:
         self.restyler.active_style = None
         self._activate_pixelart_decoder()
         self.use_memory = use_memory
+        self.world_seed = seed
         self.step_count = 0
         self._gen.manual_seed(seed)
 
@@ -902,9 +916,12 @@ class WorldEditEngine:
         return z_next, dpx != 0 or dpy != 0, z_pin, m_pin
 
     @torch.no_grad()
-    def step(self, action: int, return_canon: bool = False) -> Dict[str, object]:
+    def step(self, action: int, return_canon: bool = False, *, allow_entry: bool = True) -> Dict[str, object]:
         """Advance canonical physics, apply the active architecture, and decode the surface."""
         assert self.hist, "Call reset() before step()."
+        gallery = getattr(self, "gallery", None)
+        if gallery and gallery.inside:
+            return gallery.step(action)
         t0 = time.perf_counter()
 
         z_next, moved, _, _ = self._advance_canonical(action)
@@ -932,6 +949,13 @@ class WorldEditEngine:
             self.current_canon_rgb = canon_rgb
         else:
             canon_rgb = None
+
+        if gallery:
+            self.journey.observe(self, disp_rgb, canon_rgb)
+            if allow_entry and action == 1 and gallery.available():
+                door_rgb = canon_rgb if canon_rgb is not None else self._decode_canonical(z_next)
+                if is_mart_door(door_rgb, self.memory.player_vx, self.memory.player_vy):
+                    return self._enter_from_door(door_rgb)
 
         return {
             "frame": disp_rgb,
@@ -991,6 +1015,7 @@ class WorldEditEngine:
           - Arbitrary Open-Vocabulary Prompts (e.g. 'snowy winter alpine village', 'ancient Egyptian desert'):
             Frozen SDXL Prior -> Rectified Flow World-Model LoRA + Soft WorldMem + Paired HD 768x512 Decoder (~20 FPS).
         """
+        self._guard_gallery()
         assert self.hist, "Call reset() before set_world_architecture()."
         t0 = time.perf_counter()
 
@@ -1129,71 +1154,37 @@ class WorldEditEngine:
             "canon_frame": canon_rgb,
         }
 
-    @torch.no_grad()
-    def edit_object(
-        self,
-        prompt: str,
-        seed: int = 42,
-        override_box_px: Optional[Tuple[int, int, int, int]] = None,
-        *,
-        edit_mode: str = "object",
-        num_steps: Optional[int] = None,
-        num_candidates: Optional[int] = None,
-    ) -> Dict[str, object]:
-        """Phase 2: Contextual Masked Object Edit committed into WorldMem Cross-Attention Pool (~5-7s warm)."""
-        edit_options = {}
+    def edit_object(self, prompt: str, seed: int = 42,
+                    override_box_px: Optional[Tuple[int, int, int, int]] = None, *,
+                    edit_mode: str = "region", num_steps: Optional[int] = None,
+                    num_candidates: Optional[int] = None) -> Dict[str, object]:
+        """Compatibility entry point for callers that supplied a Fast Region Edit box."""
+        if edit_mode not in ("auto", "region"):
+            raise ValueError("Only region editing is supported. Select a box.")
+        if override_box_px is None:
+            raise ValueError("Box coordinates are required for a region edit.")
+        options = {}
         if num_steps is not None:
-            edit_options["num_steps"] = num_steps
+            options["num_steps"] = num_steps
         if num_candidates is not None:
-            edit_options["num_candidates"] = num_candidates
-        if edit_mode == "region":
-            if override_box_px is None:
-                raise ValueError("box coordinates are required for region edit mode")
-            return self.edit_region(prompt=prompt, box_px=override_box_px, seed=seed, **edit_options)
-
-        assert self.hist, "Call reset() before edit_object()."
-        self._ensure_shared_sdxl()
-
-        translated = self.use_strategy_c and self._z_trans_prev is not None
-        surface = self._z_trans_prev if translated else self.hist[0]
-        edit_rgb = self._decode_canonical(surface)
-        py0, px0, py1, px1 = self.memory._player_box_in_viewport(pad=1)
-        player_box_px = (px0 * 8, py0 * 8, px1 * 8, py1 * 8)
-
-        res = self.editor.edit_object(
-            image_rgb=edit_rgb,
-            prompt=prompt,
-            player_box_px=player_box_px,
-            override_box_px=override_box_px,
-            seed=seed,
-            **edit_options,
-        )
-        edited_rgb = res["edited_rgb"]
-        mask_lat = res["mask_lat"].to(self.device)
-        m4 = mask_lat[None, None].to(self.dtype)
-        z_merged = self._encode_rgb(edited_rgb) * m4 + surface * (1.0 - m4)
-
-        result = _commit_surface_edit(self, translated, z_merged, mask_lat, edited_rgb, prompt, res["parsed"], seed)
-        return {
-            **result,
-            "loc_method": res["loc_method"],
-            "is_small_prop": res.get("is_small_prop", False),
-            "box_px": res["box_px"],
-            "total_sec": res["total_sec"],
-        }
+            options["num_candidates"] = num_candidates
+        return self.edit_region(prompt, override_box_px, seed=seed, **options)
 
     def edit_region(self, prompt: str, box_px: Tuple[int, int, int, int], seed: int = 42,
                     **kwargs) -> Dict[str, object]:
         """Edit a box on the current architecture's pixel-art surface."""
+        self._guard_gallery()
         from src.region_edit import region_edit
 
         return region_edit(self, prompt=prompt, box_px=box_px, seed=seed, **kwargs)
 
     def set_global_style(self, style_prompt: str, seed: int = 42, strength: float = 0.72) -> Dict[str, object]:
         """Knob 2 (Phase 3): Adapt HD 768x512 Base SD2 VAE Decoder to `style_prompt` over active World Architecture!"""
+        self._guard_gallery()
         assert self.hist, "Call reset() before set_global_style()."
         surface_z = self.hist[0] if self._z_trans_prev is None else self._z_trans_prev
 
+        display_z = self._composite_original_fallback_pin(surface_z) if self._z_trans_prev is None else surface_z
         canon_cur = self._decode_canonical(self.hist[0])
         self.current_canon_rgb = canon_cur
 
@@ -1205,7 +1196,7 @@ class WorldEditEngine:
         if is_reset:
             self.restyler.active_style = None
             self._activate_pixelart_decoder()
-            self.current_display_rgb = self._decode_active(surface_z)
+            self.current_display_rgb = self._decode_active(display_z)
             return {
                 "active_arch": self.active_arch,
                 "active_style": None,
@@ -1216,7 +1207,7 @@ class WorldEditEngine:
                 "canon_frame": canon_cur,
             }
 
-        cache_key = f"{self.active_arch}::{raw_key}"
+        cache_key = f"{seed}:{strength!r}:{self.active_arch}::{raw_key}"
         if cache_key in self.restyler.sessions:
             self.restyler.active_style = cache_key
             info = {"active_style": cache_key, "switch_sec": 0.0, "num_teacher_tiles": 0, "reused": True}
@@ -1242,7 +1233,7 @@ class WorldEditEngine:
                 info["active_style"] = cache_key
 
         self._activate_active_style_decoder()
-        self.current_display_rgb = self._decode_active(surface_z)
+        self.current_display_rgb = self._decode_active(display_z)
 
         return {
             "active_arch": self.active_arch,

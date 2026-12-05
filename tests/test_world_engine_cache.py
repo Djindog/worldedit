@@ -46,3 +46,35 @@ def test_fast_sample_reuses_bit_exact_conditioning(device):
     engine._fast_sample(*inputs, action, shift, flag, steps=1)
     engine._fast_sample(*inputs, action, shift, flag, steps=1, theme_clip_emb=engine._active_theme_emb)
     assert model.build_conditioning_tokens.call_count == calls + 2
+
+
+def test_style_cache_separates_settings_and_reuses_matching_decoder():
+    from types import SimpleNamespace
+
+    engine = WorldEditEngine.__new__(WorldEditEngine)
+    engine.hist = [torch.zeros(1)]
+    engine._z_trans_prev = None
+    engine.active_arch = "original"
+    engine.memory = Mock()
+    engine._decode_active = engine._decode_canonical = Mock(return_value=None)
+    engine._composite_original_fallback_pin = Mock(return_value=engine.hist[0])
+    engine._activate_active_style_decoder = engine._ensure_shared_sdxl = Mock()
+    restyler = engine.restyler = SimpleNamespace(sessions={}, active_style=None)
+
+    def build(style_prompt, **kwargs):
+        restyler.sessions[style_prompt] = object()
+        return {"switch_sec": 1, "reused": False}
+
+    restyler.activate_style = Mock(side_effect=build)
+    keys = []
+    for arch, strength, seed, reused in [
+        ("original", .66, 42, False), ("original", .74, 42, False),
+        ("original", .74, 11, False), ("edo_sakura", .66, 42, False),
+        ("original", .66, 42, True),
+    ]:
+        engine.active_arch = arch
+        result = engine.set_global_style("Watercolor", seed, strength)
+        assert result["reused"] is reused and result["active_style"] == "watercolor"
+        keys.append(restyler.active_style)
+    assert len(set(keys[:4])) == 4 and keys[0] == keys[-1]
+    assert restyler.activate_style.call_count == 4

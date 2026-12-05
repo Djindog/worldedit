@@ -8,6 +8,11 @@ This document preserves runtime state, technical decisions, verified baselines, 
 
 ## 1. Current Deployed Snapshot
 
+### Gallery World integration
+
+The M doorway connects the town to the separate gallery-world v0.2.2 checkpoint. Use E at the door, F at a frame, and walk down from the rug to return. The nine work plaques and four journey frames use English text. Room-boundary assist defaults off. The optional gallery-only demo guard uses authored geometry. See the [museum guide](GALLERY.md) for setup and measured limits.
+
+
 ### Active Runtime Stack & Artifacts (`0fcaaa0`)
 | Component | Active Artifact / Entrypoint | Exact Size / Hash / Notes |
 |---|---|---|

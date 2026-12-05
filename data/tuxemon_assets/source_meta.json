@@ -54,5 +54,20 @@
     "spyder_cotton_town.tmx",
     "spyder_route1.tmx",
     "spyder_paper_town.tmx"
-  ]
+  ],
+  "gallery_room_tilesets": {
+    "purpose": "training data only for the separate gallery world model (src/gallery_sim.py); never used at inference",
+    "files": [
+      "core_indoor_floors.tsx/.png",
+      "core_indoor_walls.tsx/.png",
+      "core_set pieces.tsx/.png"
+    ],
+    "source": "https://github.com/Tuxemon/Tuxemon/tree/4e63c45b436d372daae9f802bb5efa44232fe151/mods/tuxemon/gfx/tilesets",
+    "license": "CC BY-SA 4.0 (see ATTRIBUTIONS.md)",
+    "sha256_prefix": {
+      "core_indoor_walls.png": "651f1d35ac8d840f",
+      "core_indoor_walls.tsx": "4e9ed4212b691719"
+    },
+    "frame_pictures": "fixed per slot: official Tuxemon museum paintings (core_set pieces) on the display wall + team work thumbnails (data/gallery_art, made with SD2/SDXL by the team)"
+  }
 }

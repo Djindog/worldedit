@@ -160,7 +160,44 @@ def test_arch_only_pin_composites_original_display_without_mutating_history(monk
     assert not canon.any() and not bank.canvas.any() and not bank.pinned.any()
 
 
-def test_edit_object_uses_translated_surface_once_and_preserves_canonical_history():
+def test_original_edit_keeps_other_theme_cells_visible_and_owns_its_overlap():
+    from types import SimpleNamespace
+    from src.spatial_memory import SpatialMemoryBank
+    from src.world_engine import WorldEditEngine, _commit_surface_edit
+
+    engine = WorldEditEngine.__new__(WorldEditEngine)
+    engine.memory = bank = SpatialMemoryBank(canvas_h=96, canvas_w=96, device="cpu", dtype=torch.float32)
+    engine.use_strategy_c = engine.use_memory = True
+    engine.active_arch = "original"
+    engine.restyler = SimpleNamespace(active_style=None)
+    engine._z_trans_prev = None
+    engine._decode_active = engine._decode_canonical = lambda z: z.clone()
+    engine._activate_pixelart_decoder = lambda: None
+    raw = torch.ones(1, 4, 32, 48)
+    engine.hist = [raw]
+    theme = torch.zeros(32, 48)
+    theme[2:9, 2:9] = 1
+    y0, x0, y1, x1 = bank._player_box_in_viewport(pad=0)
+    theme[y0-1:y1+1, x0-1:x1+1] = 1
+    bank.write_arch_edit("edo", 4*raw, theme, "car", "car")
+    local = torch.zeros_like(theme)
+    local[6:11, 6:11] = 1
+    merged = raw + local
+    result = _commit_surface_edit(engine, False, merged, local, merged, "crate",
+                                  SimpleNamespace(target_desc="crate", source_query="road"), 42)
+    for display in (result["frame"], engine.set_global_style("pixel art")["frame"]):
+        assert (display[..., 4, 4] == 4).all()
+        assert torch.equal(display[..., local.bool()], merged[..., local.bool()])
+        assert torch.equal(display[..., y0:y1, x0:x1], raw[..., y0:y1, x0:x1])
+        assert torch.equal(display[..., theme == 0], merged[..., theme == 0])
+    assert torch.equal(engine.hist[0], raw + local)
+    assert torch.equal(result["canon_frame"], merged)
+    engine.use_memory = False
+    assert engine._composite_original_fallback_pin(merged) is merged
+
+
+def test_region_commit_uses_translated_surface_once_and_preserves_canonical_history():
+    from src.region_edit import capture_region_view, finish_region_edit
     from types import SimpleNamespace
     from unittest.mock import Mock
     from src.spatial_memory import SpatialMemoryBank
@@ -185,14 +222,12 @@ def test_edit_object_uses_translated_surface_once_and_preserves_canonical_histor
     engine._z_trans_prev = translated
     mask = torch.zeros(32, 48)
     mask[2:5, 2:5] = 1
-    editor_output = dict(edited_rgb=3*canonical, mask_lat=mask, loc_method="sam", box_px=(16, 16, 40, 40),
-                         parsed=SimpleNamespace(source_query="shop", target_desc="pumpkin"), total_sec=0.)
-    editor_call = Mock(return_value=editor_output)
-    engine.editor = SimpleNamespace(edit_object=editor_call)
-
-    result = engine.edit_object("pumpkin")
-    editor_call.assert_called_once()
-    assert torch.equal(editor_call.call_args.kwargs["image_rgb"], translated)
+    engine.step_count = 0
+    view = capture_region_view(engine)
+    assert torch.equal(view.rgb, translated)
+    edited = 3 * canonical
+    parsed = SimpleNamespace(source_query="shop", target_desc="pumpkin")
+    result = finish_region_edit(engine, view, (edited, mask, edited, parsed, {}), "pumpkin", 42)
     engine._translate.assert_called_once()
     assert engine._translate.call_args.args[0] is canonical
     pins = engine._translate.call_args.kwargs
@@ -200,6 +235,6 @@ def test_edit_object_uses_translated_surface_once_and_preserves_canonical_histor
     assert torch.all(pins["z_pinned"][..., mask.bool()] == 3)
     assert engine._trans_gen.initial_seed() == 42
     assert engine._z_trans_prev is harmonized and torch.equal(result["frame"], harmonized)
-    assert torch.equal(result["edited_arch_rgb"], editor_output["edited_rgb"])
+    assert torch.equal(result["edited_arch_rgb"], edited)
     assert engine.hist[0] is canonical and torch.equal(result["canon_frame"], torch.ones_like(canonical))
     assert not engine.memory.canvas.any() and not engine.memory.pinned.any()

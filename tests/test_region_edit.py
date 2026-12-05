@@ -23,10 +23,13 @@ def engine():
     e.dtype, e.device = torch.float32, torch.device("cpu")
     e.hist = [torch.ones(1, 4, 8, 12)]
     e._z_trans_prev = None
+    e.step_count = 0
     e.use_strategy_c = True
     e.active_arch = "original"
     e.restyler = SimpleNamespace(active_style="original::ink")
     e.memory = Mock()
+    e.use_memory = True
+    e.memory.arch_edit_pinned = {}
     e.memory._player_box_in_viewport.return_value = (3, 4, 5, 6)
     e.memory.write_edit.return_value.edit_id = 9
     e.memory.write_arch_edit.return_value.edit_id = 10
@@ -614,40 +617,31 @@ def test_invert_restores_inplace_decoder_and_only_refines_mask(engine, monkeypat
 
 
 @pytest.mark.parametrize("options", [{}, {"num_steps": 7, "num_candidates": 3}])
-def test_engine_delegation_and_default_object_options(engine, options):
+def test_boxed_engine_compatibility_entry_point(engine, options):
     box = (2, 4, 18, 20)
     engine.edit_region = Mock()
-    assert engine.edit_object("shop", 17, box, edit_mode="region", **options) is engine.edit_region.return_value
-    engine.edit_region.assert_called_once_with(prompt="shop", box_px=box, seed=17, **options)
-    with pytest.raises(ValueError, match="box coordinates are required"):
-        engine.edit_object("shop", edit_mode="region")
-    engine.editor.edit_object.return_value = dict(
-        parsed=SimpleNamespace(source_query="tree", target_desc="shop"), edited_rgb=np.zeros((64, 96, 3), np.uint8),
-        mask_lat=torch.ones((8, 12)), loc_method="sam", box_px=box, total_sec=0.5,
-    )
-    result = engine.edit_object("shop", 17, box, **options)
-    call = engine.editor.edit_object.call_args.kwargs
-    assert call["override_box_px"] == box and call["seed"] == 17
-    assert {k: call[k] for k in ("num_steps", "num_candidates") if k in call} == options
-    assert result["loc_method"] == "sam" and "region_mode" not in result
+    assert engine.edit_object("shop", 17, box, **options) is engine.edit_region.return_value
+    engine.edit_region.assert_called_once_with("shop", box, seed=17, **options)
+    for bad in ({"edit_mode": "object", "override_box_px": box}, {}):
+        with pytest.raises(ValueError):
+            engine.edit_object("shop", **bad)
+    assert engine.edit_region.call_count == 1
 
 
 BOX = [1, 2, 9, 12]
 
 
-@pytest.mark.parametrize("prompt,box,mode,expected", [
-    (" flower ", BOX, "auto", "region"), ("flower", None, "auto", "object"),
-    (" HQ: flower ", BOX, "auto", "object"), ("ObJect:flower", BOX, "region", "object"),
-    ("ReGiOn: flower", BOX, "object", "region"), ("flower", BOX, "object", "object"),
-    ("flower", BOX, "region", "region"),
+@pytest.mark.parametrize("prompt,mode", [
+    (" flower ", "region"), ("flower", "auto"), ("ReGiOn: flower", "auto"),
 ])
-def test_request_routing(prompt, box, mode, expected):
-    assert server.resolve_edit_request(prompt, box, mode) == ("flower", tuple(box) if box else None, expected)
+def test_region_request(prompt, mode):
+    assert server.resolve_edit_request(prompt, BOX, mode) == ("flower", tuple(BOX))
 
 
 @pytest.mark.parametrize("prompt,box,mode", [
-    ("flower", None, "region"), ("region: flower", None, "object"), ("flower", BOX, "typo"),
-    ("flower", [1, 2], "auto"), ("hq: ", BOX, "auto"),
+    ("flower", None, "region"), ("flower", None, "auto"), ("flower", BOX, "typo"),
+    ("flower", BOX, "object"), ("flower", [1, 2], "auto"), ("hq: flower", BOX, "auto"),
+    ("OBJECT:flower", BOX, "region"), ("region: ", BOX, "region"), (" ", BOX, "auto"),
 ])
 def test_invalid_request(prompt, box, mode):
     with pytest.raises(ValueError):
@@ -735,7 +729,7 @@ def test_region_generation_defaults(engine, monkeypatch, target, tag, box, optio
     invert = Mock(side_effect=lambda engine, z, *args, **kwargs: (z, 0.1))
     monkeypatch.setattr(region, "_band_repaint", paint)
     monkeypatch.setattr(region, "_invert", invert)
-    result = engine.edit_object(target, override_box_px=box, edit_mode="region", **options)
+    result = engine.edit_region(target, box, **options)
     assert result["region_mode"] == mode
     assert result["is_small_prop"] == (target not in ("shop", "gothic pumpkin house"))
     assert result["orientation"] == region._orientation(x1 - x0, y1 - y0)
@@ -749,11 +743,92 @@ def test_region_generation_defaults(engine, monkeypatch, target, tag, box, optio
 def test_endpoint_returns_region_mode_and_routes_clean_prompt(engine, monkeypatch):
     monkeypatch.setattr(server, "engine", engine)
     engine.memory.edits = []
-    engine.edit_object = Mock(return_value=dict(
+    engine.edit_region = Mock(return_value=dict(
         frame=np.zeros((8, 8, 3), np.uint8), canon_frame=np.zeros((8, 8, 3), np.uint8), edit_id=1,
         source_query="selected_region", target_desc="shop", loc_method="sam", region_mode="swap",
         box_px=BOX, total_sec=1.25, active_style=None,
     ))
     response = asyncio.run(server.api_edit(server.EditReq(prompt="REGION: shop", override_box=BOX)))
-    engine.edit_object.assert_called_once_with("shop", 42, tuple(BOX), edit_mode="region")
+    engine.edit_region.assert_called_once_with("shop", tuple(BOX), 42)
     assert response.status_code == 200 and json.loads(response.body)["region_mode"] == "swap"
+
+
+@pytest.mark.parametrize("translated", [False, True])
+def test_moving_edit_commits_at_capture_pose_and_preserves_player(engine, translated):
+    from src.spatial_memory import SpatialMemoryBank
+
+    bank = engine.memory = SpatialMemoryBank(device="cpu", dtype=torch.float32, canvas_h=96, canvas_w=96)
+    initial = torch.zeros(1, 4, 32, 48)
+    engine.hist = [initial]
+    if translated:
+        engine.active_arch = "edo_sakura"
+        engine._z_trans_prev = initial
+    view = region.capture_region_view(engine)
+    mask = torch.zeros(32, 48, dtype=torch.bool)
+    mask[2:5, 7:10] = True
+    mask[12, 28] = True   # Under the live player after the camera moves.
+    mask[1, 1] = True     # Now offscreen.
+    patch = torch.full_like(initial, 8)
+    live = torch.full_like(initial, 3)
+    engine.hist[0] = live
+    if translated:
+        engine._z_trans_prev = live
+    bank.advance_pose(6, 0, 6, 0)
+    engine.step_count += 6
+    prepared = patch, mask, None, SimpleNamespace(target_desc="car", source_query="road"), {}
+    region.finish_region_edit(engine, view, prepared, "red car", 42)
+
+    current = engine._z_trans_prev if translated else engine.hist[0]
+    expected = live.clone()
+    expected[..., 2:5, 1:4] = 8
+    torch.testing.assert_close(current, expected)
+    assert (bank.cam_x, bank.cam_y) == (view.origin[0]+6, view.origin[1])
+    rec = bank.edits[0]
+    assert (rec.x0, rec.y0, rec.x1, rec.y1) == (view.origin[0]+1, view.origin[1]+1,
+                                                 view.origin[0]+29, view.origin[1]+13)
+    if translated:
+        assert not bank.pinned.any() and engine.hist[0] is live
+    else:
+        unit = bank.memory_units[-1]
+        assert (unit["cam_x"], unit["cam_y"]) == view.origin
+    bank.advance_pose(-6, 0, -6, 0)
+    _, stored = bank.query_display_pinned(engine.active_arch, mask_player=False)
+    assert torch.equal(stored[0, 0].bool(), mask)
+
+
+def test_region_job_allows_steps_and_discards_result_after_reset(engine, monkeypatch):
+    import threading
+    from src.spatial_memory import SpatialMemoryBank
+
+    engine.memory = SpatialMemoryBank(device="cpu", dtype=torch.float32, canvas_h=96, canvas_w=96)
+    entered = threading.Event()
+    release = threading.Event()
+
+    def generate(*args, **kwargs):
+        entered.set()
+        assert release.wait(5)
+
+    monkeypatch.setattr(server, "engine", engine)
+    monkeypatch.setattr(server, "engine_lock", asyncio.Lock())
+    monkeypatch.setattr(server, "surface_lock", asyncio.Lock())
+    monkeypatch.setattr(server, "region_jobs", {})
+    monkeypatch.setattr(server, "prepare_region_edit", generate)
+    monkeypatch.setattr(server, "_step_and_encode", lambda req: {"action": req.action})
+    monkeypatch.setattr(server, "_reset_and_encode", lambda req: engine.memory.reset())
+
+    async def run():
+        res = await server.api_edit(server.EditReq(prompt="car", override_box=BOX, background=True))
+        assert res.status_code == 202
+        job = json.loads(res.body)["job"]
+        try:
+            assert await asyncio.to_thread(entered.wait, 3)
+            move = await asyncio.wait_for(server._step_payload(server.StepReq(action=1)), 2)
+            assert move == {"action": 1}
+            await server._reset_payload(server.ResetReq())
+        finally:
+            release.set()
+        done = await server.region_result(job)
+        assert done.status_code == 409 and not engine.memory.edits
+        assert not server.surface_lock.locked()
+
+    asyncio.run(run())

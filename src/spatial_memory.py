@@ -102,9 +102,10 @@ class SpatialMemoryBank:
         edit_mask_lat: Optional[torch.Tensor] = None,
         min_cam_dist: int = 6,
         max_units: int = 64,
+        origin: Optional[Tuple[int, int]] = None,
     ) -> None:
         """Record a self-generated keyframe or Phase 2 edited frame into the WorldMem unit pool."""
-        cur_pos = (self.cam_x, self.cam_y)
+        cur_pos = origin or (self.cam_x, self.cam_y)
         if (not is_edit) and self._last_kf_cam is not None:
             dist = abs(cur_pos[0] - self._last_kf_cam[0]) + abs(cur_pos[1] - self._last_kf_cam[1])
             if dist < min_cam_dist:
@@ -130,8 +131,8 @@ class SpatialMemoryBank:
             {
                 "z": z_clean,
                 "edit_mask": m_ed,
-                "cam_x": self.cam_x,
-                "cam_y": self.cam_y,
+                "cam_x": cur_pos[0],
+                "cam_y": cur_pos[1],
                 "is_edit": bool(is_edit),
                 "step_idx": len(self.memory_units),
             }
@@ -225,6 +226,14 @@ class SpatialMemoryBank:
 
         return z_pin.unsqueeze(0), m_pin.unsqueeze(0)
 
+    def query_original_fallback(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Select visible cross-theme cells that the canonical stream does not own."""
+        view = self._viewport_slice()
+        mask = self.fallback_edit_pinned[view] & ~self.pinned[view]
+        y0, x0, y1, x1 = self._player_box_in_viewport(pad=0)
+        mask[:, y0:y1, x0:x1] = False
+        return self.fallback_edit_canvas[view].unsqueeze(0), mask.unsqueeze(0)
+
     def query_display_pinned(self, arch_key: str, mask_player: bool = True) -> Tuple[torch.Tensor, torch.Tensor]:
         """Return the latest edit per cell, preferring the active architecture's own edits."""
         view = self._viewport_slice()
@@ -247,12 +256,12 @@ class SpatialMemoryBank:
             z[:, py0:py1, px0:px1] = 0
         return z.unsqueeze(0), m.unsqueeze(0)
 
-    def _viewport_slice(self):
-        return (slice(None), slice(self.cam_y, self.cam_y + self.latent_h),
-                slice(self.cam_x, self.cam_x + self.latent_w))
+    def _viewport_slice(self, origin=None):
+        x, y = origin or (self.cam_x, self.cam_y)
+        return (slice(None), slice(y, y + self.latent_h), slice(x, x + self.latent_w))
 
-    def _write_pin(self, canvas, pinned, z, mask):
-        view = self._viewport_slice()
+    def _write_pin(self, canvas, pinned, z, mask, origin=None):
+        view = self._viewport_slice(origin)
         canvas[view] = torch.where(mask, z, canvas[view])
         pinned[view] |= mask
 
@@ -308,24 +317,25 @@ class SpatialMemoryBank:
         prompt: str,
         target_desc: str,
         rgb_edited: Optional[torch.Tensor] = None,
+        *, origin: Optional[Tuple[int, int]] = None,
     ) -> EditRecord:
         """Commit a Phase 2 object edit into Spatial Memory and pin it permanently (until re-edited)."""
         z = z_edited.squeeze(0).to(device=self.device, dtype=self.dtype)
         m = edit_mask_lat.reshape(self.latent_h, self.latent_w).to(device=self.device) > 0.5
-        self._write_pin(self.canvas, self.pinned, z, m)
-        self.valid[self._viewport_slice()].masked_fill_(m, 1)
-        self._write_pin(self.fallback_edit_canvas, self.fallback_edit_pinned, z, m)
+        self._write_pin(self.canvas, self.pinned, z, m, origin)
+        self.valid[self._viewport_slice(origin)].masked_fill_(m, 1)
+        self._write_pin(self.fallback_edit_canvas, self.fallback_edit_pinned, z, m, origin)
 
         if rgb_edited is not None:
-            self._write_rgb(rgb_edited, write_mask_lat=m.cpu(), force=True)
+            self._write_rgb(rgb_edited, write_mask_lat=m.cpu(), force=True, origin=origin)
 
-        rec = self._record_edit(m, prompt, target_desc)
-        self.record_memory_unit(z_edited, is_edit=True, edit_mask_lat=m.to(dtype=self.dtype))
+        rec = self._record_edit(m, prompt, target_desc, origin)
+        self.record_memory_unit(z_edited, is_edit=True, edit_mask_lat=m.to(dtype=self.dtype), origin=origin)
         return rec
 
     def write_arch_edit(
         self, arch_key: str, z_edited: torch.Tensor, edit_mask_lat: torch.Tensor,
-        prompt: str, target_desc: str,
+        prompt: str, target_desc: str, *, origin: Optional[Tuple[int, int]] = None,
     ) -> EditRecord:
         """Commit translated tiles to display memory only."""
         if arch_key not in self.arch_edit_canvas:
@@ -333,12 +343,12 @@ class SpatialMemoryBank:
             self.arch_edit_pinned[arch_key] = torch.zeros_like(self.pinned)
         z = z_edited.squeeze(0).to(device=self.device, dtype=self.dtype)
         m = edit_mask_lat.reshape(self.latent_h, self.latent_w).to(device=self.device) > 0.5
-        self._write_pin(self.arch_edit_canvas[arch_key], self.arch_edit_pinned[arch_key], z, m)
-        self._write_pin(self.fallback_edit_canvas, self.fallback_edit_pinned, z, m)
-        return self._record_edit(m, prompt, target_desc)
+        self._write_pin(self.arch_edit_canvas[arch_key], self.arch_edit_pinned[arch_key], z, m, origin)
+        self._write_pin(self.fallback_edit_canvas, self.fallback_edit_pinned, z, m, origin)
+        return self._record_edit(m, prompt, target_desc, origin)
 
-    def _record_edit(self, m, prompt, target_desc) -> EditRecord:
-        y0, x0 = self.cam_y, self.cam_x
+    def _record_edit(self, m, prompt, target_desc, origin=None) -> EditRecord:
+        x0, y0 = origin or (self.cam_x, self.cam_y)
         y1, x1 = y0 + self.latent_h, x0 + self.latent_w
         # Record bounding box in canvas latent coords
         ys, xs = torch.where(m)
@@ -361,7 +371,7 @@ class SpatialMemoryBank:
         self.edits.append(rec)
         return rec
 
-    def _write_rgb(self, rgb_frame: torch.Tensor, write_mask_lat: torch.Tensor, force: bool = False) -> None:
+    def _write_rgb(self, rgb_frame: torch.Tensor, write_mask_lat: torch.Tensor, force: bool = False, origin=None) -> None:
         """Store self-generated canonical RGB frame (3, H*8, W*8) uint8 on CPU for Phase 3 restyling."""
         if self.rgb_canvas is None:
             self.rgb_canvas = torch.zeros((3, self.canvas_h * 8, self.canvas_w * 8), dtype=torch.uint8)
@@ -371,7 +381,8 @@ class SpatialMemoryBank:
             rgb = rgb[0]
         if rgb.shape[-1] == 3:
             rgb = rgb.permute(2, 0, 1)
-        ry0, rx0 = self.cam_y * 8, self.cam_x * 8
+        x, y = origin or (self.cam_x, self.cam_y)
+        ry0, rx0 = y * 8, x * 8
         ry1, rx1 = ry0 + self.latent_h * 8, rx0 + self.latent_w * 8
         mask_px = write_mask_lat.repeat_interleave(8, dim=0).repeat_interleave(8, dim=1)
         if not force:

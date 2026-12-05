@@ -1,0 +1,105 @@
+{
+  "_comment": "Edit this file to change the exhibition; no retraining needed. 13 frames: top wall 0-7 (left->right), display wall 8-12 (left->right). works[k] hangs in works_slots[k] (the 9th work = display-wall centre, slot 10); journey snapshots hang in journey_slots. media: image or short video under data/gallery_art/; thumb: optional wall image.",
+  "works_slots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    10
+  ],
+  "journey_slots": [
+    8,
+    9,
+    11,
+    12
+  ],
+  "works": [
+    {
+      "id": "continuous_story",
+      "title": "Continuous Story",
+      "credit": "Jeongmin Choe",
+      "description": "A walk through a traditional Korean hanok garden follows the hours of the day and the 24 solar terms in one continuous film.",
+      "media": "works/continuous_story.mp4"
+    },
+    {
+      "id": "semantic_cube",
+      "title": "Semantic Cube",
+      "credit": "Youn Inkyoo",
+      "description": "Animals and flowers flow from one face to the next as the cube turns.",
+      "media": "works/semantic_cube.mp4"
+    },
+    {
+      "id": "find_me",
+      "title": "Where’s Waldo? — Find Me",
+      "credit": "Seyoon Park",
+      "description": "The same fox is hiding three times in this crowd. Red, green and blue boxes mark its hiding places.",
+      "media": "works/find_me.jpg",
+      "thumb": "works/find_me_thumb.jpg"
+    },
+    {
+      "id": "mesh_3d",
+      "title": "Text-to-3D Mesh",
+      "credit": "Seyoon Park",
+      "description": "A text prompt becomes a 3D mesh, then takes on the texture of a brown ceramic owl.",
+      "media": "works/mesh_owl_swing.mp4",
+      "thumb": "works/mesh_owl_thumb.jpg"
+    },
+    {
+      "id": "food_chain",
+      "title": "Food Chain Mosaic",
+      "credit": "Seyoon Park",
+      "description": "From a distance, an owl. Up close, its prey. Look closer still to discover what the prey eats in this three-level mosaic.",
+      "media": "works/food_chain_owl.mp4",
+      "thumb": "works/food_chain_owl.jpg"
+    },
+    {
+      "id": "wang_watercolor",
+      "title": "Wang Tile Map in Watercolor",
+      "credit": "Youn Inkyoo",
+      "description": "A watercolor village map built from Wang tiles whose matching edges join seamlessly.",
+      "media": "works/wang_watercolor.jpg",
+      "thumb": "works/wang_watercolor_thumb.jpg"
+    },
+    {
+      "id": "ink_fold",
+      "title": "Ink Fold — A Folding Ink Landscape",
+      "credit": "Jeongmin Choe",
+      "description": "A deer and a crane appear as this folding screen of ink landscapes closes.",
+      "media": "works/ink_fold.mp4",
+      "thumb": "works/ink_fold_thumb.jpg"
+    },
+    {
+      "id": "line_cube",
+      "title": "Line-art Cube",
+      "credit": "Youn Inkyoo",
+      "description": "As the cube turns and unfolds, a different landscape in line art continues across each face.",
+      "media": "works/line_cube.mp4",
+      "thumb": "works/line_cube_thumb.jpg"
+    },
+    {
+      "id": "worldedit",
+      "title": "WorldEdit",
+      "credit": "Team WorldEdit",
+      "description": "An editable world model where you can walk through town, change its architecture and visual medium, and edit a selected region.",
+      "media": "works/worldedit.jpg"
+    }
+  ],
+  "viewer_walls": [
+    {
+      "first_slot": 0,
+      "slots": 8,
+      "first_center_offset": -232,
+      "spacing": 64
+    },
+    {
+      "first_slot": 8,
+      "slots": 5,
+      "first_center_offset": -128,
+      "spacing": 64
+    }
+  ]
+}

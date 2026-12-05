@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
 import time
 from typing import Optional, Tuple
@@ -458,22 +459,74 @@ def _select_candidate(ed, candidates, core_crop, target_desc, orient, ctx_rgb: O
     return candidates[best_idx], best_idx, round(stage2[best_idx], 4)
 
 
+@dataclass
+class RegionView:
+    surface: torch.Tensor
+    rgb: np.ndarray
+    player_box: tuple
+    origin: tuple
+    arch: str
+    translated: bool
+    step: int
+    session_edits: list
+
+
 @torch.no_grad()
-def region_edit(engine, prompt: str, box_px: Tuple[int, int, int, int], seed: int = 42,
-                num_steps: int = 16, num_candidates: Optional[int] = None, ring_px: int = 6, harmonize: bool = False,
-                band_strength: float = 0.35, shape: str = "auto", seam: str = "dither",
-                invert_steps: int = 32, invert_lr: float = 0.02, mode: str = "auto") -> dict:
-    """Generate, harmonize and pin a box-guided edit on the currently visible architecture."""
+def capture_region_view(engine):
     assert engine.hist, "Call reset() before edit_region()."
+    translated = engine.use_strategy_c and engine._z_trans_prev is not None
+    surface = engine._z_trans_prev if translated else engine.hist[0]
+    return RegionView(surface.detach().clone(), engine._decode_canonical(surface),
+                      engine.memory._player_box_in_viewport(pad=1),
+                      (engine.memory.cam_x, engine.memory.cam_y), engine.active_arch, translated,
+                      engine.step_count, engine.memory.edits)
+
+
+class RegionCodec:
+    """Private eager pixel-art VAE for fitting an edit while the live decoder renders."""
+    def __init__(self, engine):
+        from diffusers import AutoencoderKL
+        from src.native_pixel_decoder import load_pixelart_decoder
+        from src.paths import strategy_c_decoder_path
+
+        self.dtype, self.device = engine.dtype, engine.device
+        self.vae = AutoencoderKL.from_pretrained(engine.sd2_snapshot, subfolder="vae", torch_dtype=self.dtype)
+        load_pixelart_decoder(self.vae, strategy_c_decoder_path(), device=self.device, dtype=self.dtype)
+        self.vae.to(self.device, memory_format=torch.channels_last).eval().requires_grad_(False)
+        self.scaling_factor = self.vae.config.scaling_factor
+
+    def _encode_rgb(self, rgb):
+        image = torch.from_numpy(rgb).permute(2, 0, 1)[None].to(self.device, self.dtype) / 127.5 - 1
+        return self.vae.encode(image).latent_dist.mode() * self.scaling_factor
+
+    def decode_pixelart_tensor(self, z):
+        from src.native_pixel_decoder import decode_pixelart
+        return decode_pixelart(self.vae, z)
+
+
+def region_prompt(prompt: str) -> str:
+    prefix, sep, rest = prompt.strip().partition(":")
+    if sep and prefix.lower() in ("object", "hq"):
+        raise ValueError("Full Object Edit was removed. Select a box and enter the target description.")
+    clean = rest.strip() if sep and prefix.lower() == "region" else prompt.strip()
+    if not clean:
+        raise ValueError("An edit prompt is required.")
+    return clean
+
+
+@torch.no_grad()
+def prepare_region_edit(engine, view, prompt, box_px, seed=42, *,
+                        num_steps=16, num_candidates=None, ring_px=6, harmonize=False,
+                        band_strength=0.35, shape="auto", seam="dither", invert_steps=32,
+                        invert_lr=0.02, mode="auto", background=False):
+    """Generate only from the captured view. The caller owns the edit pipeline."""
     if mode not in ("auto", "place", "swap", "overlap"):
         raise ValueError(f"Unknown region mode: {mode}")
     if ring_px < 0 or not 0 <= band_strength <= 1:
         raise ValueError("ring_px must be nonnegative and band_strength must be between 0 and 1.")
 
     started = time.perf_counter()
-    translated = bool(getattr(engine, "use_strategy_c", False) and engine._z_trans_prev is not None)
-    surface = engine._z_trans_prev if translated else engine.hist[0]
-    canon = engine._decode_canonical(surface)  # Canonical pixel-art RGB of the selected surface.
+    surface, canon = view.surface, view.rgb
     h, w = canon.shape[:2]
     x0, y0, x1, y1 = map(int, box_px)
     x0, x1 = np.clip((x0, x1), 0, w).tolist()
@@ -482,8 +535,8 @@ def region_edit(engine, prompt: str, box_px: Tuple[int, int, int, int], seed: in
         raise ValueError("Selected region is too small; drag at least a 4x4 box.")
     box = x0, y0, x1, y1
     ed = engine.editor
-    parsed = parse_edit_prompt(prompt, has_user_box=True)
-    py0, px0, py1, px1 = engine.memory._player_box_in_viewport(pad=1)
+    parsed = parse_edit_prompt(region_prompt(prompt), has_user_box=True)
+    py0, px0, py1, px1 = view.player_box
     player = np.s_[py0 * 8:py1 * 8, px0 * 8:px1 * 8]
     core, bounds, mode_used, loc_tag = _footprint(ed, canon, box, mode, shape, player,
                                                  parsed.target_desc, parsed.source_query)
@@ -569,15 +622,69 @@ def region_edit(engine, prompt: str, box_px: Tuple[int, int, int, int], seed: in
         mask_lat[py0:py1, px0:px1] = False
     mask_lat_t = torch.from_numpy(mask_lat).to(engine.device)
     m4 = mask_lat_t[None, None].to(surface.dtype)
-    z_full = engine._encode_rgb(edited)
+    codec = engine
+    if background:
+        if engine.region_codec is None:
+            engine.region_codec = RegionCodec(engine)
+        codec = engine.region_codec
+    z_full = codec._encode_rgb(edited)
     z_merged = z_full * m4 + surface * (1.0 - m4)
     inv_loss = None
     if invert_steps > 0:
-        z_merged, inv_loss = _invert(engine, z_merged, edited, mask_lat_t, steps=invert_steps, lr=invert_lr)
+        z_merged, inv_loss = _invert(codec, z_merged, edited, mask_lat_t, steps=invert_steps, lr=invert_lr)
 
-    result = _commit_surface_edit(engine, translated, z_merged, mask_lat_t, edited, prompt, parsed, seed)
-    return {
-        **result, "region_mode": mode_used, "loc_method": loc_tag, "box_px": box, "is_small_prop": small,
-        "orientation": orient, "num_candidates": resolved_candidates,
+    return z_merged, mask_lat_t, edited, parsed, {
+        "region_mode": mode_used, "loc_method": loc_tag, "box_px": box, "is_small_prop": small,
+        "orientation": orient, "num_candidates": resolved_candidates, "footprint_px": core.astype(bool),
         "gen_sec": round(gen_sec, 2), "inv_loss": inv_loss, "total_sec": round(time.perf_counter() - started, 2),
     }
+
+
+def _merge_visible(engine, current, view, patch, mask):
+    """Intersect the captured and live viewports, excluding the current player."""
+    dx, dy = engine.memory.cam_x - view.origin[0], engine.memory.cam_y - view.origin[1]
+    h, w = mask.shape
+    x, y = max(0, -dx), max(0, -dy)
+    right, bottom = min(w, w-dx), min(h, h-dy)
+    if right <= x or bottom <= y:
+        return current
+    visible = torch.zeros_like(mask)
+    visible[y:bottom, x:right] = mask[y+dy:bottom+dy, x+dx:right+dx]
+    py, px, ey, ex = engine.memory._player_box_in_viewport(pad=1)
+    visible[py:ey, px:ex] = False
+    if not visible.any():
+        return current
+    return torch.where(visible, patch.roll((-dy, -dx), dims=(-2, -1)), current)
+
+
+@torch.no_grad()
+def finish_region_edit(engine, view, prepared, prompt, seed):
+    patch, mask, edited, parsed, metadata = prepared
+    if engine.memory.edits is not view.session_edits or engine.active_arch != view.arch:
+        raise ValueError("The world changed during the edit. The old edit was discarded.")
+    if engine.step_count == view.step:
+        result = _commit_surface_edit(engine, view.translated, patch, mask, edited, prompt, parsed, seed)
+    else:
+        args = dict(prompt=prompt, target_desc=parsed.target_desc, origin=view.origin)
+        if view.translated:
+            rec = engine.memory.write_arch_edit(view.arch, patch, mask, **args)
+            display = _merge_visible(engine, engine._z_trans_prev, view, patch, mask)
+            engine._z_trans_prev = display
+        else:
+            rec = engine.memory.write_edit(patch, mask, **args)
+            engine.hist[0] = _merge_visible(engine, engine.hist[0], view, patch, mask)
+            display = engine._composite_original_fallback_pin(engine.hist[0])
+        engine.current_canon_rgb = engine._decode_canonical(engine.hist[0])
+        engine.current_display_rgb = engine._decode_active(display)
+        style = engine.restyler.active_style
+        result = dict(frame=engine.current_display_rgb, canon_frame=engine.current_canon_rgb,
+                      edit_id=rec.edit_id, active_arch=engine.active_arch,
+                      active_style=style.split("::")[-1] if style else None,
+                      source_query=parsed.source_query, target_desc=parsed.target_desc)
+    return {**result, **metadata}
+
+
+def region_edit(engine, prompt, box_px, seed=42, **options):
+    view = capture_region_view(engine)
+    prepared = prepare_region_edit(engine, view, prompt, box_px, seed, **options)
+    return finish_region_edit(engine, view, prepared, prompt, seed)
