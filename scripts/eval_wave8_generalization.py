@@ -181,6 +181,7 @@ def save_grids(args, qa, canonical):
 def evaluate(args, suites, sim, states, cameras, moves):
     import torch
     from diffusers import AutoencoderKL
+    from src.native_pixel_decoder import load_pixelart_decoder
     from src.pixel_translator import OpenVocabPixelTranslator
 
     for path in [*args.ckpts.values(), args.decoder_path]:
@@ -195,10 +196,7 @@ def evaluate(args, suites, sim, states, cameras, moves):
     text = town.encode_prompts(snapshot, {"": "", **prompts}, device)
     alignment = load_alignment()  # Frozen, CPU-staged, once for every checkpoint and suite.
     vae = AutoencoderKL.from_pretrained(snapshot, subfolder="vae", torch_dtype=dtype)
-    weights = torch.load(args.decoder_path, map_location="cpu", weights_only=True)
-    for name in ("decoder", "post_quant_conv"):
-        getattr(vae, name).load_state_dict(weights[name])
-    del weights
+    load_pixelart_decoder(vae, args.decoder_path, device=device, dtype=dtype)
     vae.requires_grad_(False).eval().to(device)
     assert np.isclose(vae.config.scaling_factor, town.SCALE)
 

@@ -171,8 +171,12 @@ def _invert(engine, z0: torch.Tensor, target_rgb: np.ndarray, mask_lat: torch.Te
             engine._activate_pixelart_decoder()
         for _ in range(steps):
             zz = z * m + zf * (1 - m)
-            features = engine.vae.post_quant_conv((zz / engine.scaling_factor).to(engine.dtype))
-            prediction = engine.vae.decoder(features)
+            z_scaled = (zz / engine.scaling_factor).to(engine.dtype)
+            if hasattr(engine, "decode_pixelart_tensor"):
+                prediction = engine.decode_pixelart_tensor(z_scaled)
+            else:
+                features = engine.vae.post_quant_conv(z_scaled)
+                prediction = engine.vae.decoder(features)
             loss = ((prediction.float() - target).abs() * weights).sum() / normalizer
             optimizer.zero_grad(set_to_none=True)
             loss.backward()

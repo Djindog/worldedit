@@ -24,7 +24,11 @@ def strategy_c_translator_path() -> Path:
 
 def strategy_c_decoder_path() -> Path:
     directory = PROJECT_ROOT / "checkpoints/vae_decoder_pixelart"
-    for filename in ("decoder_strategy_c_w8_fp16.pt", "decoder_strategy_c_fp16.pt"):
+    for filename in (
+        "decoder_strategy_c_native128_fp16.pt",
+        "decoder_strategy_c_w8_fp16.pt",
+        "decoder_strategy_c_fp16.pt",
+    ):
         candidate = directory / filename
         if candidate.is_file():
             return candidate

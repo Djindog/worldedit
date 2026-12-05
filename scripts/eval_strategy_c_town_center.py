@@ -55,6 +55,8 @@ def encode_prompts(snapshot, prompts, device='cuda'):
 def rollout(model, vae, canon, moves, clip, empty, switch_cfg, walk_cfg, walk_steps):
     import torch
 
+    from src.native_pixel_decoder import decode_pixelart
+
     prev = torch.zeros_like(canon[:1])
     gen = torch.Generator(device=canon.device).manual_seed(SEED)
     frames = []
@@ -65,7 +67,7 @@ def rollout(model, vae, canon, moves, clip, empty, switch_cfg, walk_cfg, walk_st
     for t, current in enumerate(canon.split(1)):
         prev = model.sample_step(current, prev, clip, empty, moves[t-1] if t else 5,
                                  int(t > 0), walk_steps if t else 4, walk_cfg if t else switch_cfg, gen)
-        rgb = vae.decode(prev / SCALE).sample.float()
+        rgb = decode_pixelart(vae, prev / SCALE).float()
         if not rgb.isfinite().all():
             raise FloatingPointError('Nonfinite decoder output')
         frames.append(((rgb.clamp(-1, 1) + 1)*127.5).round().byte()[0].permute(1, 2, 0).cpu().numpy())

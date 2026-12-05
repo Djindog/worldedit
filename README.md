@@ -1,6 +1,6 @@
 # CreativeGen — Editable World Model
 
-**WorldEdit v3.5 · Strategy C Dual-Stream Zero-Odometry · Waves 1–8**
+**WorldEdit v3.5 · Strategy C Dual-Stream Zero-Odometry · Waves 1–9**
 
 Walk through Paper Town, change the architecture with a prompt, replace a shop with a pumpkin, then walk away and return to the edit. Two independent controls choose what is built and how its surface is rendered. The live engine starts only from Gaussian noise with empty spatial memory and uses **zero Tuxemon simulator assets at inference**. Offline training and evaluation use rendered references.
 
@@ -9,7 +9,7 @@ Walk through Paper Town, change the architecture with a prompt, replace a shop w
 ## How a frame becomes an editable world
 
 1. **Canonical movement.** `WorldModel_v1_ZeroOdom` advances the SD2 latent with three rectified-flow steps. In `ncc_no_odom` mode, a protected probe and latent normalized cross-correlation (NCC) estimate camera and player displacement. The engine retrieves and writes spatial memory at the estimated pose without loading a learned odometry checkpoint.
-2. **Knob 1 · Architecture.** The v3.5 PixelTranslator conditions on 77 SD2 OpenCLIP text tokens. A four-step semantic world switch changes the buildings, and two-step recurrent translation carries that architecture through the walk. Movement history stays in the canonical stream. The Wave 8 decoder preserves the native 2×2 pixel grid when rendering the translated latent.
+2. **Knob 1 · Architecture.** The v3.5 PixelTranslator conditions on 77 SD2 OpenCLIP text tokens. A four-step semantic world switch changes the buildings, and two-step recurrent translation carries that architecture through the walk. Movement history stays in the canonical stream. The Wave 9 decoder renders the translated latent on the native pixel grid.
 3. **Phase 2 · Architecture-Aware Fast Region Editing.** Drag a box and describe the target. On the active architecture, the editor can place a prop on open ground, swap a framed building, or overlap part of a larger object. It blends the seam with a Bayer dither, refines the selected latent cells for 32 steps and pins them at their world position for the return walk. For the full `ObjectEditor` 2×20 HQ edit, choose **Full Object Edit** in the dropdown or prefix the prompt with `hq:`. Auto mode also uses the full editor for text-only requests.
 4. **Knob 2 · Surface medium.** `GlobalWorldRestyler` renders the chosen architecture and visible edits through an adapted decoder at 768×512. The same scene can be explored in pixel art, watercolor or clay.
 
@@ -17,7 +17,8 @@ Walk through Paper Town, change the architecture with a prompt, replace a shop w
 - **Waves 4–5** promoted the Stage 1 EMA and translator v3.4, added architecture-aware pinning and measured engine speed, UI encoding and six adversarial routes. [Milestones](MILESTONES_AND_DECISIONS.md)
 - **Wave 6** changed how NCC tracks the player at the viewport edge. With the existing weights, held-out PSNR reached 35.12 dB. Training on a mix of archived episodes and a new 32-episode border shard raised it to 36.93 dB. [Wave 6 evidence](REPORT_EVIDENCE_AND_DECISIONS.md#wave-6-update)
 - **Wave 7** added fast box-guided edits. A ground prop takes one candidate, while a large building swap automatically ranks two candidates for the requested façade. [Region editor](src/region_edit.py)
-- **Wave 8** aligns region edits to the selection. Wide props request a 0° horizontal profile, tall props request upright vertical sides, and square boxes retain a front-facing view. Candidate ranking uses edge alignment along the requested axis. [Perspective results](outputs/wave8/perspective_metrics.json) · [Wave 8 evidence](REPORT_EVIDENCE_AND_DECISIONS.md#wave-8-update)
+- **Wave 8** aligns region edits to the selection. Wide props request a 0° horizontal profile, tall props request upright vertical sides, and square boxes retain a front-facing view. Candidate ranking uses edge alignment along the requested axis. [Wave 8 evidence](REPORT_EVIDENCE_AND_DECISIONS.md#wave-8-update)
+- **Wave 9** decodes pixel art directly at 128×192. Exact 2× nearest-neighbor upsampling gives every native pixel a uniform 2×2 display block. Pixel-art mode bypasses SD2’s `up_blocks[2].upsamplers`, keeping the module intact for independent HD Watercolor and HD Clay Diorama rendering. [Native decoder](src/native_pixel_decoder.py) · [Wave 9 evidence](REPORT_EVIDENCE_AND_DECISIONS.md#wave-9-update)
 
 ## Recorded benchmarks
 
@@ -31,7 +32,9 @@ Walk through Paper Town, change the architecture with a prompt, replace a shop w
 | Wave 5 · Phase 2 edit-speed Pareto | The **(20, 2)** default averaged **7.31 s**, 0.2945 CLIP target similarity, 0.8100 horizontal/vertical edge ratio and 38.48 dB revisit PSNR. One candidate took 4.43–4.57 s but lost pumpkin structure on `winter_alpine` and `edo_sakura`. Optional **(14, 2)** took **5.83 s** (−20.3% time), with 0.2874 CLIP and 39.19 dB revisit. Select it with `num_steps=14, num_candidates=2` on `WorldEditEngine.edit_object`. | [outputs/wave5/edit_speed_ablation_metrics.json](outputs/wave5/edit_speed_ablation_metrics.json) |
 | Wave 7 · fast region editing | `place` / `overlap` took **5.40–5.81 s** (K=1, 16 steps). Building `swap` took **6.68–6.72 s** (Best-of-2, K=2, 14 steps). With Bayer dither blending, increasing masked latent inversion from 0 to 32 steps cut edge MAE from **29.23 → 21.22** on the grass fountain and **19.55 → 14.81** on the pumpkin house. | [Edit timings and inversion ablation](outputs/wave7/region_edit_metrics.json) |
 | Wave 7 · post-edit walk and revisit | In **6/6** cases the edit stayed offscreen throughout steps 20–28 and returned to origin at **26.05–50.37 dB** edit-box PSNR. Walks reached **18.9–19.1 FPS** on `original` and **13.5–14.5 FPS** on translated architectures. Peak allocated VRAM was **13.693 GB**. | [Per-case walk and pin traces](outputs/wave7/region_edit_metrics.json) |
-| Wave 8 · 5-Metric pixel-art score (Original = 100%) | **Round 2A**, the active v3.5 translator and crisp decoder, scored **85.72%** on Seen-7, **82.17%** on Legacy Unseen-9 and **83.44%** on the six new Unseen-W8 prompts. | [Round 2A suite means](outputs/wave8/eval_r2_decoder_metrics.json) · [Progression and promotion decisions](REPORT_EVIDENCE_AND_DECISIONS.md#wave-8-update) |
+| Wave 8 · 5-Metric pixel-art score (Original = 100%) | **Round 2A**, the Wave 8 pairing of the v3.5 translator and crisp decoder, scored **85.72%** on Seen-7, **82.17%** on Legacy Unseen-9 and **83.44%** on the six new Unseen-W8 prompts. | [Round 2A suite means](outputs/wave8/eval_r2_decoder_metrics.json) · [Progression and promotion decisions](REPORT_EVIDENCE_AND_DECISIONS.md#wave-8-update) |
+| Wave 9 · 5-Metric pixel-art score (Original = 100%) | With the same v3.5 translator, the native decoder scored **87.04% Seen-7**, **82.69% Legacy Unseen-9** and **84.24% Unseen-W8**, with **M1 = 100.00%** on every suite. | [Wave 9 suite means](outputs/wave9/eval_w9_native128_metrics.json) |
+| Wave 9 · live CUDA Graph pixel-art walks | **21.84 FPS** on Original, **16.24–16.25 FPS** on the two seen architectures and **15.06–15.07 FPS** on the three unseen prompts. The same Wave 8 walks reached 18.54, 14.40–14.47 and 13.60–13.62 FPS respectively. | [Wave 9 live engine](outputs/wave9/e2e_metrics_w9.json) · [Wave 8 live engine](outputs/wave8/e2e_metrics_w8.json) |
 
 The OOD benchmark seeds each offline rollout with three reference frames and scores the next 120. Its PSNR pools RGB squared error across frames. Both `wall_ram_sequence` (**35.74 dB**) and `long_random_explore` (**31.77 dB**) recovered 120/120 camera shifts with zero full-delta misses. The other four routes still stall on off-center downward scrolls or in the north corridor at `probe_steps=1`. The throughput benchmark times host-visible engine steps on a GRID A100D-20C and measures JPEG encoding separately.
 
@@ -47,6 +50,7 @@ src/
   latent_ncc.py                        Camera and player displacement estimates
   spatial_memory.py                    Canonical memory and architecture-specific edit pins
   pixel_translator.py                  Recurrent text-conditioned architecture translator
+  native_pixel_decoder.py              Native-grid pixel-art head and nearest-neighbor display scaling
   object_editor.py                     Localization, RePaint and candidate ranking
   region_edit.py                       Box-guided placement, swaps, overlap and masked latent inversion
   global_restyler.py                   HD surface-medium decoder adaptation
@@ -63,6 +67,7 @@ scripts/
   eval_wave7_region_edit.py            Six region edits, return walks and inversion ablation
 tests/                                 Regression tests for memory, pins, caching and releases
   test_latent_ncc.py                   Camera shifts, sprite-core overlap and two-pass memory writes
+  test_native_pixel_decoder.py         Grid purity, upsampler bypass, checkpoint dispatch and HD swaps
   test_region_edit.py                  Region footprints, inversion, edit routing and error handling
 ```
 
@@ -78,7 +83,7 @@ python -m pip install pytest
 python scripts/download_pretrained.py
 ```
 
-Install the team checkpoint bundles following the release guide. The active Wave 8 pipeline uses the promoted Stage 1 weights at `checkpoints/world_model/world_model_papertown_ncc_mem.pt`, the v3.5 translator at step 55,000 in `checkpoints/pixel_translator_v3_1/translator_best.pt`, and the Round 2A decoder at `checkpoints/vae_decoder_pixelart/decoder_strategy_c_w8_fp16.pt`. The engine selects this decoder through `src/paths.py::strategy_c_decoder_path()`. Region editing uses the team SDXL Orthogonal LoRA. [Checkpoint resolution](src/paths.py) · [Decoder path tests](tests/test_strategy_c_paths.py) · [RELEASES.md](RELEASES.md) · [REPRODUCIBILITY.md](REPRODUCIBILITY.md)
+Install the team checkpoint bundles following the release guide. The active Wave 9 pipeline uses the promoted Stage 1 weights at `checkpoints/world_model/world_model_papertown_ncc_mem.pt`, the v3.5 translator at step 55,000 in `checkpoints/pixel_translator_v3_1/translator_best.pt`, and the native decoder at `checkpoints/vae_decoder_pixelart/decoder_strategy_c_native128_fp16.pt`. The engine selects this decoder through `src/paths.py::strategy_c_decoder_path()`. Region editing uses the team SDXL Orthogonal LoRA. [Checkpoint resolution](src/paths.py) · [Decoder path tests](tests/test_strategy_c_paths.py) · [RELEASES.md](RELEASES.md) · [REPRODUCIBILITY.md](REPRODUCIBILITY.md)
 
 Run the unit suite with `python -m pytest -q`. To reproduce the offline OOD and edit-speed evaluations on a configured machine with the Paper Town data and weights, run:
 

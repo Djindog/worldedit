@@ -300,6 +300,7 @@ def test_invert_restores_inplace_decoder_and_only_refines_mask(engine, monkeypat
     vae.post_quant_conv = nn.Conv2d(3, 3, 1, bias=False)
     vae.decoder = nn.Sequential(nn.Conv2d(3, 3, 1, bias=False), nn.Upsample(scale_factor=8))
     engine.vae = vae
+    engine._pixelart_native_head = None
     engine.scaling_factor = 1.
     engine.hd_head = nn.Identity()
     engine._dec_graph = graph = Mock()

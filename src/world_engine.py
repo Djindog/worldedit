@@ -38,6 +38,7 @@ from transformers import CLIPTextModel, CLIPTokenizer
 from src.global_restyler import GlobalWorldRestyler, HDStyleDecoderHead, decode_sd2_with_features
 from src.object_editor import NaturalLanguageObjectEditor
 from src.latent_ncc import two_pass_step
+from src.native_pixel_decoder import decode_pixelart, load_pixelart_decoder
 from src.odometry import DELTA_TO_CLASS, LatentOdometryNet
 from src.open_vocab_arch import OpenVocabArchDistiller, OpenVocabArchSession
 from src.pixel_translator import OpenVocabPixelTranslator
@@ -220,15 +221,17 @@ class WorldEditEngine:
 
         # 1) Unified SD2 VAE (encoder ALWAYS frozen SD2; decoder swaps in-place between Pixel-Art & HD Global Styles!)
         self.vae = AutoencoderKL.from_pretrained(sd2_snapshot, subfolder="vae", torch_dtype=self.dtype)
-        if os.path.exists(vae_decoder_ckpt):
-            ft = torch.load(vae_decoder_ckpt, map_location="cpu", weights_only=False)
-            self.vae.decoder.load_state_dict(ft["decoder"])
-            self.vae.post_quant_conv.load_state_dict(ft["post_quant_conv"])
+        self._pixelart_native_head = (
+            load_pixelart_decoder(self.vae, vae_decoder_ckpt, device=self.device, dtype=self.dtype)
+            if os.path.exists(vae_decoder_ckpt) else None
+        )
         self._pixelart_dec_sd = {k: v.detach().half().cpu().clone() for k, v in self.vae.decoder.state_dict().items()}
         self._pixelart_pq_sd = {k: v.detach().half().cpu().clone() for k, v in self.vae.post_quant_conv.state_dict().items()}
         self._loaded_decoder_tag: Optional[str] = None
 
         self.vae = self.vae.to(self.device, memory_format=torch.channels_last).eval()
+        if self._pixelart_native_head is not None:
+            self._pixelart_native_head.to(memory_format=torch.channels_last)
         self.scaling_factor = float(self.vae.config.scaling_factor)
         self.hd_head = HDStyleDecoderHead().to(self.device, dtype=self.dtype, memory_format=torch.channels_last).eval()
 
@@ -529,6 +532,9 @@ class WorldEditEngine:
             sess = self.restyler.sessions[st]
             self._swap_vae_decoder_inplace(sess.decoder_sd, sess.post_quant_sd, tag=st, hd_sd=sess.hd_head_sd)
 
+    def decode_pixelart_tensor(self, z_unscaled: torch.Tensor) -> torch.Tensor:
+        return decode_pixelart(self.vae, z_unscaled, native_head=self._pixelart_native_head)
+
     @torch.no_grad()
     def _decode_active(self, z: torch.Tensor) -> np.ndarray:
         z_dec = z / self.scaling_factor
@@ -545,7 +551,7 @@ class WorldEditEngine:
                 feat_256, rgb_256 = decode_sd2_with_features(self.vae, z_dec)
                 rgb = self.hd_head(feat_256, rgb_256)
             else:
-                rgb = self.vae.decoder(self.vae.post_quant_conv(z_dec))
+                rgb = self.decode_pixelart_tensor(z_dec)
         pixels = rgb[0].float().clamp(-1.0, 1.0).add_(1.0).mul_(127.5)
         return pixels.permute(1, 2, 0).to(torch.uint8).cpu().numpy()
 
@@ -579,7 +585,7 @@ class WorldEditEngine:
             with torch.cuda.stream(s):
                 for _ in range(3):
                     _ = self.world_model.unet(x_in, t_in, encoder_hidden_states=enc_in).sample
-                    _ = self.vae.decoder(self.vae.post_quant_conv(z_dec))
+                    _ = self.decode_pixelart_tensor(z_dec)
                     _f256, _r256 = decode_sd2_with_features(self.vae, z_dec)
                     _ = self.hd_head(_f256, _r256)
             torch.cuda.current_stream().wait_stream(s)
@@ -597,7 +603,7 @@ class WorldEditEngine:
             self._g_z_dec = z_dec.clone()
             self._dec_graph = torch.cuda.CUDAGraph()
             with torch.cuda.graph(self._dec_graph):
-                self._g_img_out = self.vae.decoder(self.vae.post_quant_conv(self._g_z_dec))
+                self._g_img_out = self.decode_pixelart_tensor(self._g_z_dec)
 
             self._hd_dec_graph = torch.cuda.CUDAGraph()
             with torch.cuda.graph(self._hd_dec_graph):
