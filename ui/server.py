@@ -29,7 +29,8 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from src.world_engine import WorldEditEngine
+from src.world_engine import GalleryBlocked, WorldEditEngine
+from src.gallery_world import ART_DIR
 
 from src.paths import project_path
 
@@ -159,7 +160,13 @@ def _step_and_encode(req: StepReq):
         "active_arch": res.get("active_arch", "original"),
         "active_style": res["active_style"],
         "num_edits": res["num_edits"],
+        "inside_gallery": res.get("inside_gallery", False),
+        "gallery_event": res.get("gallery_event"),
+        "can_look": res.get("can_look", False),
+        "at_exit": res.get("at_exit", False),
     }
+    if res.get("gallery_event") and res.get("canon_frame") is not None:
+        payload["canon_frame"] = encode_frame_b64(res["canon_frame"])
     if req.show_canon and res["canon_frame"] is not None:
         payload["canon_frame"] = (payload["frame"] if res["canon_frame"] is res["frame"]
                                   else encode_frame_b64(res["canon_frame"]))
@@ -187,6 +194,8 @@ async def api_edit(req: EditReq):
         try:
             prompt, box, mode = resolve_edit_request(req.prompt, req.override_box, req.edit_mode)
             res = await asyncio.to_thread(engine.edit_object, prompt, req.seed, box, edit_mode=mode)
+        except GalleryBlocked as exc:
+            return JSONResponse({"error": str(exc), "gallery_blocked": True}, status_code=409)
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         if recording_active:
@@ -216,7 +225,11 @@ async def api_edit(req: EditReq):
 async def api_arch(req: ArchReq):
     """Apply a preset or free-text architecture to the current world."""
     async with engine_lock:
-        res = await asyncio.to_thread(engine.set_world_architecture, req.prompt, req.seed)
+        try:
+            res = await asyncio.to_thread(engine.set_world_architecture, req.prompt, req.seed)
+        except GalleryBlocked as exc:
+            return JSONResponse({"error": str(exc), "gallery_blocked": True}, status_code=409)
+        engine.journey.observe(engine, res["frame"], res.get("canon_frame"), force=f"Knob 1 전환: {res['active_arch']}")
         if recording_active:
             for _ in range(10):
                 recorded_frames.append(res["frame"].copy())
@@ -236,7 +249,11 @@ async def api_arch(req: ArchReq):
 @app.post("/api/style")
 async def api_style(req: StyleReq):
     async with engine_lock:
-        res = await asyncio.to_thread(engine.set_global_style, req.prompt, req.seed, req.strength)
+        try:
+            res = await asyncio.to_thread(engine.set_global_style, req.prompt, req.seed, req.strength)
+        except GalleryBlocked as exc:
+            return JSONResponse({"error": str(exc), "gallery_blocked": True}, status_code=409)
+        engine.journey.observe(engine, res["frame"], res.get("canon_frame"), force=f"Knob 2 전환: {req.prompt[:40]}")
         if recording_active:
             for _ in range(10):
                 recorded_frames.append(res["frame"].copy())
@@ -250,6 +267,51 @@ async def api_style(req: StyleReq):
                 "reused": res.get("reused", False),
             }
         )
+
+
+@app.post("/api/gallery/enter")
+async def api_gallery_enter(req: ResetReq):
+    """E key: enter the cozy gallery through the 'M' building door."""
+    async with engine_lock:
+        try:
+            res = await asyncio.to_thread(engine.enter_gallery, False)
+        except (GalleryBlocked, RuntimeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=409)
+        return JSONResponse({"frame": encode_frame_b64(res["frame"]), "inside_gallery": True, "gallery_event": "enter",
+                             "latency_ms": res["latency_ms"], "cam_pos": list(res["cam_pos"]),
+                             "active_arch": res["active_arch"], "active_style": None, "can_look": False})
+
+
+@app.get("/api/gallery/look")
+async def api_gallery_look():
+    """F key: the artwork in front of the player, shown by the hard-coded viewer (not generated)."""
+    async with engine_lock:
+        if not engine.gallery.inside:
+            return JSONResponse({"error": "갤러리 안에서만 감상할 수 있습니다."}, status_code=409)
+        art = engine.gallery.look()
+        if art is None:
+            return JSONResponse({"error": "작품 바로 앞(액자 아래)에 서서 감상 키(F)를 눌러 주세요."}, status_code=404)
+        rgb = art.pop("rgb")
+        if art["kind"] == "journey" and rgb.shape[0] < 512:      # crisp nearest upscale of our own frame
+            rgb = cv2.resize(rgb, (rgb.shape[1] * 2, rgb.shape[0] * 2), interpolation=cv2.INTER_NEAREST)
+        # works: the original file itself (image or video); journey / placeholders: the stored frame
+        art["image"] = None if art.get("media") else encode_frame_b64(rgb, 95)
+        return JSONResponse(art)
+
+
+@app.get("/api/gallery/state")
+async def api_gallery_state():
+    g = engine.gallery
+    return JSONResponse({"available": g.available(), "inside": g.inside, "journey_snapshots": len(engine.journey.items),
+                         "mode": g.mode})
+
+
+@app.get("/gallery_art/{path:path}")
+async def gallery_art(path: str):
+    full = os.path.realpath(os.path.join(ART_DIR, path))
+    if not full.startswith(os.path.realpath(ART_DIR) + os.sep) or not os.path.isfile(full):
+        return JSONResponse({"error": "not found"}, status_code=404)
+    return FileResponse(full)
 
 
 @app.post("/api/toggle_memory")

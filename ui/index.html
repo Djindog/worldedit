@@ -73,6 +73,26 @@
     .key-hint { font-size: 12px; color: var(--muted); }
     .row { display: flex; gap: 8px; align-items: center; }
     .edit-item { font-size: 12px; background: #121722; border-left: 3px solid var(--accent); padding: 5px 8px; border-radius: 4px; }
+    /* ---- cozy gallery ---- */
+    .gal-banner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(40,28,20,.86);
+      color: #f3e3c3; border: 1px solid #c9a24a; border-radius: 999px; padding: 5px 16px; font-size: 13px; display: none;
+      pointer-events: none; white-space: nowrap; }
+    .gal-toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(120,30,30,.92);
+      color: #fff; border-radius: 8px; padding: 8px 16px; font-size: 13px; display: none; max-width: 90%; text-align: center; }
+    .gal-toast.info { background: rgba(30,60,110,.92); }
+    #galViewer { position: fixed; inset: 0; background: rgba(8,6,4,.82); display: none; align-items: center;
+      justify-content: center; z-index: 50; cursor: pointer; }
+    #galViewer .gv-frame { background: linear-gradient(135deg,#6b4423,#a0703c 30%,#5a3a1e 60%,#94673a); padding: 22px;
+      border-radius: 6px; box-shadow: 0 18px 60px rgba(0,0,0,.7), inset 0 0 0 3px #2e1d0e; max-width: 86vw; }
+    #galViewer .gv-mat { background: #efe6d2; padding: 26px; box-shadow: inset 0 0 0 4px #d2b257, inset 0 0 18px rgba(0,0,0,.25); }
+    #galViewer img, #galViewer video { display: block; max-width: 74vw; max-height: 62vh; image-rendering: auto; background: #000; }
+    #galViewer img.pixel { image-rendering: pixelated; }
+    #galViewer .gv-plaque { margin: 16px auto 0; background: #2b2118; color: #f2e6cf; border: 1px solid #c9a24a;
+      border-radius: 4px; padding: 10px 18px; max-width: 74vw; font-family: Georgia, 'Noto Serif KR', serif; }
+    #galViewer .gv-title { font-size: 19px; font-weight: 600; }
+    #galViewer .gv-credit { font-size: 13px; color: #d9c08a; margin-top: 3px; }
+    #galViewer .gv-desc { font-size: 13px; margin-top: 6px; line-height: 1.45; }
+    #galViewer .gv-hint { text-align: center; color: #bfae8e; font-size: 12px; margin-top: 10px; }
   </style>
 </head>
 <body>
@@ -83,6 +103,7 @@
       <div class="pill">Camera pose: <strong id="poseVal">0, 0</strong></div>
       <div class="pill">Arch: <strong id="archVal" title="original">original</strong></div>
       <div class="pill">Style: <strong id="styleVal">16-bit Pixel Art</strong></div>
+      <div class="pill">Place: <strong id="placeVal">Town</strong></div>
       <div class="pill">Memory: <strong id="memVal">ON</strong> (<span id="memModeVal">soft_worldmem</span>)</div>
     </div>
   </header>
@@ -92,12 +113,14 @@
       <div class="canvas-row">
         <div class="screen-wrap">
           <canvas id="mainCanvas" width="768" height="512"></canvas>
+          <div id="galBanner" class="gal-banner"></div>
+          <div id="galToast" class="gal-toast"></div>
         </div>
         <img id="canonImg" alt="Canonical Stream 1" />
       </div>
 
       <div class="controls-bar">
-        <span class="key-hint">Controls: <b>WASD / Arrows</b> to explore | <b>Drag a box</b> on screen to select an edit region</span>
+        <span class="key-hint">Controls: <b>WASD / Arrows</b> to explore | <b>Drag a box</b> on screen to select an edit region | <b>E</b> enter the 'M' building (gallery)</span>
       </div>
 
       <div class="controls-bar">
@@ -278,8 +301,73 @@
       archVal.title = prompt;
     }
 
+    // ---------------- cozy gallery ----------------
+    let insideGallery = false;
+    let viewerOpen = false;
+    const GALLERY_BLOCKED = '갤러리 안에서는 사용할 수 없습니다. 아래쪽 출구로 나간 뒤 다시 시도해 주세요.';
+    let toastTimer = null;
+    function showToast(msg, info) {
+      const t = document.getElementById('galToast');
+      t.textContent = msg; t.className = 'gal-toast' + (info ? ' info' : ''); t.style.display = 'block';
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+      log(msg);
+    }
+    function setGalleryUI(inside, canLook, atExit) {
+      insideGallery = inside;
+      document.getElementById('placeVal').textContent = inside ? 'Gallery' : 'Town';
+      const b = document.getElementById('galBanner');
+      b.style.display = inside ? 'block' : 'none';
+      b.textContent = atExit ? '🚪 ↓ 를 누르면 마을로 나갑니다'
+        : '🖼 아늑한 갤러리';
+    }
+    function blockedInGallery() {
+      if (!insideGallery) return false;
+      showToast(GALLERY_BLOCKED);
+      return true;
+    }
+    async function enterGallery() {
+      if (insideGallery || isBusy) return;
+      isBusy = true; inFlight = false;
+      try {
+        const r = await fetch('/api/gallery/enter', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+        const d = await r.json();
+        if (!r.ok) { showToast(d.error || '들어갈 수 없습니다.', true); }
+        else { isStyledMode = false; canvas.className = ''; drawFrame(d.frame); setArchitectureLabel(d.active_arch);
+               document.getElementById('styleVal').textContent = '갤러리 (화풍 없음)'; setGalleryUI(true, false, false);
+               showToast('미술관에 들어왔습니다.', true); }
+      } catch (err) { showToast(`입장 실패: ${err}`); }
+      isBusy = false; inFlight = false;
+    }
+    async function lookArt() {
+      if (!insideGallery) { showToast('감상은 갤러리 안에서만 할 수 있습니다.', true); return; }
+      try {
+        const r = await fetch('/api/gallery/look');
+        const d = await r.json();
+        if (!r.ok) { showToast(d.error, true); return; }
+        const box = document.getElementById('gvMedia');
+        if (d.media && /\.(mp4|webm)$/i.test(d.media)) {
+          box.innerHTML = `<video src="${d.media}" autoplay loop muted playsinline controls></video>`;
+        } else {
+          box.innerHTML = `<img class="${d.kind === 'journey' ? 'pixel' : ''}" src="${d.media && !d.image ? d.media : d.image}" />`;
+        }
+        document.getElementById('gvTitle').textContent = d.title;
+        document.getElementById('gvCredit').textContent = d.credit || '';
+        document.getElementById('gvDesc').textContent = d.description || '';
+        document.getElementById('galViewer').style.display = 'flex';
+        viewerOpen = true; heldAction = 0; pressedKeys.clear();
+      } catch (err) { showToast(`감상 실패: ${err}`); }
+    }
+    function closeViewer() {
+      document.getElementById('galViewer').style.display = 'none';
+      document.getElementById('gvMedia').innerHTML = '';
+      viewerOpen = false;
+    }
+
     function applyStepPayload(d) {
       inFlight = false;
+      if (d.gallery_event === 'enter') showToast('미술관에 들어왔습니다. 바깥의 아키텍처·화풍은 여기서 적용되지 않습니다.', true);
+      if (d.gallery_event === 'exit') showToast('마을로 돌아왔습니다. 들어가기 전 상태 그대로입니다.', true);
+      setGalleryUI(!!d.inside_gallery, !!d.can_look, !!d.at_exit);
       isStyledMode = !!d.active_style;
       drawFrame(d.frame);
       if (showCanon && d.canon_frame) canonImg.src = d.canon_frame;
@@ -351,7 +439,10 @@
     const pressedKeys = new Set();
     window.addEventListener('keydown', e => {
       if (e.code === 'Escape' && document.activeElement) { document.activeElement.blur(); return; }
+      if (viewerOpen) { e.preventDefault(); closeViewer(); return; }
       if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.code === 'KeyF') { e.preventDefault(); lookArt(); return; }
+      if (e.code === 'KeyE') { e.preventDefault(); enterGallery(); return; }
       if (keyMap[e.code]) { e.preventDefault(); pressedKeys.add(e.code); heldAction = keyMap[e.code]; sendStep(heldAction); }
     });
     window.addEventListener('keyup', e => {
@@ -361,7 +452,7 @@
       }
     });
     window.addEventListener('blur', () => { pressedKeys.clear(); heldAction = 0; });
-    setInterval(() => { if (heldAction > 0 && !isBusy) sendStep(heldAction); }, 35);
+    setInterval(() => { if (heldAction > 0 && !isBusy && !viewerOpen) sendStep(heldAction); }, 35);
 
     async function resetWorld() {
       if (document.activeElement) document.activeElement.blur();
@@ -386,6 +477,7 @@
         document.getElementById('msVal').textContent = res.latency_ms;
         document.getElementById('poseVal').textContent = res.cam_pos.join(', ');
         document.getElementById('editList').innerHTML = '';
+        setGalleryUI(false, false, false);
         log(`Zero-shot start frame generated in ${res.latency_ms} ms.`);
       } catch (err) { log(`Reset failed: ${err}`); }
       isBusy = false; inFlight = false;
@@ -397,6 +489,7 @@
     async function runArch(prompt) {
       const p = (prompt || '').trim();
       if (!p) return;
+      if (blockedInGallery()) return;
       if (document.activeElement) document.activeElement.blur();
       const btn = document.getElementById('archBtn');
       btn.disabled = true; btn.textContent = 'Transforming...';
@@ -407,6 +500,7 @@
           method: 'POST', headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({ prompt: p, seed: parseInt(document.getElementById('seedInput').value || '42') })
         }).then(r => r.json());
+        if (res.error) { showToast(res.error); throw new Error(res.error); }
         isStyledMode = !!res.active_style;
         drawFrame(res.frame);
         if (showCanon && res.canon_frame) canonImg.src = res.canon_frame;
@@ -421,6 +515,7 @@
     async function runEdit() {
       const prompt = document.getElementById('editPrompt').value.trim();
       if (!prompt) return;
+      if (blockedInGallery()) return;
       if (document.activeElement) document.activeElement.blur();
       const btn = document.getElementById('editBtn');
       const label = btn.textContent;
@@ -436,7 +531,7 @@
           })
         });
         const res = await r.json();
-        if (!r.ok || res.error) throw new Error(res.error || r.statusText);
+        if (!r.ok || res.error) { if (res.gallery_blocked) showToast(res.error); throw new Error(res.error || r.statusText); }
         isStyledMode = !!res.active_style;
         drawFrame(res.frame);
         if (showCanon) canonImg.src = res.canon_frame;
@@ -456,6 +551,7 @@
     async function runStyle() {
       const prompt = document.getElementById('stylePrompt').value.trim();
       if (!prompt) return;
+      if (blockedInGallery()) return;
       if (document.activeElement) document.activeElement.blur();
       const btn = document.getElementById('styleBtn');
       btn.disabled = true; btn.textContent = 'Restyling world...';
@@ -470,6 +566,7 @@
             strength: parseFloat(document.getElementById('strSlider').value)
           })
         }).then(r => r.json());
+        if (res.error) { showToast(res.error); throw new Error(res.error); }
         isStyledMode = !!res.active_style;
         drawFrame(res.frame);
         if (showCanon) canonImg.src = res.canon_frame;
@@ -527,5 +624,13 @@
     connectWS();
     setTimeout(() => { if (!initializedOnce) { initializedOnce = true; resetWorld(); } }, 700);
   </script>
+  <div id="galViewer" onclick="closeViewer()">
+    <div>
+      <div class="gv-frame"><div class="gv-mat" id="gvMedia"></div></div>
+      <div class="gv-plaque"><div class="gv-title" id="gvTitle"></div><div class="gv-credit" id="gvCredit"></div>
+        <div class="gv-desc" id="gvDesc"></div></div>
+      <div class="gv-hint">클릭하거나 아무 키나 누르면 닫힙니다</div>
+    </div>
+  </div>
 </body>
 </html>

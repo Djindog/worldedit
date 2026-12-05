@@ -38,3 +38,6 @@ venv/
 /release-downloads/
 /.worldedit-checkpoints-*/
 *.log
+
+# Gallery world model datasets (regenerate with scripts/collect_gallery_data.py)
+/data/gallery_dataset*/

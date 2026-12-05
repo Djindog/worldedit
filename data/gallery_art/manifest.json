@@ -1,0 +1,91 @@
+{
+ "_comment": "Edit this file to change the exhibition; no retraining needed. 13 frames: top wall 0-7 (left->right), display wall 8-12 (left->right). works[k] hangs in works_slots[k] (the 9th work = display-wall centre, slot 10); journey snapshots hang in journey_slots. media: image or short video under data/gallery_art/; thumb: optional wall image.",
+ "works_slots": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  10
+ ],
+ "journey_slots": [
+  8,
+  9,
+  11,
+  12
+ ],
+ "works": [
+  {
+   "id": "continuous_story",
+   "title": "Continuous Story",
+   "credit": "Jeongmin Choe",
+   "description": "한옥 정원을 걸으며 하루의 시간과 24절기가 끊김 없이 이어지는 영상",
+   "media": "works/continuous_story.mp4"
+  },
+  {
+   "id": "semantic_cube",
+   "title": "Semantic Cube",
+   "credit": "Youn Inkyoo",
+   "description": "여러 동물과 꽃이 면을 따라 이어지는 회전 큐브",
+   "media": "works/semantic_cube.mp4"
+  },
+  {
+   "id": "find_me",
+   "title": "윌리를 찾아서 — Find Me",
+   "credit": "Seyoon Park",
+   "description": "군중 페이지 속에 숨은 같은 여우 캐릭터 3마리 — 빨강·초록·파랑 상자가 위치",
+   "media": "works/find_me.jpg",
+   "thumb": "works/find_me_thumb.jpg"
+  },
+  {
+   "id": "mesh_3d",
+   "title": "Text-to-3D Mesh",
+   "credit": "Seyoon Park",
+   "description": "텍스트에서 3D 메시를 만들고 텍스처를 입힌 갈색 도자기 부엉이",
+   "media": "works/mesh_owl_swing.mp4",
+   "thumb": "works/mesh_owl_thumb.jpg"
+  },
+  {
+   "id": "food_chain",
+   "title": "먹이사슬 — Food Chain Mosaic",
+   "credit": "Seyoon Park",
+   "description": "멀리서는 부엉이, 가까이서는 먹잇감, 더 가까이서는 그 먹이 — 3단계 의미 모자이크",
+   "media": "works/food_chain_owl.mp4",
+   "thumb": "works/food_chain_owl.jpg"
+  },
+  {
+   "id": "wang_watercolor",
+   "title": "Wang Tile Map (수채화)",
+   "credit": "Youn Inkyoo",
+   "description": "어떻게 이어 붙여도 끊기지 않는 Wang 타일로 만든 수채화 마을 지도",
+   "media": "works/wang_watercolor.jpg",
+   "thumb": "works/wang_watercolor_thumb.jpg"
+  },
+  {
+   "id": "ink_fold",
+   "title": "Ink Fold — 먹 산수 병풍",
+   "credit": "Jeongmin Choe",
+   "description": "산수화 병풍이 접히면 사슴과 학이 나타나는 접기 착시",
+   "media": "works/ink_fold.mp4",
+   "thumb": "works/ink_fold_thumb.jpg"
+  },
+  {
+   "id": "line_cube",
+   "title": "Line-art Cube",
+   "credit": "Youn Inkyoo",
+   "description": "돌아가며 열리는 면마다 다른 선화 풍경이 이어지는 큐브",
+   "media": "works/line_cube.mp4",
+   "thumb": "works/line_cube_thumb.jpg"
+  },
+  {
+   "id": "worldedit",
+   "title": "WorldEdit",
+   "credit": "Team WorldEdit",
+   "description": "편집 가능한 월드 모델: 걷기·아키텍처(Knob 1)·화풍(Knob 2)·영역 편집.",
+   "media": "works/worldedit.jpg"
+  }
+ ]
+}

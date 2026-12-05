@@ -35,6 +35,7 @@ import torch.nn.functional as F
 from diffusers import AutoencoderKL, DDIMScheduler, StableDiffusionXLImg2ImgPipeline
 from transformers import CLIPTextModel, CLIPTokenizer
 
+from src.gallery_world import BLOCKED_MSG, GalleryWorld, JourneyRecorder, is_mart_door
 from src.global_restyler import GlobalWorldRestyler, HDStyleDecoderHead, decode_sd2_with_features
 from src.object_editor import NaturalLanguageObjectEditor
 from src.latent_ncc import two_pass_step
@@ -103,6 +104,10 @@ STRATEGY_C_ALIASES = {
     "에도_시대": "edo_sakura",
     "사막": "arabian_sandstone"
 }
+
+
+class GalleryBlocked(ValueError):
+    """An outdoor-only feature was requested inside the gallery."""
 
 
 def _commit_surface_edit(engine, translated, z_merged, mask_lat, edited_rgb, prompt, parsed, seed):
@@ -327,6 +332,26 @@ class WorldEditEngine:
         self._active_open_vocab_key: Optional[str] = None
         self._active_ov_session: Optional[OpenVocabArchSession] = None
         self._prev_cam_xy: Optional[Tuple[int, int]] = None
+
+        # Cozy fixed gallery: separate gallery world model + journey snapshots for its walls (src/gallery_world.py)
+        self.gallery = GalleryWorld(self, steps=num_steps)
+        self.journey = JourneyRecorder()
+
+    def _guard_gallery(self) -> None:
+        """Knob 1 / Knob 2 / edits are outdoor-only: the gallery always stays the fixed cozy room."""
+        if getattr(self, "gallery", None) is not None and self.gallery.inside:
+            raise GalleryBlocked(BLOCKED_MSG)
+
+    @torch.no_grad()
+    def enter_gallery(self, force: bool = False) -> Dict[str, object]:
+        """Enter through the 'M' building door (E key). force=True skips the door check (tests only)."""
+        if self.gallery.inside:
+            raise GalleryBlocked("이미 갤러리 안에 있습니다.")
+        canon = self.current_canon_rgb if self.current_canon_rgb is not None else self._decode_canonical(self.hist[0])
+        if not force and not is_mart_door(canon, self.memory.player_vx, self.memory.player_vy, loose=True):
+            raise GalleryBlocked("'M' 간판 건물의 문 앞(문 바로 아래)에서 들어갈 수 있습니다.")
+        self.journey.observe(self, self.current_display_rgb, canon, force="미술관에 들어가기 직전")
+        return self.gallery.enter()
 
     @torch.no_grad()
     def _sequence(self, prompt):
@@ -751,6 +776,9 @@ class WorldEditEngine:
     def reset(self, seed: int = 42, use_memory: bool = True, arch_theme: str = "original") -> Dict[str, object]:
         """Start a fresh session purely from Gaussian noise + seed (ZERO real frames!)."""
         t0 = time.perf_counter()
+        if getattr(self, "gallery", None) is not None:
+            self.gallery.inside = False
+            self.journey = JourneyRecorder()
         if self._base_unet_backup is not None:
             OpenVocabArchDistiller.restore_base_engine(self, self._base_unet_backup)
             self._base_unet_backup = None
@@ -905,6 +933,8 @@ class WorldEditEngine:
     def step(self, action: int, return_canon: bool = False) -> Dict[str, object]:
         """Advance canonical physics, apply the active architecture, and decode the surface."""
         assert self.hist, "Call reset() before step()."
+        if self.gallery.inside:
+            return self.gallery.step(action)
         t0 = time.perf_counter()
 
         z_next, moved, _, _ = self._advance_canonical(action)
@@ -933,6 +963,15 @@ class WorldEditEngine:
         else:
             canon_rgb = None
 
+        # Journey snapshots for the gallery walls, and the 'M' building door (walking up into it enters the gallery)
+        self.journey.observe(self, disp_rgb, canon_rgb)
+        if action == 1 and self.gallery.available():
+            door_view = canon_rgb if canon_rgb is not None else self._decode_canonical(z_next)
+            if is_mart_door(door_view, self.memory.player_vx, self.memory.player_vy):
+                self.current_canon_rgb = door_view
+                self.journey.observe(self, disp_rgb, door_view, force="미술관에 들어가기 직전")
+                return self.gallery.enter()
+
         return {
             "frame": disp_rgb,
             "canon_frame": canon_rgb,
@@ -941,6 +980,7 @@ class WorldEditEngine:
             "cam_pos": (self.memory.cam_x, self.memory.cam_y),
             "player_vpos": (self.memory.player_vx, self.memory.player_vy),
             "moved": moved,
+            "inside_gallery": False,
             "active_arch": self.active_arch,
             "active_style": None if self.restyler.active_style is None else self.restyler.active_style.split("::")[-1],
             "worldmem_attn": self.use_worldmem_attn,
@@ -984,6 +1024,11 @@ class WorldEditEngine:
 
     @torch.no_grad()
     def set_world_architecture(self, arch_prompt: str, seed: int = 42) -> Dict[str, object]:
+        self._guard_gallery()
+        return self._set_world_architecture(arch_prompt, seed)
+
+    @torch.no_grad()
+    def _set_world_architecture(self, arch_prompt: str, seed: int = 42) -> Dict[str, object]:
         """Knob 1: Generative World Architecture Transformation.
 
         Supports BOTH:
@@ -1141,6 +1186,7 @@ class WorldEditEngine:
         num_candidates: Optional[int] = None,
     ) -> Dict[str, object]:
         """Phase 2: Contextual Masked Object Edit committed into WorldMem Cross-Attention Pool (~5-7s warm)."""
+        self._guard_gallery()
         edit_options = {}
         if num_steps is not None:
             edit_options["num_steps"] = num_steps
@@ -1185,12 +1231,14 @@ class WorldEditEngine:
     def edit_region(self, prompt: str, box_px: Tuple[int, int, int, int], seed: int = 42,
                     **kwargs) -> Dict[str, object]:
         """Edit a box on the current architecture's pixel-art surface."""
+        self._guard_gallery()
         from src.region_edit import region_edit
 
         return region_edit(self, prompt=prompt, box_px=box_px, seed=seed, **kwargs)
 
     def set_global_style(self, style_prompt: str, seed: int = 42, strength: float = 0.72) -> Dict[str, object]:
         """Knob 2 (Phase 3): Adapt HD 768x512 Base SD2 VAE Decoder to `style_prompt` over active World Architecture!"""
+        self._guard_gallery()
         assert self.hist, "Call reset() before set_global_style()."
         surface_z = self.hist[0] if self._z_trans_prev is None else self._z_trans_prev
 
