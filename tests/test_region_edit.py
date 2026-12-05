@@ -76,14 +76,27 @@ def test_rounded_rect_mask_clamps_radius_and_preserves_straight_sides():
     assert tiny.all()
 
 
-@pytest.mark.parametrize("width,height,shape,expected", [
-    (56, 32, "auto", "rounded"), (32, 56, "auto", "rounded"), (32, 32, "auto", "ellipse"),
-    (56, 32, "rect", "rect"), (76, 32, "auto", "rect"),
+@pytest.mark.parametrize("target,mode,width,height,building", [
+    ("red car", "place", 80, 36, False), ("red car", "place", 96, 40, False),
+    ("red car", "place", 110, 42, False), ("gothic pumpkin house", "place", 108, 78, True),
+    ("red car", "swap", 80, 60, False), ("crystal", "swap", 60, 80, True),
+    ("crystal", "swap", 79, 60, False), ("crystal", "swap", 80, 59, False),
+    ("crystal", "place", 80, 60, False), ("stone HOUSE", "place", 48, 68, True),
+    ("stone house", "place", 47, 68, False), ("stone house", "place", 48, 67, False),
 ])
-def test_place_footprint_shape(engine, width, height, shape, expected):
-    canon = np.zeros((64, 96, 3), np.uint8)
+def test_is_building_edit(target, mode, width, height, building):
+    assert region._is_building_edit(target, mode, width, height) == building
+
+
+@pytest.mark.parametrize("width,height,shape,expected,target", [
+    (56, 32, "auto", "rounded", "van"), (32, 56, "auto", "rounded", "tree"),
+    (32, 32, "auto", "ellipse", "pumpkin"), (56, 32, "rect", "rect", "van"),
+    (76, 32, "auto", "rounded", "car"), (80, 64, "auto", "rect", "stone house"),
+])
+def test_place_footprint_shape(engine, width, height, shape, expected, target):
+    canon = np.zeros((72, 96, 3), np.uint8)
     box = (3, 2, 3 + width, 2 + height)
-    core, bounds, _, _ = region._footprint(engine.editor, canon, box, "place", shape, np.s_[60:64, 90:96])
+    core, bounds, _, _ = region._footprint(engine.editor, canon, box, "place", shape, np.s_[60:64, 90:96], target)
     selection = core[2:2 + height, 3:3 + width]
     assert bounds == box
     ellipse = np.zeros_like(selection)
@@ -98,13 +111,23 @@ def test_place_footprint_shape(engine, width, height, shape, expected):
         assert selection.all()
 
 
-@pytest.mark.parametrize("orient,positive", [("wide", "0-degree horizontal side profile"),
-                                             ("tall", "north-to-south")])
+@pytest.mark.parametrize("orient,positive", [("wide", "pure flat 2d side view profile facing right, perfectly horizontal and level"),
+                                             ("tall", "pure flat top-down vertical view facing straight down north-to-south"),
+                                             ("square", "flat front-facing orthogonal top-down view")])
 def test_oriented_prompts(orient, positive):
     pos, neg, cfg = region._prompts("blue van", True, orient)
-    assert "blue van" in pos and positive in pos and cfg == 11.5
-    assert "3/4 perspective" in neg and "slanted" in neg
+    assert "vibrant unmistakable blue van" in pos and positive in pos and cfg == 11.0
+    if orient in ("wide", "tall"):
+        assert "full object centered with ground margin around it" in pos
+        assert "diagonal" not in pos and "3/4" not in pos
+        assert "3/4 view, three-quarter view" in neg and "cropped, cut off" in neg
+    assert "slanted" in neg
+    assert "angled vehicle" not in neg and "plain grey box" in neg and "person, human" in neg
+    assert "plain grey box" not in region._prompts("wooden crate", True, orient)[1]
+    assert "person, human" not in region._prompts("knight", True, orient)[1]
+    assert "person, human" not in region._prompts("knight statue hall", False, orient)[1]
     assert region._prompts("house", False, orient) == region._prompts("house", False)
+    assert region._prompts("house", False, orient)[2] == 10.5
     assert region._prompts("van", True) == region._prompts("van", True, "square")
     assert "3/4 perspective, slanted, angled" in region._prompts("van", True)[1]
 
@@ -122,6 +145,53 @@ def test_axis_score_prefers_matching_stripes_inside_box(orient):
     assert hv_ratio == pytest.approx(2 / 3)
     assert axis_ratio == pytest.approx(4 / 3)
     assert axis_ratio > stripe_score(x + y)[1] > stripe_score(perpendicular)[1]
+
+
+def test_orientation_fit_measures_foreground_tilt_and_border_clipping():
+    ctx = np.full((1024, 1024, 3), 20, np.uint8)
+    core = np.zeros(ctx.shape[:2], np.float32)
+    core[256:768, 128:896] = 1
+
+    def bar_metrics(angle, center_y=512, orient="wide"):
+        candidate = ctx.copy()
+        corners = cv2.boxPoints(((512, center_y), (440, 48), angle))
+        cv2.fillConvexPoly(candidate, corners.round().astype(np.int32), (220, 220, 220))
+        return region._orientation_fit_metrics(candidate, core, orient, ctx)
+
+    axis, asym, tilt, clip = bar_metrics(0)
+    assert axis > 1 and asym == pytest.approx(0)
+    assert tilt == pytest.approx(0) and clip == 0
+    for angle in (-30, 30):
+        _, asym, tilt, clip = bar_metrics(angle)
+        assert tilt == pytest.approx(30 / 45, abs=0.02) and asym > 0.3
+        assert clip == 0
+    assert bar_metrics(90, orient="tall")[2] == pytest.approx(0)
+    assert bar_metrics(0, center_y=256)[3] > 0.15
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_orientation_fit_handles_empty_and_thin_cores(empty):
+    y, x = np.indices((128, 128))
+    stripes = np.uint8((y // 4 % 2) * 255)
+    candidate = cv2.cvtColor(stripes, cv2.COLOR_GRAY2RGB)
+    core = np.zeros_like(stripes)
+    if not empty:
+        core[x == y] = 1  # Erosion removes this diagonal entirely.
+    axis, asym, tilt, clip = region._orientation_fit_metrics(candidate, core, "wide")
+    assert axis == pytest.approx(4 / 3) and asym == pytest.approx(0)
+    assert tilt == 0 and clip == 0
+
+
+def test_interior_edge_measurements_ignore_surrounding_texture():
+    y, x = np.indices((128, 128))
+    core = np.ones((128, 128), np.uint8)
+    core[(x - 64) ** 2 + (y - 64) ** 2 < 32 ** 2] = 0
+    inner = cv2.erode(core, np.ones((9, 9), np.uint8))
+    # Diagonal texture covers the surrounding ground and four pixels inside the core.
+    stripes = np.where(inner, y // 4, (x + y) // 4) % 2
+    candidate = cv2.cvtColor(np.uint8(255 * stripes), cv2.COLOR_GRAY2RGB)
+    axis, asym, _, _ = region._orientation_fit_metrics(candidate, core, "wide")
+    assert axis == pytest.approx(4 / 3) and asym == pytest.approx(0)
 
 
 @pytest.mark.parametrize("count,orient,loader_calls", [(1, "wide", 0), (2, "square", 0), (2, "tall", 1)])
@@ -143,13 +213,16 @@ def test_mocked_selector_takes_precedence_with_loaded_clip(engine):
     ed._select_best_candidate.assert_called_once_with(candidates, core, "car")
 
 
-@pytest.mark.parametrize("orient,expected,view", [("wide", 1, "flat side view"), ("tall", 0, "upright view")])
-def test_oriented_candidate_ranking(orient, expected, view):
+@pytest.mark.parametrize("orient,expected,view,target,box_negative", [
+    ("wide", 1, "flat side view", "car", True), ("tall", 0, "upright view", "wooden crate", False),
+    ("tall", 0, "top-down vertical view", "blue van", True),
+])
+def test_oriented_candidate_ranking(orient, expected, view, target, box_negative, monkeypatch):
     class Clip(nn.Module):
         def forward(self):
             assert not self.training and not torch.is_grad_enabled()
             return SimpleNamespace(image_embeds=torch.tensor([[2., 0.], [2., 0.]]),
-                                   text_embeds=torch.tensor([[1., 0.]] * 2 + [[0., 1.]] * 3))
+                                   text_embeds=torch.tensor([[1., 0.]] * 2 + [[0., 1.]] * (3 + box_negative)))
 
     clip = Clip()
     proc = Mock(return_value=SimpleNamespace(to=lambda device: {}))
@@ -159,19 +232,82 @@ def test_oriented_candidate_ranking(orient, expected, view):
     mask[:8, 16:32] = 1
     y, x = np.indices((1024, 1024))
     candidates = [np.repeat((255 * ((axis // 4) % 2)).astype(np.uint8)[..., None], 3, axis=2) for axis in (x, y)]
-    chosen, idx, score = region._select_candidate(ed, candidates, mask, "car", orient)
+    chosen, idx, score = region._select_candidate(ed, candidates, mask, target, orient)
     assert idx == expected and chosen is candidates[idx]
-    hv, axis = region._axis_ortho_score(chosen, (232, 0, 536, 280), orient)
-    assert score == round(1 + 0.14 * hv + 0.12 * axis, 4)
+    assert score == round(0.35 + 0.40 + 0.06 * 4 / 3, 4)
+    assert ("plain grey rectangular box or blank wall" in proc.call_args.kwargs["text"][2:]) == box_negative
     assert proc.call_args.kwargs["text"][1].endswith(view)
+    assert proc.call_args.kwargs["text"][-1] == "angled diagonal 3/4 isometric perspective"
     np.testing.assert_array_equal(np.asarray(proc.call_args.kwargs["images"][0]), candidates[0][:280, 232:536])
 
+    monkeypatch.setattr(region, "_orientation_fit_metrics", Mock(side_effect=[(4., 0.1, 0.1, 0.1), (0., 0., 0., 0.)]))
+    _, idx, score = region._select_candidate(ed, candidates, mask, target, orient)
+    assert idx == 0 and score == round(0.35 + 0.40 + 0.06 * 1.45 - 0.25 * 0.1 - 0.18 * 0.1 - 0.15 * 0.1, 4)
 
-def test_swap_uses_final_mask_orientation(engine):
+
+def test_semantic_gate_and_ranking_prefer_the_unclipped_horizontal_car(monkeypatch):
+    # The box has the best view score. Only its semantic score rules it out.
+    # The diagonal car has a 0.03 semantic lead over the two horizontal cars.
+    class Clip(nn.Module):
+        def forward(self):
+            sims = torch.tensor([
+                [0.05, 0.55, 0.00, 0.00, 0.28, 0.00],
+                [0.35, 0.35, 0.04, 0.06, 0.02, 0.08],
+                [0.32, 0.32, 0.04, 0.06, 0.02, 0.08],
+                [0.32, 0.32, 0.04, 0.06, 0.02, 0.08],
+            ])
+            # Unit vectors with these cosine similarities to the six text axes.
+            remainder = (1 - sims.square().sum(dim=1, keepdim=True)).sqrt()
+            return SimpleNamespace(image_embeds=torch.cat((sims, remainder), dim=1), text_embeds=torch.eye(7)[:6])
+
+    ed = SimpleNamespace(device="cpu", _ensure_clipseg_cpu=Mock(), _clipseg_model=SimpleNamespace(clip=Clip()),
+                         _clipseg_proc=Mock(return_value=SimpleNamespace(to=lambda device: {})))
+    ctx = np.full((64, 64, 3), 25, np.uint8)
+    core = np.zeros(ctx.shape[:2], np.float32)
+    core[16:48, 8:56] = 1
+    background = cv2.resize(ctx, (1024, 1024), interpolation=cv2.INTER_NEAREST)
+    box = background.copy()
+    box[480:544, 312:712] = 180
+
+    car = background.copy()
+    car[480:548, 312:713] = (240, 30, 30)
+    car[444:480, 392:633] = (180, 100, 100)
+    for x in (384, 640):
+        cv2.circle(car, (x, 548), 24, (110, 110, 110), -1)
+    rotation = cv2.getRotationMatrix2D((512, 512), 30, 1)
+    diagonal = cv2.warpAffine(car, rotation, (1024, 1024), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE)
+    clipped = np.roll(car, 240, axis=0)
+    clipped[768:] = background[768:]  # Cut the wheels off at the lower border.
+    candidates = [box, diagonal, clipped, car]
+
+    measure = Mock(wraps=region._orientation_fit_metrics)
+    monkeypatch.setattr(region, "_orientation_fit_metrics", measure)
+    chosen, idx, score = region._select_candidate(ed, candidates, core, "red car", "wide", ctx_rgb=ctx)
+    assert measure.call_count == 3
+    for call, candidate in zip(measure.call_args_list, candidates[1:]):
+        assert call.args[0] is candidate
+    assert chosen is car and idx == 3
+    full_core = cv2.resize(core, (1024, 1024), interpolation=cv2.INTER_NEAREST)
+    axis, asym, tilt, clip = measure(car, full_core, "wide", background)
+    assert tilt == pytest.approx(0) and clip == 0
+    assert measure(box, full_core, "wide", background)[2:] == (0, 0)
+    assert measure(clipped, full_core, "wide", background)[3] > 0.1
+    expected = 0.35 * (0.32 - 0.65 * 0.04) + 0.40 * (0.32 - 0.70 * 0.08) + 0.06 * min(axis, 1.45) - 0.18 * asym
+    assert score == round(expected, 4)
+
+
+def test_swap_uses_final_mask_orientation(engine, monkeypatch):
     mask = np.zeros((64, 96), np.uint8)
     mask[1:52, 6:18] = 1
     engine.editor._sam_segment_indicated_object.return_value = (mask, None, "sam")
-    result = engine.edit_region("statue", (6, 8, 18, 20), mode="swap", invert_steps=0)
+    footprint = region._footprint
+
+    def capture_footprint(*args):
+        assert args[6:] == ("statue", "tree")
+        return footprint(*args)
+
+    monkeypatch.setattr(region, "_footprint", capture_footprint)
+    result = engine.edit_region("replace the tree with a statue", (6, 8, 18, 20), mode="swap", invert_steps=0)
     assert result["orientation"] == "tall"
     assert "north-to-south" in engine.editor._sdxl_blended_inpaint_candidates.call_args.kwargs["pos_prompt"]
 
@@ -188,10 +324,14 @@ def test_swap_uses_final_mask_orientation(engine):
 ])
 def test_modes_and_footprints(engine, requested, tag, area, expected):
     mk = np.zeros((64, 96), np.uint8)
-    mk.flat[:area] = 255
+    ys, xs = np.divmod(np.arange(area), 16)
+    mk[16 + ys, 10 + xs] = 255
+    if mk[17, 17]:  # Move one pixel to leave a hole while preserving the specified area.
+        mk[17, 17] = 0
+        mk[15, 16] = 255
     box = (12, 12, 20, 20)
     engine.editor._sam_segment_indicated_object.return_value = (mk, None, tag)
-    result = engine.edit_region("pumpkin", box, mode=requested, shape="rect", ring_px=0,
+    result = engine.edit_region("replace the building with a pumpkin", box, mode=requested, shape="rect", ring_px=0,
                                 harmonize=False, invert_steps=0)
     assert result["region_mode"] == expected
     assert result["loc_method"] == (tag or "skipped")
@@ -203,7 +343,133 @@ def test_modes_and_footprints(engine, requested, tag, area, expected):
     rgb = result["canon_frame"]
     assert (rgb[16, 16] == 200).all()
     assert (rgb[12, 12, 0] == 200) == (expected == "place")
-    assert (rgb[0, 0, 0] == 200) == (expected == "swap")
+    assert (rgb[16, 10, 0] == 200) == (expected == "swap")
+    if expected == "swap":
+        np.testing.assert_array_equal(rgb[..., 0] == 200, mk != 0)
+
+
+@pytest.mark.parametrize("texture,mask_box,expected", [
+    ("flat", (16, 16, 48, 36), "place"),
+    ("striped", (16, 16, 48, 36), "swap"),
+    ("striped", (20, 14, 44, 38), "place"),  # Square SAM footprint in a wide selection.
+    ("striped", (12, 12, 52, 40), "place"),  # Still wide, but the short side grew by 40%.
+    ("sparse", (16, 16, 48, 36), "swap"),
+    ("sparse", (0, 16, 52, 36), "place"),  # Moderate edge density and >35% outside.
+])
+def test_auto_swap_checks_selected_ground_and_mask_shape(engine, texture, mask_box, expected):
+    canon = np.zeros((64, 96, 3), np.uint8)
+    if texture == "striped":
+        canon[:, ::4] = 255
+    elif texture == "sparse":
+        canon[:, [20, 30, 40]] = 255  # Six of the 32 columns have a strong Sobel response.
+    box = (16, 16, 48, 36)
+    x0, y0, x1, y1 = mask_box
+    mask = np.zeros(canon.shape[:2], np.uint8)
+    mask[y0:y1, x0:x1] = 1
+    engine.editor._sam_segment_indicated_object.return_value = (mask, None, "sam")
+    core, bounds, mode, tag = region._footprint(engine.editor, canon, box, "auto", "auto", np.s_[60:64, 90:96])
+    assert mode == expected and tag == "sam"
+    if expected == "swap":
+        assert bounds == mask_box
+        np.testing.assert_array_equal(core, mask)
+    else:
+        assert bounds == box and core[16, 16] == 0
+
+
+@pytest.mark.parametrize("curb_spacing,extension", [(10, 0), (4, 12)])
+def test_near_square_car_demotes_curb_swap_and_snaps_wide(engine, curb_spacing, extension):
+    box = (8, 8, 64, 56)  # 56 x 48
+    road = np.full((64, 96, 3), 50, np.uint8)
+    road[:, 12::curb_spacing] = 180
+    mask = np.zeros(road.shape[:2], np.uint8)
+    mask[8:56, 8:64 + extension] = 1
+    # The first curb has moderate edge density. The second spills past the selection.
+    assert not region._auto_swap_should_place(mask, road, box)
+    engine._decode_canonical.side_effect = lambda z: road
+    engine.editor._sam_segment_indicated_object.return_value = (mask, None, "sam")
+    result = engine.edit_region("red car", box, invert_steps=0)
+    assert result["region_mode"] == "place" and result["orientation"] == "wide"
+    assert result["num_candidates"] == 4
+    assert "side view profile facing right" in engine.editor._sdxl_blended_inpaint_candidates.call_args.kwargs["pos_prompt"]
+
+
+@pytest.mark.parametrize("width,height,target,orient,view", [
+    (48, 56, "red car", "tall", "top-down vertical view"),
+    (48, 48, "wooden bench", "wide", "side view profile facing right"),
+    (32, 56, "street lamp", "tall", "upright vertical alignment"),
+    (48, 56, "street lamp", "square", "front-facing orthogonal top-down view"),
+])
+def test_directional_prop_view(engine, width, height, target, orient, view):
+    result = engine.edit_region(target, (0, 4, width, height + 4), mode="place", invert_steps=0)
+    assert result["orientation"] == orient
+    assert view in engine.editor._sdxl_blended_inpaint_candidates.call_args.kwargs["pos_prompt"]
+
+
+@pytest.mark.parametrize("mode", ["place", "overlap"])
+@pytest.mark.parametrize("ring_px", [0, 6])
+def test_inpaint_mask_and_full_alpha_margin(engine, monkeypatch, ring_px, mode):
+    box = (56, 12, 88, 44)
+    mix = Mock(wraps=region._mix)
+    snap = Mock(wraps=region._snap)
+    select = Mock(wraps=region._select_candidate)
+    monkeypatch.setattr(region, "_mix", mix)
+    monkeypatch.setattr(region, "_snap", snap)
+    monkeypatch.setattr(region, "_select_candidate", select)
+    result = engine.edit_region("red car", box, mode=mode, shape="rect", seam="linear", ring_px=ring_px, invert_steps=0)
+
+    generation = engine.editor._sdxl_blended_inpaint_candidates.call_args.kwargs
+    assert select.call_args.kwargs["ctx_rgb"] is generation["context_rgb"]
+    core = select.call_args.args[2].astype(np.uint8)
+    sdxl = generation["context_mask"]
+    keep = snap.call_args.args[3]
+    alpha = mix.call_args.args[2]
+    np.testing.assert_array_equal(sdxl, cv2.erode(core, np.ones((3, 3), np.uint8)))
+    assert (sdxl <= keep).all() and sdxl.sum() < keep.sum()
+    np.testing.assert_array_equal(alpha == 1, keep)
+    if ring_px:
+        np.testing.assert_array_equal(keep, cv2.dilate(core, np.ones((7, 7), np.uint8)))
+        assert ((alpha > 0) & (alpha < 1)).any()
+        gen = cv2.dilate(core, np.ones((13, 13), np.uint8))
+        assert (alpha[gen == 0] == 0).all()
+    else:
+        np.testing.assert_array_equal(alpha, core)
+        if mode == "place":
+            changed = np.zeros((64, 96), bool)
+            changed[12:44, 56:88] = True
+            np.testing.assert_array_equal(result["canon_frame"][..., 0] == 200, changed)
+
+
+@pytest.mark.parametrize("mode,target", [
+    ("swap", "red car"), ("swap", "stone house"), ("place", "stone house"), ("overlap", "stone house"),
+])
+def test_swap_and_building_masks_fade_from_core(engine, monkeypatch, mode, target):
+    ring_px = 6
+    box = (10, 8, 86, 56)  # The square context spans the viewport width.
+    mask = np.zeros((64, 96), np.uint8)
+    mask[8:56, 10:86] = 1
+    engine.editor._sam_segment_indicated_object.return_value = (mask, None, "sam")
+    snap = Mock(wraps=region._snap)
+    mix = Mock(wraps=region._mix)
+    monkeypatch.setattr(region, "_snap", snap)
+    monkeypatch.setattr(region, "_mix", mix)
+    result = engine.edit_region(target, box, mode=mode, ring_px=ring_px, invert_steps=0)
+    assert result["region_mode"] == mode
+    assert result["is_small_prop"] == (target == "red car")
+
+    core = engine.editor._select_best_candidate.call_args.args[1].astype(np.uint8)
+    gen = region._dilate(core, ring_px)
+    gen[24:40, 32:48] = 0  # Protected player pixels in the fixture.
+    generation = engine.editor._sdxl_blended_inpaint_candidates.call_args.kwargs
+    np.testing.assert_array_equal(generation["context_mask"], gen)
+    np.testing.assert_array_equal(snap.call_args.args[3], gen)
+
+    alpha = mix.call_args.args[2]
+    np.testing.assert_array_equal(alpha == 1, core)
+    distance = cv2.distanceTransform(1 - core, cv2.DIST_L2, 3)
+    np.testing.assert_allclose(alpha, np.clip(1 - distance / ring_px, 0, 1) * gen)
+    # Walk out from the straight left edge through all six ring pixels.
+    assert np.all(np.diff(alpha[32, 10:2:-1]) < 0)
+    assert (alpha[gen == 0] == 0).all()
 
 
 @pytest.mark.parametrize("box,message", [
@@ -230,7 +496,7 @@ def test_region_requires_initialized_engine_and_known_mode(engine):
 def test_player_excluded_from_repaint_and_commit(engine, monkeypatch, seam):
     paint = Mock(side_effect=lambda ed, rgb, *args, **kwargs: np.full_like(rgb, 230))
     monkeypatch.setattr(region, "_band_repaint", paint)
-    res = engine.edit_region("crystal", (-5, 0, 120, 70), mode="place", seam=seam,
+    res = engine.edit_region("stone house", (-5, 0, 120, 70), mode="place", shape="rect", seam=seam,
                              harmonize=True, band_strength=0.2, invert_steps=0)
     assert res["box_px"] == (0, 0, 96, 64) and not res["is_small_prop"]
     assert paint.call_args.kwargs == {"strength": 0.2, "steps": 20}
@@ -446,19 +712,21 @@ def test_region_refines_before_pinning(engine, monkeypatch):
     assert result["inv_loss"] == 0.125
 
 
-@pytest.mark.parametrize("tag,box,options,mode,candidates,steps", [
-    ("ground_place", (0, 4, 80, 20), {}, "place", 3, 13),
-    ("ground_place", (0, 4, 20, 24), {}, "place", 1, 16),
-    ("ground_place", (0, 4, 16, 44), {"num_steps": 9}, "place", 3, 9),
-    ("ground_place", (0, 4, 80, 20), {"num_steps": 19, "num_candidates": 2}, "place", 2, 19),
-    ("box_direct", (0, 4, 80, 20), {}, "overlap", 1, 16),
-    ("sam", (0, 4, 40, 20), {}, "swap", 1, 16),
-    ("sam", (0, 4, 80, 20), {}, "swap", 2, 14),
-    ("sam", (0, 4, 80, 20), {"num_steps": 9, "num_candidates": None}, "swap", 2, 9),
-    ("sam", (0, 4, 80, 20), {"num_steps": 19, "num_candidates": 3}, "swap", 3, 19),
-    ("sam", (0, 4, 80, 20), {"num_candidates": 1}, "swap", 1, 16),
+@pytest.mark.parametrize("target,tag,box,options,mode,candidates,steps", [
+    ("red car", "ground_place", (0, 4, 80, 40), {}, "place", 4, 16),
+    ("flower", "ground_place", (0, 4, 20, 24), {}, "place", 2, 16),
+    ("tree", "ground_place", (0, 4, 16, 44), {}, "place", 4, 16),
+    ("tree", "ground_place", (0, 4, 16, 44), {"num_steps": 19}, "place", 4, 19),
+    ("red car", "ground_place", (0, 4, 80, 20), {"num_steps": 19, "num_candidates": 2}, "place", 2, 19),
+    ("red car", "box_direct", (0, 4, 80, 20), {}, "overlap", 4, 16),
+    ("tree", "box_direct", (0, 4, 16, 44), {}, "overlap", 4, 16),
+    ("replace the tree with a van", "sam", (0, 4, 40, 20), {}, "swap", 2, 16),
+    ("gothic pumpkin house", "sam", (0, 4, 80, 64), {}, "swap", 2, 16),
+    ("shop", "sam", (0, 4, 80, 64), {"num_steps": 9, "num_candidates": None}, "swap", 2, 9),
+    ("shop", "sam", (0, 4, 80, 64), {"num_steps": 19, "num_candidates": 3}, "swap", 3, 19),
+    ("shop", "sam", (0, 4, 80, 64), {"num_candidates": 1}, "swap", 1, 16),
 ])
-def test_region_generation_defaults(engine, monkeypatch, tag, box, options, mode, candidates, steps):
+def test_region_generation_defaults(engine, monkeypatch, target, tag, box, options, mode, candidates, steps):
     x0, y0, x1, y1 = box
     mask = np.zeros((64, 96), np.uint8)
     mask[y0:y1, x0:x1] = 1
@@ -467,8 +735,9 @@ def test_region_generation_defaults(engine, monkeypatch, tag, box, options, mode
     invert = Mock(side_effect=lambda engine, z, *args, **kwargs: (z, 0.1))
     monkeypatch.setattr(region, "_band_repaint", paint)
     monkeypatch.setattr(region, "_invert", invert)
-    result = engine.edit_object("shop", override_box_px=box, edit_mode="region", **options)
+    result = engine.edit_object(target, override_box_px=box, edit_mode="region", **options)
     assert result["region_mode"] == mode
+    assert result["is_small_prop"] == (target not in ("shop", "gothic pumpkin house"))
     assert result["orientation"] == region._orientation(x1 - x0, y1 - y0)
     assert result["num_candidates"] == candidates
     generation = engine.editor._sdxl_blended_inpaint_candidates.call_args.kwargs
