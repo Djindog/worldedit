@@ -327,3 +327,87 @@ The live engine keeps canonical movement and memory in Stage 1 and applies the t
 | `grass_fountain` | 32 | 5.40 | 18.29 | 15.98 | 21.22 |
 | `pumpkin_house` | 0 | 5.46 | 20.87 | 18.76 | 19.55 |
 | `pumpkin_house` | 32 | 6.68 | 22.51 | 19.99 | 14.81 |
+
+## Wave 8 Update
+
+### Step 1 · Perspective alignment on region edits
+
+The box sets the intended perspective. Wide props request a 0° horizontal side profile, tall props request upright vertical alignment, and square boxes use a front-facing orthogonal view. The six measured boxes were wide or square. H/V compares combined horizontal and vertical edge response with diagonal response inside the edited box. Axis compares the selected edge response with the mean diagonal response. Both are ratios. Edit time is CUDA-synchronized on a GRID A100D-20C. [Region editor](src/region_edit.py) · [Evaluation protocol](scripts/eval_wave8_perspective.py) · [Measurements](outputs/wave8/perspective_metrics.json)
+
+| Prompt | Architecture | Mode / box | Candidates | Edit (s) | H/V | Axis | Pins at turn | Revisit frame / box (dB) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| red sports car | original | place / wide | 3 | 8.318 | 0.8123 | 1.0847 | 0 | 28.86 / 33.41 |
+| a red car | original | overlap / wide | 1 | 6.024 | 0.7648 | 1.1824 | 0 | 28.75 / 29.52 |
+| red sports car | winter_alpine | swap / wide | 1 | 5.744 | 0.8499 | 1.1057 | 0 | 15.95 / 23.86 |
+| a blue delivery van | original | place / wide | 3 | 8.458 | 0.7373 | 1.1911 | 0 | 28.94 / 35.55 |
+| a stone fountain | original | swap / square | 1 | 6.840 | 0.8786 | 0.9297 | 2 | 28.94 / 34.98 |
+| replace this building with a gothic pumpkin house | original | swap / square | 2 | 6.985 | 0.8323 | 1.0177 | 252 | 28.44 / 31.42 |
+
+All six cameras returned to origin after the 24-step outward leg. The four vehicle edits had zero visible pins at the turn. On its follow-up route (up 16, left 8), the fountain went fully offscreen and returned at **44.30 dB** in the box. The pumpkin house retained four visible cells after 24 steps left and returned at **35.96 dB** in the box. [Primary and follow-up walks](outputs/wave8/perspective_metrics.json)
+
+### Crisp training maps and held-out captions
+
+In the medieval-stone prototype, Laplacian variance rose from 760.78 with the old teacher to 1,712.65 with the crisp teacher, then fell to 1,276.86 after VAE reconstruction. The corresponding Sobel p95 values were 234.90, 363.19 and 339.69. In the delivered `maps_24_crisp_w8`, all 23 translated maps improved on both sharpness measures. Original retained its 1,859.83 Laplacian variance and 400.00 Sobel p95. The paired `traj_latents_crisp_w8.npy` stores 24 themes × 24 episodes × 120 frames. [Prototype measurements](outputs/wave8/prototype_sharpness.json) · [Per-map measurements](outputs/wave8/seen24_sharpness.json) · [Map and latent generator](scripts/generate_strategy_c_crisp_maps_w8.py)
+
+The separate `open_vocab_fullmaps_w8.npz` contains 360 translated fullmaps across 12 families, with four captions each and **1,440 unique prompts**. The caption bank passed the checks for exact held-out captions, banned terms, forbidden concept pairs and shared sequences of four content words. The evaluator also found **zero exact training-prompt matches** across Legacy Unseen-9 and the six new `UNSEEN_W8` benchmarks. The latter cover Gingerbread Frost, Mayan Jade Cenote, Victorian Fog Harbor, Celestial Starlight, Origami Paper Zen and Bioluminescent Fungus Cavern. [Fullmap archive](data/strategy_c_dataset/open_vocab_fullmaps_w8.npz) · [Held-out prompts and audit](src/unseen_benchmarks.py) · [Evaluation record](outputs/wave8/eval_r1_v35_metrics.json)
+
+### Five-metric progression · Original = 100%
+
+Each row averages prompts on the same 60-frame Paper Town rollout. The evaluator uses four switch steps, two walk steps and samples t=0, 16, 28 and 56. Seen-7 excludes Original. Legacy Unseen-9 and brand-new Unseen-W8 use held-out captions. The canonical RGB frame at t=0 sets the **Original = 100%** reference. M1 measures 2×2 grid purity. M2 combines Laplacian variance, Sobel p95 and inverse edge width. M3 combines the concentration of flat areas and strong edges with inverse local palette size. M4 measures orthogonal edge alignment. M5 measures how well the walked frames retain switch-frame quality. Component scores cap at 100%, and the five axes have equal weight in `overall_pixel_art_pct`. [Evaluator](scripts/eval_wave8_generalization.py) · [Metric definitions](src/pixel_art_metrics.py)
+
+The `orig_t0_metrics` reference has intra-block MAE 0, boundary delta 11.0283, grid purity ratio 11,028.3489 and normalized grid purity 1. Its Laplacian variance is 1,882.2273, Sobel p95 is 371.8925 and edge width is 0.80 px. Flat, strong-edge and mid-blur fractions are 0.7887, 0.1044 and 0.1068. Bimodal concentration is 0.8932, local tile colors average 7.8125, and the orthogonal edge fraction is 0.4374. [Canonical reference](outputs/wave8/eval_r1_v35_metrics.json)
+
+| Translator and decoder | Suite | M1 (%) | M2 (%) | M3 (%) | M4 (%) | M5 (%) | Overall (%) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| v3.4 · old decoder | Seen-7 | 95.62 | 46.42 | 49.19 | 100.00 | 96.91 | 77.63 |
+| v3.4 · old decoder | Legacy Unseen-9 | 95.45 | 45.98 | 49.09 | 100.00 | 94.28 | 76.96 |
+| v3.4 · old decoder | Unseen-W8 | 95.71 | 55.80 | 49.58 | 100.00 | 92.40 | 78.70 |
+| R1 · v3.5 + old decoder | Seen-7 | 96.21 | 66.30 | 48.52 | 100.00 | 96.81 | 81.57 |
+| R1 · v3.5 + old decoder | Legacy Unseen-9 | 95.86 | 60.09 | 47.52 | 99.92 | 96.50 | 79.98 |
+| R1 · v3.5 + old decoder | Unseen-W8 | 96.01 | 67.40 | 47.26 | 99.73 | 97.70 | 81.62 |
+| **R2A · v3.5 + crisp decoder** | Seen-7 | 97.42 | 81.73 | 51.33 | 99.94 | 98.18 | **85.72** |
+| **R2A · v3.5 + crisp decoder** | Legacy Unseen-9 | 97.00 | 66.28 | 50.62 | 99.79 | 97.16 | **82.17** |
+| **R2A · v3.5 + crisp decoder** | Unseen-W8 | 97.21 | 71.99 | 50.35 | 99.63 | 97.99 | **83.44** |
+| R2B · v3.6 + R2A decoder | Seen-7 | 97.42 | 83.44 | 51.38 | 99.94 | 98.12 | 86.06 |
+| R2B · v3.6 + R2A decoder | Legacy Unseen-9 | 96.96 | 65.18 | 50.69 | 99.86 | 96.81 | 81.90 |
+| R2B · v3.6 + R2A decoder | Unseen-W8 | 97.21 | 72.51 | 50.15 | 99.68 | 98.06 | 83.52 |
+| R3 · v3.5 + second-pass decoder | Seen-7 | 97.55 | 83.85 | 51.07 | 99.97 | 98.16 | 86.12 |
+| R3 · v3.5 + second-pass decoder | Legacy Unseen-9 | 97.12 | 63.91 | 50.48 | 99.81 | 97.12 | 81.69 |
+| R3 · v3.5 + second-pass decoder | Unseen-W8 | 97.33 | 71.76 | 50.22 | 99.65 | 97.89 | 83.37 |
+| R4 · v3.5 + OOD-deblur decoder | Seen-7 | 97.59 | 85.06 | 51.79 | 99.94 | 98.28 | 86.53 |
+| R4 · v3.5 + OOD-deblur decoder | Legacy Unseen-9 | 97.15 | 64.31 | 51.21 | 99.75 | 96.95 | 81.87 |
+| R4 · v3.5 + OOD-deblur decoder | Unseen-W8 | 97.36 | 72.71 | 50.86 | 99.58 | 97.59 | 83.62 |
+
+**Round 2A is the PROMOTED ACTIVE CHAMPION.** The suite rows use the two-step walk summaries throughout. [v3.4 and Round 1](outputs/wave8/eval_r1_v35_metrics.json) · [Round 2A](outputs/wave8/eval_r2_decoder_metrics.json) · [Round 2B](outputs/wave8/eval_r2b_v36_metrics.json) · [Round 3](outputs/wave8/eval_r3_final_metrics.json) · [Round 4](outputs/wave8/eval_r4_deblur_decoder_metrics.json)
+
+**Round 1 diagnostics.** With the decoder fixed, the step-45,000 v3.4 baseline and step-55,000 v3.5 checkpoint isolate the translator change. Green leakage is the mean green-pixel fraction over the designated non-green prompts (seven legacy, three Wave 8). Only Seen-7 has paired ground truth. [Per-prompt and suite measurements](outputs/wave8/eval_r1_v35_metrics.json)
+
+| Translator | Suite | Edge width (px) | Local tile colors | Green leak fraction | Warped temporal PSNR (dB) | GT PSNR (dB) |
+|---|---|---:|---:|---:|---:|---:|
+| v3.4 | Seen-7 | 2.160 | 76.19 | — | 26.97 | 23.14 |
+| v3.4 | Legacy Unseen-9 | 2.453 | 82.22 | 0.1151 | 23.35 | — |
+| v3.4 | Unseen-W8 | 2.195 | 82.18 | 0.2067 | 22.85 | — |
+| v3.5 | Seen-7 | 1.689 | 83.78 | — | 26.64 | 25.69 |
+| v3.5 | Legacy Unseen-9 | 2.340 | 94.15 | 0.0696 | 25.09 | — |
+| v3.5 | Unseen-W8 | 2.190 | 99.53 | 0.1977 | 25.13 | — |
+
+On `w8_origami_paper_zen`, v3.4 scored **88.61%**. The paired frames show the canonical green lawns, tan road and blue roof persisting under a prompt for cream gravel and folded white and coral roofs. Copying those sharp canonical features earned **90.79%** edge crispness and **99.89%** walk retention, even with a **0.3323** green leak fraction. That score rewards canonical copying. Round 1 changed the rendering and scored **80.55%**, with residual green leakage of **0.3249**. [Matched Origami Paper Zen frames](outputs/wave8/eval_truly_unseen_r1.png) · [Scores and leakage](outputs/wave8/eval_r1_v35_metrics.json)
+
+**Decoder validation and promotion.** Round 2A trained for consistency within 2×2 pixel blocks and edge fidelity on the native grid. Original validation PSNR rose from **37.96 to 43.07 dB**, Seen-24 crisp pixel-art score from **82.96% to 87.27%**, and rollout-aligned score from **79.54% to 84.68%**. The engine loads the v3.5 translator at step 55,000 and selects `decoder_strategy_c_w8_fp16.pt` through `src/paths.py::strategy_c_decoder_path()`. The resolver tests cover decoder selection and fallback. [Training objective](scripts/train_crisp_decoder_w8.py) · [Round 2A validation](outputs/wave8/decoder_w8_r2a_metrics.json) · [Resolver](src/paths.py) · [Path tests](tests/test_strategy_c_paths.py)
+
+The promotion gate required candidates to preserve performance across all three suites. Round 2B (v3.6, step 59,000) gained on Seen-7 and Unseen-W8 but lost on Legacy Unseen-9. Round 3 reached **43.53 dB** original validation PSNR and regressed on both unseen suites. Round 4 reached **43.56 dB** original and **30.88 dB** on nine-town OOD decoder validation. Its Legacy Unseen-9 translation score still fell from **82.17% to 81.87%**. These results kept the Round 2A checkpoint pair active. [Round 2B evaluation](outputs/wave8/eval_r2b_v36_metrics.json) · [Round 3 decoder validation](outputs/wave8/decoder_w8_r3_metrics.json) · [Round 4 decoder validation](outputs/wave8/decoder_w8_r4_metrics.json)
+
+### Final end-to-end live engine run
+
+`python scripts/verify_strategy_c_e2e.py --out-dir outputs/wave8 --tag w8` recorded 224 video frames and a **67.34 ms** start. Switch and cached-switch columns time the architecture change. The HD columns give walk throughput after adaptation. A dash marks an architecture and medium combination outside the HD run. [Verifier](scripts/verify_strategy_c_e2e.py) · [Live engine measurements](outputs/wave8/e2e_metrics_w8.json)
+
+| Architecture | Pixel-art walk (FPS) | Switch (ms) | Cached switch (ms) | HD watercolor (FPS) | HD clay diorama (FPS) |
+|---|---:|---:|---:|---:|---:|
+| Original | 18.542 | 0.000 | 0.000 | 18.380 | 18.462 |
+| Edo Sakura | 14.474 | 203.005 | 68.456 | 14.104 | 14.001 |
+| Chinese Imperial | 14.397 | 215.933 | 68.833 | — | — |
+| Winter Alpine | 13.615 | 195.473 | 78.313 | — | — |
+| Medieval Lava | 13.623 | 197.582 | 78.065 | 13.339 | 13.137 |
+| Snowy Edo | 13.600 | 190.064 | 77.932 | 12.977 | 13.201 |
+
+The box-guided `edit_object` call placed an orange pumpkin in Chinese Imperial in **9.396 s**. The camera returned to its origin after 11 offscreen frames, with 15 visible pinned cells and **27.06 dB** edit-box revisit PSNR. Peak VRAM was **13.6987 GB allocated** and **19.0421 GB reserved**. The separate fast `edit_region` timings appear in Step 1. [Edit timing, revisit and memory record](outputs/wave8/e2e_metrics_w8.json)

@@ -1,0 +1,72 @@
+{
+  "before": {
+    "seen24_crisp_val_psnr_db": 25.78253338734309,
+    "seen24_crisp_pixel_art": {
+      "m1_grid_purity_pct": 96.63755295644556,
+      "m2_edge_crispness_pct": 76.62078672984408,
+      "m3_surface_palette_pct": 47.05750189759019,
+      "m4_ortho_pct": 97.11125210405761,
+      "m5_walk_retention_pct": 97.36609588392254,
+      "overall_pixel_art_pct": 82.95863791437198
+    },
+    "original_val_psnr_db": 37.96471548080444,
+    "rollout_aligned_val_psnr_db": 24.856174307399325,
+    "rollout_aligned_pixel_art": {
+      "m1_grid_purity_pct": 96.48464561585801,
+      "m2_edge_crispness_pct": 59.897110872362354,
+      "m3_surface_palette_pct": 50.15184452849511,
+      "m4_ortho_pct": 93.76445879188917,
+      "m5_walk_retention_pct": 97.38896732803926,
+      "overall_pixel_art_pct": 79.53740542732878
+    },
+    "nine_town_ood_psnr_db": 30.610256403684616
+  },
+  "after": {
+    "seen24_crisp_val_psnr_db": 28.86188891281684,
+    "seen24_crisp_pixel_art": {
+      "m1_grid_purity_pct": 97.8519271770296,
+      "m2_edge_crispness_pct": 92.50293913667174,
+      "m3_surface_palette_pct": 51.17146621003827,
+      "m4_ortho_pct": 97.35901736613948,
+      "m5_walk_retention_pct": 97.46802849745431,
+      "overall_pixel_art_pct": 87.27067567746671
+    },
+    "original_val_psnr_db": 43.074270367622375,
+    "rollout_aligned_val_psnr_db": 25.509489923053316,
+    "rollout_aligned_pixel_art": {
+      "m1_grid_purity_pct": 97.59154064698203,
+      "m2_edge_crispness_pct": 80.60797525606652,
+      "m3_surface_palette_pct": 53.18524366725609,
+      "m4_ortho_pct": 94.01074534582743,
+      "m5_walk_retention_pct": 97.99315580961228,
+      "overall_pixel_art_pct": 84.67773214514888
+    },
+    "nine_town_ood_psnr_db": 30.44460767507553
+  },
+  "steps": 3500,
+  "batch_size": 6,
+  "lr": 0.00015,
+  "seed": 42,
+  "trajectory_seed": 8801,
+  "init_decoder": "checkpoints/vae_decoder_pixelart/decoder_strategy_c_fp16.pt",
+  "out_decoder": "checkpoints/vae_decoder_pixelart/decoder_strategy_c_w8_fp16.pt",
+  "seen_maps_dir": "data/strategy_c_dataset/maps_24_crisp_w8",
+  "translator_ckpt": "checkpoints/pixel_translator_v3_1/translator_best.pt",
+  "train_sample_counts": {
+    "rollout": 7350,
+    "color": 4200,
+    "town": 2100,
+    "seen": 4200,
+    "original": 3150
+  },
+  "seen_val_times": [
+    7,
+    22,
+    37,
+    52
+  ],
+  "rollout_val_episode": 3,
+  "nine_town_val_count": 64,
+  "original_target_db": 40.5,
+  "original_target_met": true
+}

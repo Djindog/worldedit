@@ -1,0 +1,91 @@
+{
+  "lora_scale": 0.55,
+  "decoder": "decoder_strategy_c_fp16.pt",
+  "old_teacher_source": {
+    "medieval_stone": "data/strategy_c_dataset/maps_24/medieval_stone_ground.npy",
+    "cyberpunk_neon": "data/strategy_c_dataset/maps_24/cyberpunk_neon_ground.npy",
+    "edo_sakura": "data/strategy_c_dataset/maps_24/edo_sakura_ground.npy",
+    "frost_polar": "legacy recipe generated for polar prototype"
+  },
+  "worlds": {
+    "medieval_stone": {
+      "Original": {
+        "lap_var": 1859.8289794921875,
+        "sobel_p95": 400.0
+      },
+      "Old Teacher": {
+        "lap_var": 760.7766316731771,
+        "sobel_p95": 234.89997674645187
+      },
+      "New Crisp Teacher": {
+        "lap_var": 1712.6454671223958,
+        "sobel_p95": 363.1934729806263
+      },
+      "New Crisp Teacher + VAE": {
+        "lap_var": 1276.8587844864362,
+        "sobel_p95": 339.6923603507137
+      }
+    },
+    "cyberpunk_neon": {
+      "Original": {
+        "lap_var": 1859.8289794921875,
+        "sobel_p95": 400.0
+      },
+      "Old Teacher": {
+        "lap_var": 331.9635823567708,
+        "sobel_p95": 141.22924624031455
+      },
+      "New Crisp Teacher": {
+        "lap_var": 954.7305704752604,
+        "sobel_p95": 280.0
+      },
+      "New Crisp Teacher + VAE": {
+        "lap_var": 690.3569437115349,
+        "sobel_p95": 257.0486335306998
+      }
+    },
+    "edo_sakura": {
+      "Original": {
+        "lap_var": 1859.8289794921875,
+        "sobel_p95": 400.0
+      },
+      "Old Teacher": {
+        "lap_var": 696.6616617838541,
+        "sobel_p95": 230.23466289853056
+      },
+      "New Crisp Teacher": {
+        "lap_var": 1695.9048461914062,
+        "sobel_p95": 331.98554006938076
+      },
+      "New Crisp Teacher + VAE": {
+        "lap_var": 1154.3357897053163,
+        "sobel_p95": 299.04180309782777
+      }
+    },
+    "frost_polar": {
+      "Original": {
+        "lap_var": 1859.8289794921875,
+        "sobel_p95": 400.0
+      },
+      "Old Teacher": {
+        "lap_var": 1315.4866536458333,
+        "sobel_p95": 321.0352004388633
+      },
+      "New Crisp Teacher": {
+        "lap_var": 2522.9113972981772,
+        "sobel_p95": 424.08300988598467
+      },
+      "New Crisp Teacher + VAE": {
+        "lap_var": 1810.5075016580522,
+        "sobel_p95": 386.0339362921325
+      }
+    }
+  },
+  "crop_xyxy": [
+    224,
+    96,
+    416,
+    224
+  ],
+  "nearest_scale": 2
+}

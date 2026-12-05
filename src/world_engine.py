@@ -41,7 +41,7 @@ from src.latent_ncc import two_pass_step
 from src.odometry import DELTA_TO_CLASS, LatentOdometryNet
 from src.open_vocab_arch import OpenVocabArchDistiller, OpenVocabArchSession
 from src.pixel_translator import OpenVocabPixelTranslator
-from src.paths import pretrained_snapshot, project_path, strategy_c_translator_path
+from src.paths import pretrained_snapshot, project_path, strategy_c_decoder_path, strategy_c_translator_path
 from src.spatial_memory import SpatialMemoryBank
 from src.world_model import (
     ACTION_START,
@@ -172,8 +172,7 @@ class WorldEditEngine:
             weights = "world_model_papertown_ncc_mem.pt" if self.stage1_mode == "ncc_no_odom" else "world_model_papertown_v1.pt"
             world_model_ckpt = project_path(f"checkpoints/world_model/{weights}")
             odometry_ckpt = project_path("checkpoints/odometry/odometry_papertown_v1.pt")
-            decoder = project_path("checkpoints/vae_decoder_pixelart/decoder_strategy_c_fp16.pt")
-            vae_decoder_ckpt = decoder if os.path.isfile(decoder) else project_path("checkpoints/vae_decoder_pixelart/decoder_fp16.pt")
+            vae_decoder_ckpt = str(strategy_c_decoder_path())
             required = [world_model_ckpt, vae_decoder_ckpt, translator_path]
             if self.stage1_mode != "ncc_no_odom":
                 required.append(odometry_ckpt)

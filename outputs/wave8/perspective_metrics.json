@@ -1,0 +1,277 @@
+{
+  "seed": 42,
+  "gpu": "GRID A100D-20C",
+  "stage1_mode": "ncc_no_odom",
+  "walk": "24 steps outward, then reverse until the camera returns to its origin.",
+  "timing": "CUDA-synchronized wall time for edit_region, in seconds.",
+  "edges": "Native edited display RGB inside box_px, exclusive upper bounds.",
+  "revisit": "PSNR against the display at the start of each walk, full frame and inside box_px.",
+  "cases": [
+    {
+      "case_id": "road_car_showcase",
+      "arch": "original",
+      "prompt": "red sports car",
+      "box_px": [
+        92,
+        174,
+        148,
+        206
+      ],
+      "total_sec": 8.317892856895924,
+      "region_mode": "place",
+      "orientation": "wide",
+      "num_candidates": 3,
+      "hv_ratio": 0.8123013377189636,
+      "axis_ratio": 1.0846500396728516,
+      "direction": "right",
+      "steps_out": 24,
+      "steps_back": 20,
+      "origin": [
+        232,
+        368
+      ],
+      "turn_position": [
+        252,
+        368
+      ],
+      "revisit_position": [
+        232,
+        368
+      ],
+      "offscreen": true,
+      "visible_pin_cells_at_turn": 0,
+      "returned_to_origin": true,
+      "revisit_psnr_db": 28.86314598149077,
+      "revisit_box_psnr_db": 33.41432909523443
+    },
+    {
+      "case_id": "road_car_cjm",
+      "arch": "original",
+      "prompt": "a red car",
+      "box_px": [
+        40,
+        130,
+        104,
+        162
+      ],
+      "total_sec": 6.0240403967909515,
+      "region_mode": "overlap",
+      "orientation": "wide",
+      "num_candidates": 1,
+      "hv_ratio": 0.7648487091064453,
+      "axis_ratio": 1.1823644638061523,
+      "direction": "right",
+      "steps_out": 24,
+      "steps_back": 20,
+      "origin": [
+        232,
+        368
+      ],
+      "turn_position": [
+        252,
+        368
+      ],
+      "revisit_position": [
+        232,
+        368
+      ],
+      "offscreen": true,
+      "visible_pin_cells_at_turn": 0,
+      "returned_to_origin": true,
+      "revisit_psnr_db": 28.74915442050348,
+      "revisit_box_psnr_db": 29.51583676749149
+    },
+    {
+      "case_id": "winter_sports_car",
+      "arch": "winter_alpine",
+      "prompt": "red sports car",
+      "box_px": [
+        92,
+        174,
+        148,
+        206
+      ],
+      "total_sec": 5.744312166236341,
+      "region_mode": "swap",
+      "orientation": "wide",
+      "num_candidates": 1,
+      "hv_ratio": 0.8499112129211426,
+      "axis_ratio": 1.1057090759277344,
+      "direction": "right",
+      "steps_out": 24,
+      "steps_back": 20,
+      "origin": [
+        232,
+        368
+      ],
+      "turn_position": [
+        252,
+        368
+      ],
+      "revisit_position": [
+        232,
+        368
+      ],
+      "offscreen": true,
+      "visible_pin_cells_at_turn": 0,
+      "returned_to_origin": true,
+      "revisit_psnr_db": 15.954665327933963,
+      "revisit_box_psnr_db": 23.857179207362705
+    },
+    {
+      "case_id": "blue_van",
+      "arch": "original",
+      "prompt": "a blue delivery van",
+      "box_px": [
+        92,
+        174,
+        152,
+        206
+      ],
+      "total_sec": 8.457661469001323,
+      "region_mode": "place",
+      "orientation": "wide",
+      "num_candidates": 3,
+      "hv_ratio": 0.7372686266899109,
+      "axis_ratio": 1.191147804260254,
+      "direction": "right",
+      "steps_out": 24,
+      "steps_back": 20,
+      "origin": [
+        232,
+        368
+      ],
+      "turn_position": [
+        252,
+        368
+      ],
+      "revisit_position": [
+        232,
+        368
+      ],
+      "offscreen": true,
+      "visible_pin_cells_at_turn": 0,
+      "returned_to_origin": true,
+      "revisit_psnr_db": 28.94332741011908,
+      "revisit_box_psnr_db": 35.546609317505556
+    },
+    {
+      "case_id": "square_fountain",
+      "arch": "original",
+      "prompt": "a stone fountain",
+      "box_px": [
+        92,
+        174,
+        148,
+        214
+      ],
+      "total_sec": 6.84045023098588,
+      "region_mode": "swap",
+      "orientation": "square",
+      "num_candidates": 1,
+      "hv_ratio": 0.878574550151825,
+      "axis_ratio": 0.9297242164611816,
+      "direction": "right",
+      "steps_out": 24,
+      "steps_back": 20,
+      "origin": [
+        232,
+        368
+      ],
+      "turn_position": [
+        252,
+        368
+      ],
+      "revisit_position": [
+        232,
+        368
+      ],
+      "offscreen": false,
+      "visible_pin_cells_at_turn": 2,
+      "returned_to_origin": true,
+      "revisit_psnr_db": 28.944194165191142,
+      "revisit_box_psnr_db": 34.98291769832421,
+      "followup_walk": {
+        "direction": "up 16, left 8",
+        "steps_out": 24,
+        "steps_back": 24,
+        "origin": [
+          232,
+          368
+        ],
+        "turn_position": [
+          224,
+          352
+        ],
+        "revisit_position": [
+          232,
+          368
+        ],
+        "offscreen": true,
+        "visible_pin_cells_at_turn": 0,
+        "returned_to_origin": true,
+        "revisit_psnr_db": 28.49184453170968,
+        "revisit_box_psnr_db": 44.303720096264485
+      }
+    },
+    {
+      "case_id": "pumpkin_swap",
+      "arch": "original",
+      "prompt": "replace this building with a gothic pumpkin house",
+      "box_px": [
+        196,
+        138,
+        304,
+        216
+      ],
+      "total_sec": 6.985307588707656,
+      "region_mode": "swap",
+      "orientation": "square",
+      "num_candidates": 2,
+      "hv_ratio": 0.8322511315345764,
+      "axis_ratio": 1.017738938331604,
+      "direction": "right 18, down 6",
+      "steps_out": 24,
+      "steps_back": 18,
+      "origin": [
+        232,
+        368
+      ],
+      "turn_position": [
+        250,
+        368
+      ],
+      "revisit_position": [
+        232,
+        368
+      ],
+      "offscreen": false,
+      "visible_pin_cells_at_turn": 252,
+      "returned_to_origin": true,
+      "revisit_psnr_db": 28.435852690121415,
+      "revisit_box_psnr_db": 31.41900116656561,
+      "followup_walk": {
+        "direction": "left 24",
+        "steps_out": 24,
+        "steps_back": 24,
+        "origin": [
+          232,
+          368
+        ],
+        "turn_position": [
+          208,
+          368
+        ],
+        "revisit_position": [
+          232,
+          368
+        ],
+        "offscreen": false,
+        "visible_pin_cells_at_turn": 4,
+        "returned_to_origin": true,
+        "revisit_psnr_db": 30.220940685087893,
+        "revisit_box_psnr_db": 35.964596389132055
+      }
+    }
+  ]
+}

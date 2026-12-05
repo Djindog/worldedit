@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from typing import Optional, Tuple
+from unittest.mock import Mock
 
 import cv2
 import numpy as np
@@ -15,14 +16,54 @@ from src.object_editor import parse_edit_prompt
 from src.world_engine import _commit_surface_edit
 
 
-def _prompts(target: str, small: bool) -> Tuple[str, str, float]:
+def _orientation(width: int, height: int) -> str:
+    """Classify the footprint at an inclusive, exact 1.35 aspect ratio."""
+    if 100 * width >= 135 * height:
+        return "wide"
+    if 100 * height >= 135 * width:
+        return "tall"
+    return "square"
+
+
+def _rounded_rect_mask(mask: np.ndarray, radius: int) -> None:
+    mask[:] = 1
+    r = min(radius, mask.shape[0] // 3, mask.shape[1] // 3)
+    if r < 2:
+        return
+    # Sample a quarter circle at pixel centers, then mirror it into each corner.
+    y, x = np.ogrid[:r, :r]
+    corner = (r - x - 0.5) ** 2 + (r - y - 0.5) ** 2 <= r ** 2
+    mask[:r, :r] = corner
+    mask[:r, -r:] = corner[:, ::-1]
+    mask[-r:, :r] = corner[::-1]
+    mask[-r:, -r:] = corner[::-1, ::-1]
+
+
+def _prompts(target: str, small: bool, orient: str = "square") -> Tuple[str, str, float]:
     """Condition the team LoRA on a small ground prop or a full tile region."""
+    if small and orient == "wide":
+        return (f"txm_ortho_rpg, a single {target}, strict 0-degree horizontal side profile "
+                "aligned left-to-right parallel to road, flat orthogonal 2d GBA RPG pixel art, "
+                "level horizontal edges, crisp 1px dark outline, clean shading, "
+                "zero diagonal tilt, zero 3/4 perspective, blends with ground",
+                "person, human, diagonal angle, angled vehicle, 3/4 view, 3/4 perspective, isometric, tilted, "
+                "rotated, slanted, turning, vanishing point, foreshortening, empty ground, bare dirt, plain grass, "
+                "multiple objects, photorealistic, 3d render, blurry, muddy, low contrast, text, watermark", 11.5)
+    if small and orient == "tall":
+        return (f"txm_ortho_rpg, a single {target}, strict 0-degree upright vertical alignment "
+                "north-to-south, flat orthogonal 2d GBA RPG pixel art, straight vertical sides, "
+                "crisp 1px dark outline, clean shading, zero diagonal tilt, "
+                "zero 3/4 perspective, blends with ground",
+                "person, human, diagonal angle, 3/4 view, 3/4 perspective, isometric, tilted, rotated, slanted, "
+                "vanishing point, empty ground, bare dirt, plain grass, "
+                "multiple objects, photorealistic, 3d render, blurry, muddy, low contrast, text, watermark", 11.5)
     if small:
         return (f"txm_ortho_rpg, a single vibrant unmistakable {target} on the ground, "
                 "2d GBA RPG pixel art object, flat front-facing orthogonal top-down view, "
                 "bold clear silhouette, crisp 1px dark outline, clean flat shading, zero isometric tilt, "
                 "blends with the surrounding grass and path",
                 "person, human, character, isometric, diagonal angle, 3/4 tilted, rotated, vanishing point, "
+                "3/4 perspective, slanted, angled, "
                 "empty ground, bare dirt, plain grass, giant field, many objects, multiple, photorealistic, "
                 "3d render, blurry, muddy, low contrast, text, watermark", 11.5)
     return (f"txm_ortho_rpg, a single bold unmistakable {target} filling the building footprint, "
@@ -173,10 +214,13 @@ def _footprint(ed, canon, box, mode, shape, player):
         if mode == "swap":
             core[:] = mk != 0
 
-    if mode in ("swap", "overlap") or (shape == "auto" and max(width, height) < 76):
-        cv2.ellipse(selection, (width // 2, height // 2), (width // 2, height // 2), 0, 0, 360, 1, -1)
-    else:
+    orient = _orientation(width, height)
+    if mode == "place" and (shape != "auto" or max(width, height) >= 76):
         selection[:] = 1
+    elif mode == "place" and orient in ("wide", "tall"):
+        _rounded_rect_mask(selection, radius=max(2, min(width, height) // 6))
+    else:
+        cv2.ellipse(selection, (width // 2, height // 2), (width // 2, height // 2), 0, 0, 360, 1, -1)
     core[player] = 0
     ys, xs = np.where(core > 0)
     if not ys.size:
@@ -212,6 +256,60 @@ def _square_crop(array, crop, side, border=cv2.BORDER_CONSTANT):
     return cv2.copyMakeBorder(patch, 0, side - h, 0, side - w, border)
 
 
+def _axis_ortho_score(cand_1024: np.ndarray, bounds_1024: Tuple[int, int, int, int],
+                      orient: str) -> Tuple[float, float]:
+    """Compare horizontal and vertical edge energy with the two diagonal responses."""
+    x0, y0, x1, y1 = bounds_1024
+    gray = cv2.cvtColor(cand_1024[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY).astype(np.float32)
+    gx = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)).mean()
+    gy = np.abs(cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)).mean()
+    diagonal = np.array([[0, 1, 2], [-1, 0, 1], [-2, -1, 0]], dtype=np.float32)
+    gd1 = np.abs(cv2.filter2D(gray, cv2.CV_32F, diagonal)).mean()
+    gd2 = np.abs(cv2.filter2D(gray, cv2.CV_32F, diagonal[:, ::-1])).mean()
+    hv_ratio = float((gx + gy) / (gd1 + gd2 + 1e-4))
+    axis_ratio = float((gy if orient == "wide" else gx) / (0.5 * (gd1 + gd2) + 1e-4))
+    return hv_ratio, axis_ratio
+
+
+@torch.no_grad()
+def _select_candidate(ed, candidates, core_crop, target_desc, orient):
+    """Rank oriented alternatives by CLIP clarity and edge energy inside the footprint."""
+    ensure_clip = getattr(ed, "_ensure_clipseg_cpu", None)
+    if len(candidates) == 1 or orient == "square" or not callable(ensure_clip):
+        return ed._select_best_candidate(candidates, core_crop, target_desc)
+    ensure_clip()
+    clip = getattr(getattr(ed, "_clipseg_model", None), "clip", None)
+    if not isinstance(clip, torch.nn.Module) or isinstance(getattr(ed, "_select_best_candidate", None), Mock):
+        return ed._select_best_candidate(candidates, core_crop, target_desc)
+
+    height, width = core_crop.shape
+    ys, xs = np.where(core_crop > 0.5)
+    pad = 24
+    mx0 = max(0, int(xs.min()) * 1024 // width - pad)
+    my0 = max(0, int(ys.min()) * 1024 // height - pad)
+    mx1 = min(1024, (int(xs.max()) + 1) * 1024 // width + pad)
+    my1 = min(1024, (int(ys.max()) + 1) * 1024 // height + pad)
+    crops = [Image.fromarray(c[my0:my1, mx0:mx1]) for c in candidates]
+    view = "flat side view" if orient == "wide" else "upright view"
+    pos_txts = [f"a clear recognizable pixel art {target_desc}", f"a crisp 2d RPG game {target_desc} in {view}"]
+    neg_txts = ["blurry messy abstract glitch", "empty plain green grass and bare dirt",
+                "angled diagonal 3/4 isometric perspective"]
+    inputs = ed._clipseg_proc(text=pos_txts + neg_txts, images=crops, padding=True, return_tensors="pt").to(ed.device)
+    try:
+        out = clip.to(ed.device).eval()(**inputs)
+        sims = (F.normalize(out.image_embeds, dim=-1) @ F.normalize(out.text_embeds, dim=-1).T).float().cpu().numpy()
+    finally:
+        clip.to("cpu")
+
+    scores = []
+    for k, cand in enumerate(candidates):
+        clip_clarity = float(sims[k, :2].mean() - 0.55 * sims[k, 2:].mean())
+        hv_ratio, axis_ratio = _axis_ortho_score(cand, (mx0, my0, mx1, my1), orient)
+        scores.append(clip_clarity + 0.14 * hv_ratio + 0.12 * axis_ratio)
+    best_idx = int(np.argmax(scores))
+    return candidates[best_idx], best_idx, round(scores[best_idx], 4)
+
+
 @torch.no_grad()
 def region_edit(engine, prompt: str, box_px: Tuple[int, int, int, int], seed: int = 42,
                 num_steps: int = 16, num_candidates: Optional[int] = None, ring_px: int = 6, harmonize: bool = False,
@@ -241,13 +339,18 @@ def region_edit(engine, prompt: str, box_px: Tuple[int, int, int, int], seed: in
     player = np.s_[py0 * 8:py1 * 8, px0 * 8:px1 * 8]
     core, bounds, mode_used, loc_tag = _footprint(ed, canon, box, mode, shape, player)
     fx0, fy0, fx1, fy1 = bounds
+    orient = _orientation(fx1 - fx0, fy1 - fy0)
     small = max(fx1 - fx0, fy1 - fy0) < 76
     resolved_steps = int(num_steps)
     if num_candidates is None:
-        resolved_candidates = 1
-        if mode_used == "swap" and not small:
+        if mode_used == "place" and orient in ("wide", "tall"):
+            resolved_candidates = 3
+            resolved_steps = min(resolved_steps, 13)
+        elif mode_used == "swap" and not small:
             resolved_candidates = 2
             resolved_steps = min(resolved_steps, 14)
+        else:
+            resolved_candidates = 1
     else:
         resolved_candidates = num_candidates
 
@@ -258,12 +361,12 @@ def region_edit(engine, prompt: str, box_px: Tuple[int, int, int, int], seed: in
     core_crop = _square_crop(core, crop, side)
     gen_crop = _square_crop(gen, crop, side)
     engine._ensure_shared_sdxl()
-    pos, neg, cfg = _prompts(parsed.target_desc, small)
+    pos, neg, cfg = _prompts(parsed.target_desc, small, orient)
     candidates = ed._sdxl_blended_inpaint_candidates(
         context_rgb=ctx, context_mask=gen_crop.astype(np.float32), pos_prompt=pos, neg_prompt=neg,
         num_steps=resolved_steps, guidance_scale=cfg, seed=seed, num_candidates=resolved_candidates,
     )
-    rec, _, _ = ed._select_best_candidate(candidates, core_crop.astype(np.float32), parsed.target_desc)
+    rec, _, _ = _select_candidate(ed, candidates, core_crop.astype(np.float32), parsed.target_desc, orient)
     snapped = _snap(ed, rec, ctx, gen_crop, side)
     distance = cv2.distanceTransform(1 - core_crop, cv2.DIST_L2, 3)
     alpha = np.clip(1 - distance / max(1, ring_px), 0, 1) * gen_crop
@@ -306,5 +409,6 @@ def region_edit(engine, prompt: str, box_px: Tuple[int, int, int, int], seed: in
     result = _commit_surface_edit(engine, translated, z_merged, mask_lat_t, edited, prompt, parsed, seed)
     return {
         **result, "region_mode": mode_used, "loc_method": loc_tag, "box_px": box, "is_small_prop": small,
+        "orientation": orient, "num_candidates": resolved_candidates,
         "gen_sec": round(gen_sec, 2), "inv_loss": inv_loss, "total_sec": round(time.perf_counter() - started, 2),
     }

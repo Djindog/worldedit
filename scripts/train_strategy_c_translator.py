@@ -25,6 +25,7 @@ from diffusers import AutoencoderKL
 
 from src.paths import pretrained_snapshot
 from src.pixel_translator import OpenVocabPixelTranslator
+from src.unseen_benchmarks import UNSEEN_W8
 
 SEEN = ("original", "medieval_stone", "edo_sakura", "cyberpunk_neon")
 UNSEEN = {
@@ -46,8 +47,8 @@ def archive(path):
 
 
 class Sources:
-    def __init__(self, directory):
-        self.latents = np.load(directory / "traj_latents.npy")
+    def __init__(self, directory, traj_latents_name="traj_latents.npy"):
+        self.latents = np.load(directory / traj_latents_name, mmap_mode="r")
         themes, episodes, frames, *shape = self.latents.shape
         self.meta = archive(directory / "traj_meta.npz")
         manifest = json.loads((directory / "maps_24/themes_meta.json").read_text())["themes"]
@@ -74,9 +75,28 @@ class Sources:
                 raise ValueError(f"Misaligned pair arrays in {path}")
             self.shards.append(shard)
             training.update(shard["prompts"].tolist())
-        if not self.shards or training.intersection(UNSEEN.values()):
+        self.fullmaps = []
+        for path in sorted(directory.glob("open_vocab_fullmaps_*.npz")):
+            fm = archive(path)
+            if fm["prompts"].ndim != 2 or fm["actions"].ndim != 2:
+                raise ValueError(f"Expected fullmap prompt and action matrices in {path}")
+            worlds, variants = fm["prompts"].shape
+            episodes, frames = fm["actions"].shape
+            indices = fm["traj_idx"]
+            if (min(worlds, variants, episodes, frames) <= 0
+                    or fm["z_canon"].shape != (episodes, frames, *shape)
+                    or fm["z_trans"].shape != (worlds, frames, *shape)
+                    or fm["player_box"].shape != (episodes, frames, 4)
+                    or indices.shape != (worlds,) or not np.issubdtype(indices.dtype, np.integer)
+                    or indices.min() < 0 or indices.max() >= episodes):
+                raise ValueError(f"Misaligned fullmap arrays in {path}")
+            self.fullmaps.append(fm)
+            training.update(map(str, fm["prompts"].flat))
+        if not self.shards or training.intersection(UNSEEN.values()) or training.intersection(UNSEEN_W8.values()):
             raise ValueError("Expected pair shards disjoint from the held-out prompts")
         self.ends = np.cumsum([len(s["prompts"]) for s in self.shards])
+        self.fullmap_ends = (np.cumsum([len(fm["prompts"]) for fm in self.fullmaps])
+                             if self.fullmaps else np.zeros(0, dtype=np.int64))
         self.prompts = sorted(training.union(UNSEEN.values(), [""]))
 
 
@@ -108,11 +128,21 @@ def prompt_cache(directory, prompts, snapshot):
 
 class Samples(Dataset):
     def __init__(self, sources, cache, count, seed, pair_ratio, offset=0, *,
-                 new_shard_weight=1., shard_weights="", theme_upweight="", prev_blur_prob=0., prev_noise_step=0.030):
+                 fullmap_ratio=0.0, new_shard_weight=1., shard_weights="", theme_upweight="",
+                 prev_blur_prob=0., prev_noise_step=0.030, fullmap_prev_prob: float = 0.7,
+                 seen_prev_prob: float = 0.7, prev_drop_prob: float = 0.0):
         self.data, self.cache = sources, cache
         self.count, self.seed, self.pair_ratio, self.offset = count, seed, pair_ratio, offset
+        self.fullmap_ratio = fullmap_ratio
+        if fullmap_ratio > 0 and not sources.fullmaps:
+            raise ValueError("fullmap_ratio > 0 requires open_vocab_fullmaps_*.npz")
 
         self.prev_blur_prob, self.prev_noise_step = prev_blur_prob, prev_noise_step
+        if not all(0.0 <= p <= 1.0 for p in (fullmap_prev_prob, seen_prev_prob, prev_drop_prob)):
+            raise ValueError("Previous-frame probabilities must be in [0, 1]")
+        self.fullmap_prev_prob = fullmap_prev_prob
+        self.seen_prev_prob = seen_prev_prob
+        self.prev_drop_prob = prev_drop_prob
         self.shard_probs = self.theme_probs = None
         if shard_weights or new_shard_weight != 1:
             sizes = np.array([len(s["prompts"]) for s in sources.shards], dtype=float)
@@ -142,7 +172,20 @@ class Samples(Dataset):
         rng = np.random.default_rng([self.seed, self.offset + index])
         data = self.data
         has_prev, action, bucket = 0, 5, 0
-        if rng.random() < self.pair_ratio:
+        u = rng.random()
+        if u < self.fullmap_ratio:
+            number = rng.integers(data.fullmap_ends[-1])
+            fm_id = data.fullmap_ends.searchsorted(number, side="right")
+            fm = data.fullmaps[fm_id]
+            w = number - (data.fullmap_ends[fm_id - 1] if fm_id else 0)
+            t = int(rng.integers(fm["z_trans"].shape[1]))
+            ti = int(fm["traj_idx"][w])
+            canon, target, box = fm["z_canon"][ti, t], fm["z_trans"][w, t], fm["player_box"][ti, t]
+            prompt = str(fm["prompts"][w, int(rng.integers(fm["prompts"].shape[1]))])
+            if t and rng.random() < self.fullmap_prev_prob:
+                has_prev, action, bucket = 1, int(fm["actions"][ti, t]), int(rng.integers(10))
+                prev = fm["z_trans"][w, t - 1].astype(np.float32)
+        elif u < self.fullmap_ratio + self.pair_ratio:
             if self.shard_probs is None:
                 number = rng.integers(data.ends[-1])
                 shard_id = data.ends.searchsorted(number, side="right")
@@ -158,15 +201,25 @@ class Samples(Dataset):
             canon, target = data.latents[0, ep, t], data.latents[k, ep, t]
             box = data.meta["player_box"][ep, t]
             prompt = rng.choice(data.variants[k])
-            if t and rng.random() < 0.7:
+            if t and rng.random() < self.seen_prev_prob:
                 has_prev, action, bucket = 1, int(data.meta["actions"][ep, t]), int(rng.integers(10))
                 prev = data.latents[k, ep, t-1].astype(np.float32)
-                if self.prev_blur_prob and rng.random() < self.prev_blur_prob:
-                    x = torch.from_numpy(prev)
+        if has_prev:
+            if self.prev_blur_prob and rng.random() < self.prev_blur_prob:
+                x = torch.from_numpy(prev)
+                if self.prev_drop_prob > 0:
+                    prev = (0.50 * x + 0.50 * F.avg_pool2d(x, 3, 1, 1)).numpy()
+                else:
                     prev = (0.65 * x + 0.35 * F.avg_pool2d(x, 3, 1, 1)).numpy()
-                if bucket:
-                    prev += rng.standard_normal(prev.shape, dtype=np.float32) * (self.prev_noise_step * bucket)
-        if not has_prev:
+            if bucket:
+                prev += rng.standard_normal(prev.shape, dtype=np.float32) * (self.prev_noise_step * bucket)
+            # Mask last so blur and noise cannot refill dropped blocks.
+            if self.prev_drop_prob and rng.random() < self.prev_drop_prob:
+                h, w = prev.shape[-2:]
+                keep = rng.random((1, max(1, h // 4), max(1, w // 4))) < 0.70
+                mask = torch.from_numpy(keep).float().unsqueeze(0)
+                prev *= F.interpolate(mask, size=(h, w), mode="nearest")[0].numpy()
+        else:
             prev = np.zeros_like(target, dtype=np.float32)
         clip = self.cache["" if rng.random() < 0.1 else prompt]
         return target.astype(np.float32), canon.astype(np.float32), prev, clip, action, has_prev, bucket, box.astype(np.int64)
@@ -182,7 +235,14 @@ def weighted_mse(pred, velocity, boxes, player_weight):
     return (err * weights).sum() / weights.sum()
 
 
-def flow_loss(model, batch, player_weight):
+def intra_block_2x2_loss(img: torch.Tensor) -> torch.Tensor:
+    a, b = img[..., 0::2, 0::2], img[..., 0::2, 1::2]
+    c, d = img[..., 1::2, 0::2], img[..., 1::2, 1::2]
+    return ((a - b).abs() + (a - c).abs() + (b - d).abs() + (c - d).abs()).mean() / 4
+
+
+def flow_loss(model, batch, player_weight, *, lat_edge_weight=0.0, rgb_edge_weight=0.0,
+              grid_purity_weight=0.0, vae=None):
     target, canon, prev, clip, action, has_prev, bucket, box = batch
     device, size = target.device, (len(target),)
     mix = torch.rand(size, device=device)
@@ -193,13 +253,49 @@ def flow_loss(model, batch, player_weight):
     noisy = target.lerp(eps, t[:, None, None, None])
     with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
         prediction = model(noisy, t, canon, prev, clip, action, has_prev, bucket)
-    return weighted_mse(prediction, eps - target, box, player_weight)
+    loss = weighted_mse(prediction, eps - target, box, player_weight)
+    use_rgb_vae = (rgb_edge_weight > 0 or grid_purity_weight > 0) and vae is not None
+    if lat_edge_weight == 0 and not use_rgb_vae:
+        return loss
+    z_hat = noisy.float() - t[:, None, None, None].float() * prediction.float()
+    if lat_edge_weight > 0:
+        w_t = (1.0 - t).clamp(min=0.10)[:, None, None, None].float()
+        dx = z_hat.diff(dim=-1) - target.float().diff(dim=-1)
+        dy = z_hat.diff(dim=-2) - target.float().diff(dim=-2)
+        loss = loss + lat_edge_weight * ((w_t * dx.abs()).mean() + (w_t * dy.abs()).mean())
+    if not use_rgb_vae:
+        return loss
+    sel = torch.nonzero(t <= 0.55, as_tuple=False).flatten()[:2]
+    if not len(sel):
+        return loss
+    h_lat, w_lat = z_hat.shape[-2:]
+    ch, cw = min(16, h_lat), min(24, w_lat)
+    rh = torch.randint(h_lat - ch + 1, ()).item()
+    rw = torch.randint(w_lat - cw + 1, ()).item()
+    crop = (sel, slice(None), slice(rh, rh + ch), slice(rw, rw + cw))
+    scale = float(getattr(getattr(vae, "config", None), "scaling_factor", 0.18215))
+    vae_dtype = next(vae.post_quant_conv.parameters()).dtype
+
+    def decode_crop(latents):
+        with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+            return vae.decoder(vae.post_quant_conv((latents[crop] / scale).to(vae_dtype))).float()
+
+    pred_rgb = decode_crop(z_hat)
+    if rgb_edge_weight > 0:
+        with torch.no_grad():
+            tgt_rgb = decode_crop(target)
+        l_rgb = (F.l1_loss(pred_rgb.diff(dim=-1), tgt_rgb.diff(dim=-1))
+                 + F.l1_loss(pred_rgb.diff(dim=-2), tgt_rgb.diff(dim=-2))
+                 + 0.25 * F.l1_loss(pred_rgb, tgt_rgb))
+        loss = loss + rgb_edge_weight * l_rgb
+    if grid_purity_weight > 0:
+        loss = loss + grid_purity_weight * intra_block_2x2_loss(pred_rgb)
+    return loss
 
 
-def load_vae(snapshot):
+def load_vae(snapshot, decoder_ckpt):
     vae = AutoencoderKL.from_pretrained(snapshot, subfolder="vae", torch_dtype=torch.bfloat16)
-    weights = torch.load(ROOT / "checkpoints/vae_decoder_pixelart/decoder_fp16.pt",
-                         map_location="cpu", weights_only=True)
+    weights = torch.load(decoder_ckpt, map_location="cpu", weights_only=True)
     for name in ("decoder", "post_quant_conv"):
         getattr(vae, name).load_state_dict(weights[name])
     return vae.eval().requires_grad_(False)
@@ -274,11 +370,34 @@ def link_replace(source, dest):
         link.unlink(missing_ok=True)
 
 
-def publish(model, directory, step, score, best_score, best_only=False, force_promote=False):
+def promotion_metric(args):
+    if args.promote_by_unseen:
+        return "unseen_composite"
+    return "unseen_floor_override" if args.allow_unseen_promote else "seen_psnr"
+
+
+def initial_best(best_path, resume, resume_extra, target_metric):
+    if not resume or not best_path.exists():
+        return -math.inf
+    if resume.samefile(best_path):
+        best_extra = resume_extra
+    else:
+        best_extra = torch.load(best_path, map_location="cpu", weights_only=True, mmap=True)["extra"]
+    expected_metric = "unseen_composite" if target_metric == "unseen_composite" else "seen_psnr"
+    if best_extra.get("promote_metric", "seen_psnr") != expected_metric:
+        return -math.inf
+    return best_extra.get("best_score", best_extra.get("score", -math.inf))
+
+
+def publish(model, directory, step, score, best_score, best_only=False, force_promote=False, *,
+            eligible=True, promote_metric="seen_psnr", metrics=None):
     last, best = (directory / f"translator_{key}.pt" for key in ("last", "best"))
-    improved = not best.exists() or score > best_score or force_promote
+    improved = eligible and (not best.exists() or score > best_score or force_promote)
     out_best = max(score, best_score) if improved else best_score
-    extra = dict(step=step, score=score, best_score=out_best)
+    extra = dict(step=step, score=score, best_score=None if out_best == -math.inf else out_best,
+                 promote_metric=promote_metric)
+    if metrics:
+        extra.update(metrics)
     if best_only:
         if not improved:
             return out_best, False
@@ -300,6 +419,39 @@ def publish(model, directory, step, score, best_score, best_only=False, force_pr
     if improved:
         link_replace(last, best)
     return out_best, improved
+
+
+def publish_evaluation(model, args, step, loss, best, seen, unseen):
+    mean_seen_psnr = float(np.mean(list(seen.values())))
+    mean_unseen_edge = float(np.mean([v["canonical_edge_cosine"] for v in unseen.values()]))
+    mean_unseen_warped_mae = float(np.mean([v["camera_warped_rgb_mae"] for v in unseen.values()]))
+    metrics = dict(mean_unseen_warped_mae=mean_unseen_warped_mae,
+                   mean_unseen_lap_var_t0=float(np.mean([v["lap_var_t0"] for v in unseen.values()])),
+                   mean_unseen_lap_var_t16=float(np.mean([v["lap_var_t16"] for v in unseen.values()])))
+    promote_metric = promotion_metric(args)
+    score = mean_seen_psnr
+    eligible = True
+    if args.promote_by_unseen:
+        score = mean_unseen_edge - 2.0 * mean_unseen_warped_mae
+        eligible = mean_seen_psnr >= args.seen_floor
+    best, updated = publish(
+        model, args.ckpt_dir, step, score, best, args.save_best_only,
+        eligible=eligible, promote_metric=promote_metric, metrics=metrics,
+        force_promote=(promote_metric == "unseen_floor_override"
+                       and mean_seen_psnr >= 33.75 and mean_unseen_edge >= 0.475),
+    )
+    return dict(step=step, loss=loss, seen_psnr_db=seen, mean_seen_psnr_db=mean_seen_psnr,
+                unseen=unseen, mean_unseen_edge_cosine=mean_unseen_edge,
+                promote_metric=promote_metric, score=score, eligible=eligible,
+                best_score=None if best == -math.inf else best,
+                best_psnr_db=None if args.promote_by_unseen else best, checkpoint_updated=updated, **metrics)
+
+
+def laplacian_variance(frame):
+    import cv2
+
+    gray = cv2.cvtColor(frame.numpy(), cv2.COLOR_RGB2GRAY)
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
 @torch.no_grad()
@@ -349,20 +501,17 @@ def evaluate(model, ema, optimizer, vae, data, cache, args, step, loss, best):
                 clip = cache[prompt].cuda().unsqueeze(0)
                 pred = decode(vae, rollout(model, canon[:30], actions, clip, empty, 4, 2.8, 1.8, args.seed))
                 unseen[name] = structure_scores(pred, canonical_rgb[:30], data.meta, ep)
+                for t in (0, 16):
+                    unseen[name][f"lap_var_t{t}"] = laplacian_variance(pred[t])
                 rows.append((name, pred))
             save_grid(vis / f"step_{step:06d}_unseen.png", rows, (0, 10, 20, 29))
-        score = float(np.mean(list(seen.values())))
-        mean_unseen_edge = float(np.mean([v["canonical_edge_cosine"] for v in unseen.values()]))
-        best, updated = publish(
-            model, args.ckpt_dir, step, score, best, args.save_best_only,
-            force_promote=(getattr(args, "allow_unseen_promote", False)
-                           and score >= 33.75 and mean_unseen_edge >= 0.475),
-        )
-        return dict(step=step, loss=loss, seen_psnr_db=seen, mean_seen_psnr_db=score,
-                    unseen=unseen, mean_unseen_edge_cosine=mean_unseen_edge,
-                    best_psnr_db=best, checkpoint_updated=updated)
+        return publish_evaluation(model, args, step, loss, best, seen, unseen)
     finally:
         vae.cpu()
+        use_rgb_vae = args.rgb_edge_weight > 0 or args.grid_purity_weight > 0
+        if use_rgb_vae:
+            vae.post_quant_conv.cuda()
+            vae.decoder.cuda()
         if live is not None:
             model.load_state_dict(live)
         torch.cuda.empty_cache()
@@ -383,7 +532,7 @@ def lr_factor(step, start, end, warmup):
 
 
 def train(args):
-    data = Sources(args.data_dir)
+    data = Sources(args.data_dir, args.traj_latents)
     if 22 not in data.meta["val_eps"] or data.latents.shape[2] < 40:
         raise ValueError("Validation requires a held-out episode 22 with at least 40 frames")
     torch.manual_seed(args.seed)
@@ -398,12 +547,15 @@ def train(args):
         raise ValueError("Resume step already reached --max-steps")
     if args.warmup_steps >= args.max_steps - start:
         raise ValueError("Warmup must leave room for cosine decay")
-    vae = load_vae(snapshot)
+    vae = load_vae(snapshot, args.decoder_ckpt)
     per_step = args.batch_size * args.grad_accum
     samples = Samples(data, cache, (args.max_steps-start) * per_step, args.seed,
-                      args.pair_ratio, start * per_step, new_shard_weight=args.new_shard_weight,
-                      shard_weights=args.shard_weights, theme_upweight=args.theme_upweight, prev_blur_prob=args.prev_blur_prob,
-                      prev_noise_step=args.prev_noise_step)
+                      args.pair_ratio, start * per_step, fullmap_ratio=args.fullmap_ratio,
+                      new_shard_weight=args.new_shard_weight,
+                      shard_weights=args.shard_weights, theme_upweight=args.theme_upweight,
+                      prev_blur_prob=args.prev_blur_prob, prev_noise_step=args.prev_noise_step,
+                      fullmap_prev_prob=args.fullmap_prev_prob, seen_prev_prob=args.seen_prev_prob,
+                      prev_drop_prob=args.prev_drop_prob)
     batches = iter(
         DataLoader(
             samples,
@@ -417,6 +569,10 @@ def train(args):
     # Allocate mutable CPU EMA buffers after the loader workers fork.
     ema = {k: v.float().clone() for k, v in model.state_dict().items()}
     model.cuda().train()
+    use_rgb_vae = args.rgb_edge_weight > 0 or args.grid_purity_weight > 0
+    if use_rgb_vae:
+        vae.post_quant_conv.cuda()
+        vae.decoder.cuda()
     if args.grad_ckpt:
         model.unet.enable_gradient_checkpointing()
     optimizer = torch.optim.AdamW(model.parameter_groups(args.lr, args.kv_lr_mult), weight_decay=1e-2, foreach=False)
@@ -427,14 +583,8 @@ def train(args):
     history = json.loads(log.read_text()) if args.resume and log.exists() else []
     history = [row for row in history if row["step"] <= start]
     best_path = args.ckpt_dir / "translator_best.pt"
-    best = -math.inf
-    if args.resume and best_path.exists() and args.resume.samefile(best_path):
-        best = extra.get("best_score", extra["score"])
-    elif args.resume and best_path.exists():
-        saved = torch.load(best_path, map_location="cpu", weights_only=True, mmap=True)
-        best_extra = saved["extra"]
-        best = best_extra.get("best_score", best_extra["score"])
-        del saved
+    target_metric = promotion_metric(args)
+    best = initial_best(best_path, args.resume, extra, target_metric)
     t_log = time.perf_counter()
     last_log_step = start
     for step in range(start+1, args.max_steps+1):
@@ -445,9 +595,18 @@ def train(args):
             print(f"step {step}  lr {args.lr * factor:.8g}  kv_lr {args.lr * args.kv_lr_mult * factor:.8g}", flush=True)
         total = torch.zeros((), device="cuda")
         optimizer.zero_grad(set_to_none=True)
-        for _ in range(args.grad_accum):
+        for accum_idx in range(args.grad_accum):
             batch = [x.cuda(non_blocking=True) for x in next(batches)]
-            loss = flow_loss(model, batch, args.player_weight) / args.grad_accum
+            # The decoded losses occur once per step, so undo their accumulation divisor.
+            if use_rgb_vae and accum_idx == 0:
+                vae_arg = vae
+                rgb_w = args.rgb_edge_weight * args.grad_accum
+                grid_w = args.grid_purity_weight * args.grad_accum
+            else:
+                vae_arg = None
+                rgb_w = grid_w = 0.0
+            loss = flow_loss(model, batch, args.player_weight, lat_edge_weight=args.lat_edge_weight,
+                             rgb_edge_weight=rgb_w, grid_purity_weight=grid_w, vae=vae_arg) / args.grad_accum
             loss.backward()
             total += loss.detach()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
@@ -472,7 +631,7 @@ def train(args):
             last_log_step = step
         if step in (args.early_val_step, args.max_steps) or (step - start) % args.val_every == 0:
             row = evaluate(model, ema, optimizer, vae, data, cache, args, step, total.item(), best)
-            best = row["best_psnr_db"]
+            best = row["best_score"] if row["best_score"] is not None else -math.inf
             history.append(row)
             with TemporaryDirectory(dir=log.parent) as tmp:
                 staged = Path(tmp) / log.name
@@ -545,6 +704,82 @@ def check_cpu():
                 assert torch.allclose(torch.from_numpy(prev), 0.65*x + 0.35*F.avg_pool2d(x, 3, 1, 1))
         assert [round(lr_factor(s, 30000, 35000, 200), 6) for s in (30001, 30200, 35000)] == [.005, 1., .1]
 
+        try:
+            Samples(data, cache, 1, 42, 0., fullmap_ratio=1.)
+        except ValueError as exc:
+            assert str(exc) == "fullmap_ratio > 0 requires open_vocab_fullmaps_*.npz"
+        else:
+            raise AssertionError("Missing fullmap archive was accepted")
+
+        fm_prompts = np.array([["map A", "world A"], ["map B", "world B"]])
+        fm_actions = np.array([[0, 1, 2], [2, 3, 4]])
+        fm_boxes = np.stack([np.tile(box + ep, (3, 1)) for ep in range(2)])
+        np.savez(root / "open_vocab_fullmaps_test.npz", z_canon=z[0], z_trans=z[1:3, 0],
+                 traj_idx=[1, 0], actions=fm_actions, player_box=fm_boxes, prompts=fm_prompts)
+        crisp = "traj_latents_crisp_w8.npy"
+        np.save(root / crisp, z + 1)
+        fm_data = Sources(root, crisp)
+        assert isinstance(fm_data.latents, np.memmap) and fm_data.latents[0, 0, 0, 0, 0, 0] == 1
+        assert fm_data.fullmap_ends.tolist() == [2]
+        for j, p in enumerate(fm_prompts.flat):
+            cache[str(p)] = torch.full_like(dummy, j + 2)
+        torch.save(cache, root / "clip_77_cache.pt")
+        fm_cache = prompt_cache(root, fm_data.prompts, None)
+        fm_samples = Samples(fm_data, fm_cache, 128, 42, 0., fullmap_ratio=1.,
+                             prev_blur_prob=1., prev_noise_step=.03)
+        flags, variants, noisy_buckets = set(), set(), set()
+        for i in range(len(fm_samples)):
+            target, canon, prev, clip, act, flag, bucket, sample_box = fm_samples[i]
+            world, frame = divmod(int(target[0, 0, 0]) - 3, 3)
+            ep = 1 - world
+            assert np.array_equal(canon, z[0, ep, frame]) and np.array_equal(sample_box, fm_boxes[ep, frame])
+            variant = int(clip[0, 0])
+            if variant:
+                assert variant in (2 + 2 * world, 3 + 2 * world)
+            variants.add(variant)
+            flags.add(flag)
+            if flag:
+                assert frame > 0 and act == fm_actions[ep, frame] and 0 <= bucket < 10
+                x = torch.from_numpy(target - 1)
+                blur = (0.65 * x + 0.35 * F.avg_pool2d(x, 3, 1, 1)).numpy()
+                if bucket:
+                    noise = (prev - blur) / (.03 * bucket)
+                    assert abs(noise.mean()) < .06 and abs(noise.std() - 1) < .06
+                else:
+                    assert np.array_equal(prev, blur)
+                noisy_buckets.add(bucket)
+            else:
+                assert act == 5 and bucket == 0 and not prev.any()
+        assert flags == {0, 1} and variants == {0, 2, 3, 4, 5} and 0 in noisy_buckets and max(noisy_buckets) > 0
+
+        for fullmap_ratio in (0., 1.):
+            augmented = Samples(fm_data, fm_cache, 32, 42, 0., fullmap_ratio=fullmap_ratio,
+                                fullmap_prev_prob=fullmap_ratio, seen_prev_prob=1. - fullmap_ratio,
+                                prev_drop_prob=1., prev_blur_prob=1., prev_noise_step=0.)
+            no_prev = Samples(fm_data, fm_cache, 32, 42, 0., fullmap_ratio=fullmap_ratio,
+                              fullmap_prev_prob=1. - fullmap_ratio, seen_prev_prob=fullmap_ratio)
+            kept_blocks = []
+            for i in range(len(augmented)):
+                assert no_prev[i][5] == 0
+                target, canon, prev, _, act, flag, _, _ = augmented[i]
+                assert all(a.shape == (4, 32, 48) and np.isfinite(a).all() for a in (target, canon, prev))
+                if fullmap_ratio:
+                    world, frame = divmod(int(target[0, 0, 0]) - 3, 3)
+                    expected_action = fm_actions[1 - world, frame]
+                else:
+                    frame = int(canon[0, 0, 0]) - 1
+                    expected_action = 1
+                assert flag == int(frame > 0) and act == (expected_action if flag else 5)
+                if flag:
+                    # The fixture has strictly positive previous frames, constant within each channel.
+                    keep = prev[0, ::4, ::4] != 0
+                    kept_blocks.append(keep)
+                    mask = keep.repeat(4, axis=0).repeat(4, axis=1)
+                    x = torch.from_numpy(target - 1)
+                    blurred = (0.50 * x + 0.50 * F.avg_pool2d(x, 3, 1, 1)).numpy()
+                    assert np.array_equal(prev, blurred * mask)
+            assert kept_blocks and 0.65 < np.mean(kept_blocks) < 0.75
+
         # Load a real reduced-width Diffusers UNet through the production constructor.
         original = UNet2DConditionModel(sample_size=8, in_channels=4, out_channels=4,
                                         down_block_types=("CrossAttnDownBlock2D",),
@@ -574,6 +809,35 @@ def check_cpu():
         loss = flow_loss(model, batch, 2.5)
         loss.backward()
         assert loss.isfinite() and model.ctrl_embedder.scale.grad is not None
+        blocks = torch.tensor([[[[0., 10.], [20., 30.]]]]).repeat_interleave(2, -2).repeat_interleave(2, -1)
+        assert intra_block_2x2_loss(blocks).item() == 0
+        blocks[0, 0, :2, :2] = torch.tensor([[0., 3.], [9., 5.]])
+        assert intra_block_2x2_loss(blocks).item() == (3 + 9 + 2 + 4) / 16
+        mock_vae = SimpleNamespace(post_quant_conv=torch.nn.Conv2d(4, 4, 1).requires_grad_(False),
+                                   decoder=torch.nn.Conv2d(4, 3, 1).requires_grad_(False))
+        decoded = []
+        def record_crop(module, inputs, output):
+            decoded.append(output)
+            if output.requires_grad:
+                output.retain_grad()
+        crop_hook = mock_vae.decoder.register_forward_hook(record_crop)
+        edge_batch = list(next(iter(DataLoader(dataset, batch_size=4))))
+        for rgb_w, grid_w in ((.08, 0.), (0., .25), (.08, .25)):
+            torch.default_generator.manual_seed(42)
+            model.zero_grad(set_to_none=True)
+            decoded.clear()
+            loss = flow_loss(model, edge_batch, 2.5, lat_edge_weight=.15, rgb_edge_weight=rgb_w,
+                             grid_purity_weight=grid_w, vae=mock_vae)
+            assert len(decoded) == (2 if rgb_w else 1)
+            pred_crop = decoded[0]
+            assert 1 <= len(pred_crop) <= 2 and pred_crop.shape[1:] == (3, 16, 24)
+            if rgb_w:
+                assert not decoded[1].requires_grad
+            assert loss.isfinite()
+            loss.backward()
+            assert pred_crop.grad.isfinite().all() and pred_crop.grad.abs().sum() > 0
+            assert all(p.grad is not None and p.grad.isfinite().all() for p in model.parameters())
+        crop_hook.remove()
         clip = dummy.expand(2, -1, -1)
         for scale in (1., 1.8):
             observed.clear()
@@ -601,6 +865,7 @@ def check_cpu():
         metrics = structure_scores(frames, frames, camera, 0)
         assert metrics["camera_warped_rgb_mae"] == 0
         assert math.isclose(metrics["canonical_edge_cosine"], 1., abs_tol=1e-6)
+        assert laplacian_variance(frames[0]) > 0 and laplacian_variance(torch.zeros_like(frames[0])) == 0
         save_grid(root / "strip.png", [("canonical", frames)], (0, 1))
         assert (root / "strip.png").stat().st_size > 0
 
@@ -615,7 +880,8 @@ def check_cpu():
             assert torch.load(checkpoint, weights_only=True)["extra"]["step"] == expected_step
         best, updated = publish(model, only, 40, 20., best, best_only=True, force_promote=True)
         assert updated and best == 21.
-        assert torch.load(checkpoint, weights_only=True)["extra"] == dict(step=40, score=20., best_score=21.)
+        assert torch.load(checkpoint, weights_only=True)["extra"] == dict(step=40, score=20., best_score=21.,
+                                                                        promote_metric="seen_psnr")
         best, _ = publish(model, root, 10, 20., -math.inf)
         publish(model, root, 20, 19., best)
         restored = OpenVocabPixelTranslator(root, load_pretrained=False)
@@ -625,8 +891,43 @@ def check_cpu():
                 assert torch.equal(value, model.state_dict()[key].half().float())
         publish(model, root, 30, 21., best)
         assert os.path.samefile(root / "translator_best.pt", root / "translator_last.pt")
-    print("CPU checks passed: two shards, trajectory split, text dropout, UNet expansion, K/V rates, "
-          "80-token context, CFG, flow backward, padded box loss and fp16 checkpoint rotation.")
+        staging = root / "staging"
+        staging.mkdir()
+        best_path = staging / "translator_best.pt"
+        last_path = staging / "translator_last.pt"
+        resume = root / "translator_best.pt"
+        metric = "unseen_composite"
+        assert initial_best(best_path, resume, {"score": 21.}, metric) == -math.inf
+        assert initial_best(resume, resume, {"score": 21.}, metric) == -math.inf
+        assert initial_best(resume, resume, {"score": 21.}, "unseen_floor_override") == 21.
+        args = SimpleNamespace(promote_by_unseen=True, allow_unseen_promote=True, seen_floor=32.5,
+                               save_best_only=False, ckpt_dir=staging)
+        unseen = {name: dict(canonical_edge_cosine=.75, camera_warped_rgb_mae=i / 32,
+                             lap_var_t0=i, lap_var_t16=2*i) for i, name in enumerate(UNSEEN)}
+        row = publish_evaluation(model, args, 31, 1., -math.inf, {"seen": 32.49}, unseen)
+        assert not row["eligible"] and not row["checkpoint_updated"] and not best_path.exists()
+        assert row["best_score"] is None and json.dumps(row, allow_nan=False)
+        last_extra = torch.load(last_path, weights_only=True)["extra"]
+        for key in ("score", "best_score", "promote_metric", "mean_unseen_warped_mae",
+                    "mean_unseen_lap_var_t0", "mean_unseen_lap_var_t16"):
+            assert last_extra[key] == row[key]
+        assert row["promote_metric"] == metric and row["mean_unseen_warped_mae"] == .125
+        assert row["mean_unseen_lap_var_t0"] == 4. and row["mean_unseen_lap_var_t16"] == 8.
+        row = publish_evaluation(model, args, 32, 1., -math.inf, {"seen": 32.5}, unseen)
+        best = row["best_score"]
+        assert best == .5 and row["checkpoint_updated"] and initial_best(best_path, resume, {}, metric) == best
+        assert initial_best(best_path, resume, {}, "seen_psnr") == -math.inf
+        for scores in unseen.values():
+            scores["canonical_edge_cosine"] = 1.
+        for best_only in (True, False):
+            args.save_best_only = best_only
+            row = publish_evaluation(model, args, 33, 1., best, {"seen": 32.49}, unseen)
+            assert row["score"] > best and row["best_score"] == best and not row["checkpoint_updated"]
+            assert torch.load(best_path, weights_only=True)["extra"]["step"] == 32
+            assert torch.load(last_path, weights_only=True)["extra"]["step"] == (32 if best_only else 33)
+    print("CPU checks passed, including fullmap sampling and augmentation, latent and RGB edge gradients, "
+          "2x2 grid purity gradients, "
+          "and metric-aware checkpoint rotation.")
 
 
 def main():
@@ -635,20 +936,31 @@ def main():
                           ("batch-size", 8), ("grad-accum", 4), ("seed", 42), ("warmup-steps", -1)):
         parser.add_argument("--" + name, type=int, default=default)
     for name, default in (("lr", 1e-4), ("kv-lr-mult", 0.1), ("pair-ratio", 0.35), ("player-weight", 2.5),
-                          ("new-shard-weight", 1.), ("prev-blur-prob", 0.), ("prev-noise-step", .030)):
+                          ("new-shard-weight", 1.), ("prev-blur-prob", 0.), ("prev-noise-step", .030),
+                          ("fullmap-prev-prob", 0.7), ("seen-prev-prob", 0.7), ("prev-drop-prob", 0.0),
+                          ("fullmap-ratio", 0.0), ("lat-edge-weight", 0.0), ("rgb-edge-weight", 0.0),
+                          ("grid-purity-weight", 0.0), ("seen-floor", 32.5)):
         parser.add_argument("--" + name, type=float, default=default)
     for name, default in (("data-dir", "data/strategy_c_dataset"), ("out-dir", "outputs/strategy_c"),
-                          ("ckpt-dir", "checkpoints/pixel_translator_v3")):
+                          ("ckpt-dir", "checkpoints/pixel_translator_v3"),
+                          ("decoder-ckpt", "checkpoints/vae_decoder_pixelart/decoder_strategy_c_fp16.pt")):
         parser.add_argument("--" + name, type=Path, default=ROOT / default)
+    parser.add_argument("--traj-latents", type=str, default="traj_latents.npy")
     parser.add_argument("--shard-weights", default="", help="Per-example weights in sorted shard order, comma-separated")
     parser.add_argument("--theme-upweight", default="", help="Comma-separated theme:weight entries")
     parser.add_argument("--allow-unseen-promote", action="store_true")
+    parser.add_argument("--promote-by-unseen", action="store_true")
     parser.add_argument("--save-best-only", action="store_true")
     parser.add_argument("--grad-ckpt", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--resume", type=Path, nargs="?", const=Path("translator_last.pt"),
                         help="EMA checkpoint path (defaults to translator_last.pt in --ckpt-dir)")
     parser.add_argument("--check-cpu", action="store_true")
     args = parser.parse_args()
+    for name in ("fullmap_prev_prob", "seen_prev_prob", "prev_drop_prob"):
+        if not 0.0 <= getattr(args, name) <= 1.0:
+            parser.error(f"--{name.replace('_', '-')} must be in [0, 1]")
+    if not math.isfinite(args.grid_purity_weight) or args.grid_purity_weight < 0:
+        parser.error("--grid-purity-weight must be finite and >= 0")
     if args.check_cpu:
         check_cpu()
         return
@@ -659,6 +971,8 @@ def main():
             or not 0 <= args.prev_blur_prob <= 1 or not math.isfinite(args.prev_noise_step)
             or args.prev_noise_step < 0 or not math.isfinite(args.new_shard_weight) or args.new_shard_weight <= 0
             or args.seed < 0 or not 0 <= args.pair_ratio <= 1
+            or args.fullmap_ratio < 0 or not 0 <= args.pair_ratio + args.fullmap_ratio <= 1
+            or not all(math.isfinite(w) and w >= 0 for w in (args.lat_edge_weight, args.rgb_edge_weight))
             or min(args.lr, args.kv_lr_mult, args.player_weight) <= 0):
         parser.error("Invalid training counts, rates, seed or sampling weights")
     train(args)

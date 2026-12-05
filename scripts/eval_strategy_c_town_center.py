@@ -7,16 +7,11 @@ import sys
 import time
 
 import numpy as np
-import torch
-from diffusers import AutoencoderKL
 from PIL import Image, ImageDraw, ImageFont
-from transformers import CLIPTextModel, CLIPTokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.train_strategy_c_translator import UNSEEN
 from src.paths import pretrained_snapshot, strategy_c_translator_path
-from src.pixel_translator import OpenVocabPixelTranslator
 from src.tuxemon_sim import PaperTownSimulator, ACTION_RIGHT, ACTION_UP, ACTION_LEFT, ACTION_DOWN
 
 DATA = ROOT / 'data/strategy_c_dataset'
@@ -42,23 +37,30 @@ def trajectory(sim):
     return states, cameras, moves
 
 
-def encode_prompts(snapshot, prompts):
+def encode_prompts(snapshot, prompts, device='cuda'):
+    import torch
+    from transformers import CLIPTextModel, CLIPTokenizer
+
+    dtype = torch.float16 if torch.device(device).type == 'cuda' else torch.float32
     tok = CLIPTokenizer.from_pretrained(snapshot, subfolder='tokenizer')
     encoder = CLIPTextModel.from_pretrained(snapshot, subfolder='text_encoder',
-                torch_dtype=torch.float16).eval().requires_grad_(False).cuda()
+                torch_dtype=dtype).eval().requires_grad_(False).to(device)
     tokens = tok(list(prompts.values()), padding='max_length', max_length=77,
                  truncation=True, return_tensors='pt')
-    hidden = encoder(tokens.input_ids.cuda()).last_hidden_state
-    assert hidden.shape == (len(prompts), 77, 1024) and hidden.dtype == torch.float16
+    hidden = encoder(tokens.input_ids.to(device)).last_hidden_state
+    assert hidden.shape == (len(prompts), 77, 1024) and hidden.dtype == dtype
     return dict(zip(prompts, hidden.split(1)))
 
 
 def rollout(model, vae, canon, moves, clip, empty, switch_cfg, walk_cfg, walk_steps):
+    import torch
+
     prev = torch.zeros_like(canon[:1])
-    gen = torch.Generator(device='cuda').manual_seed(SEED)
+    gen = torch.Generator(device=canon.device).manual_seed(SEED)
     frames = []
-    torch.cuda.synchronize()
-    torch.cuda.reset_peak_memory_stats()
+    if canon.is_cuda:
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
     start = time.perf_counter()
     for t, current in enumerate(canon.split(1)):
         prev = model.sample_step(current, prev, clip, empty, moves[t-1] if t else 5,
@@ -68,16 +70,20 @@ def rollout(model, vae, canon, moves, clip, empty, switch_cfg, walk_cfg, walk_st
             raise FloatingPointError('Nonfinite decoder output')
         frames.append(((rgb.clamp(-1, 1) + 1)*127.5).round().byte()[0].permute(1, 2, 0).cpu().numpy())
         if t == 0:
-            torch.cuda.synchronize()
+            if canon.is_cuda:
+                torch.cuda.synchronize()
             switch_ms = 1000*(time.perf_counter()-start)
-            switch_peak = torch.cuda.max_memory_allocated()/1e9
-            torch.cuda.reset_peak_memory_stats()
+            if canon.is_cuda:
+                switch_peak = torch.cuda.max_memory_allocated()/1e9
+                torch.cuda.reset_peak_memory_stats()
             walk_start = time.perf_counter()
-    torch.cuda.synchronize()
-    fps = (len(canon)-1)/(time.perf_counter()-walk_start)
-    walk_peak = torch.cuda.max_memory_allocated()/1e9
-    return np.stack(frames), dict(switch_ms=switch_ms, walk_fps=fps, walk_peak_vram_gb=walk_peak,
-                                  peak_vram_gb=max(switch_peak, walk_peak))
+    if canon.is_cuda:
+        torch.cuda.synchronize()
+    metrics = dict(switch_ms=switch_ms, walk_fps=(len(canon)-1)/(time.perf_counter()-walk_start))
+    if canon.is_cuda:
+        walk_peak = torch.cuda.max_memory_allocated()/1e9
+        metrics.update(walk_peak_vram_gb=walk_peak, peak_vram_gb=max(switch_peak, walk_peak))
+    return np.stack(frames), metrics
 
 
 def psnr(mse):
@@ -132,8 +138,19 @@ def player_crops(frames, sim, states, cameras):
     return crops
 
 
-@torch.inference_mode()
 def main():
+    import torch
+
+    with torch.inference_mode():
+        _evaluate()
+
+
+def _evaluate():
+    import torch
+    from diffusers import AutoencoderKL
+    from scripts.train_strategy_c_translator import UNSEEN
+    from src.pixel_translator import OpenVocabPixelTranslator
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ckpt', type=Path, default=strategy_c_translator_path())
     parser.add_argument('--out-dir', type=Path, default=OUT)

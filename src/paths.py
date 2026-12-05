@@ -22,6 +22,15 @@ def strategy_c_translator_path() -> Path:
     return current if current.is_file() else directory / "pixel_translator_v3/translator_best.pt"
 
 
+def strategy_c_decoder_path() -> Path:
+    directory = PROJECT_ROOT / "checkpoints/vae_decoder_pixelart"
+    for filename in ("decoder_strategy_c_w8_fp16.pt", "decoder_strategy_c_fp16.pt"):
+        candidate = directory / filename
+        if candidate.is_file():
+            return candidate
+    return directory / "decoder_fp16.pt"
+
+
 def pretrained_snapshot(model: str, *, download: bool = False) -> str:
     """Resolve an override or a pinned Hub snapshot, using the configured HF cache."""
     repo_id, revision = PRETRAINED_MODELS[model]
