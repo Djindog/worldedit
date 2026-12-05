@@ -361,6 +361,7 @@
       document.getElementById('galViewer').style.display = 'none';
       document.getElementById('gvMedia').innerHTML = '';
       viewerOpen = false;
+      fetch('/api/gallery/look_close', {method: 'POST'}).catch(() => {});
     }
 
     function applyStepPayload(d) {

@@ -31,6 +31,7 @@ from pydantic import BaseModel
 
 from src.world_engine import GalleryBlocked, WorldEditEngine
 from src.gallery_world import ART_DIR
+from ui.record_popup import PopupRecorder
 
 from src.paths import project_path
 
@@ -41,6 +42,7 @@ engine_lock = asyncio.Lock()
 # Recording state
 recording_active = False
 recorded_frames: List[np.ndarray] = []
+popup_rec = PopupRecorder()      # F-key viewer drawn into recordings
 
 
 def encode_frame_b64(rgb: np.ndarray, quality: int = 96) -> str:
@@ -296,7 +298,22 @@ async def api_gallery_look():
             rgb = cv2.resize(rgb, (rgb.shape[1] * 2, rgb.shape[0] * 2), interpolation=cv2.INTER_NEAREST)
         # works: the original file itself (image or video); journey / placeholders: the stored frame
         art["image"] = None if art.get("media") else encode_frame_b64(rgb, 95)
+        if recording_active:
+            recorded_frames.extend(popup_rec.close())             # viewer re-opened without a close
+            media = art.get("media")
+            media_path = os.path.join(ART_DIR, media[len("/gallery_art/"):]) if media else None
+            popup_rec.open(art, rgb, media_path, recorded_frames[-1] if recorded_frames else None)
         return JSONResponse(art)
+
+
+@app.post("/api/gallery/look_close")
+async def api_gallery_look_close():
+    """Viewer closed: while recording, append the frames that show the viewer for as long as it was open."""
+    async with engine_lock:
+        frames = popup_rec.close()
+        if recording_active:
+            recorded_frames.extend(frames)
+        return JSONResponse({"frames": len(frames)})
 
 
 @app.get("/api/gallery/state")
@@ -338,6 +355,7 @@ async def api_record_start():
     async with engine_lock:
         recording_active = True
         recorded_frames = []
+        popup_rec.state = None
         if engine.current_display_rgb is not None:
             recorded_frames.append(engine.current_display_rgb.copy())
     return JSONResponse({"recording": True})
@@ -348,6 +366,7 @@ async def api_record_stop():
     global recording_active, recorded_frames
     async with engine_lock:
         recording_active = False
+        recorded_frames.extend(popup_rec.close())
         if not recorded_frames:
             return JSONResponse({"recording": False, "path": None, "frames": 0})
         out_dir = project_path('outputs/recordings')
