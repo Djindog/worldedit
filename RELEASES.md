@@ -15,13 +15,15 @@ From a fresh checkout of the v0.2.3 tag, download the five team checkpoint archi
 
 ```bash
 set -e
-gh release download v0.2.3 -R Djindog/worldedit -D release-downloads/v0.2.3
+gh release download v0.2.3 -R Djindog/worldedit -p '*.tar' -p '*SHA256SUMS' -D release-downloads/v0.2.3
 python scripts/checkpoints.py install --assets release-downloads/v0.2.3
 (cd release-downloads/v0.2.3 && sha256sum -c GALLERY_SHA256SUMS)
 tar -xf release-downloads/v0.2.3/worldedit-gallery-world-model.tar
 ```
 
 The installer verifies the four town archives against `SHA256SUMS`. The gallery archive installs `checkpoints/gallery_world_model/world_model_gallery.pt` for the M doorway. Existing v0.2.1 town weights and v0.2.2 gallery weights are compatible. Install the external model snapshots using the [setup instructions](REPRODUCIBILITY.md).
+
+For the optional 128-episode gallery training dataset, use the [dataset download and reproduction instructions](docs/GALLERY.md#reproduction).
 
 ## Build the town bundles from the trained workspace
 

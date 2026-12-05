@@ -10,12 +10,14 @@ This document preserves runtime state, technical decisions, verified baselines, 
 
 ### Gallery World integration
 
+The optional gallery training dataset is distributed with v0.2.3. See the [gallery reproduction guide](GALLERY.md#reproduction) for the archive, checksum, 128-episode collection command and 6,000-step training recipe.
+
+Studio overlays the E and F actions at the center of the live canvas when the museum door or a frame is actionable. Activating the prompt hides it immediately. The artwork viewer fits the original image or video to the browser window and places the caption beside tall works on wide screens. [Entrance prompt](../outputs/museum_ui/enter.png) · [Artwork viewer](../outputs/museum_ui/artwork.png).
+
 The M doorway connects the town to the separate gallery-world v0.2.2 checkpoint. Use E at the door, F at a frame, and walk down from the rug to return. The nine work plaques and four journey frames use English text. Room-boundary assist defaults off. The optional gallery-only demo guard uses authored geometry. See the [museum guide](GALLERY.md) for setup and measured limits.
 
 
 ### Active Runtime Stack & Artifacts (`0fcaaa0`)
-Studio overlays the E and F actions at the center of the live canvas when the museum door or a frame is actionable. Activating the prompt hides it immediately. The artwork viewer fits the original image or video to the browser window and places the caption beside tall works on wide screens. [Entrance prompt](../outputs/museum_ui/enter.png) · [Artwork viewer](../outputs/museum_ui/artwork.png).
-
 | Component | Active Artifact / Entrypoint | Exact Size / Hash / Notes |
 |---|---|---|
 | **Stage 1 World Model** (`ncc_no_odom`) | `checkpoints/world_model/world_model_papertown_ncc_mem.pt` | `1,732,153,450` B · SHA-256 `8493a005b54ce4a10153ac99eb5eadeb38b33dea3009843f9106fdbe0b080b5b` (M26 EMA step 500, built on M25 Run 4 EMA step 1250 `ad671072...`) |

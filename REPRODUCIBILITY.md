@@ -298,3 +298,15 @@ python -u scripts/verify_ablation3_3way.py          # Ablation 3: Hard RePaint v
 - **허용 사전학습 생성 모델:** `Manojb/stable-diffusion-2-base`, `stabilityai/stable-diffusion-xl-base-1.0` (외부 LoRA·ControlNet·IP-Adapter·LCM/Turbo·외부 업스케일러 미사용).
 - **허용 비생성 모델:** `facebook/sam-vit-base`, `CIDAS/clipseg-rd64-refined`, `torchvision.models.vgg16` (유휴 시 CPU 대기).
 - **오프라인 학습 에셋:** Tuxemon (`commit 4e63c45b436d372daae9f802bb5efa44232fe151`), `data/tuxemon_assets/ATTRIBUTIONS.md` 및 `data/tuxemon_assets/LICENSE` 원문 보존.
+
+
+## 갤러리 데이터와 학습 재현
+
+전시 작품 9점은 [작품 폴더](data/gallery_art/works)에 있습니다. 학습용 128에피소드 데이터는 [v0.2.3 릴리스](https://github.com/Djindog/worldedit/releases/tag/v0.2.3)의 `worldedit-gallery-dataset-128.tar.gz`와 SHA-256 파일로 제공합니다. [갤러리 재현 가이드](docs/GALLERY.md#reproduction)에 다운로드, 해시 검증, 압축 해제와 재학습·평가 명령을 정리했습니다.
+
+직접 수집할 때는 v0.2.3 소스에서 다음을 실행합니다. `EPS=128`을 생략하면 96에피소드만 생성합니다.
+
+```bash
+export CUDNN_CONV_WSCAP_DBG=256 HF_HUB_OFFLINE=1
+EPS=128 STEPS=300 SEED=2026 FIXED_ART=exhibits GALLERY_PAD=1 python -u scripts/collect_gallery_data.py
+```

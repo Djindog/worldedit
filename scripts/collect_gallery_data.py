@@ -1,13 +1,11 @@
-"""Gallery world-model data: random walks in the cozy gallery room (src/gallery_sim.py), SD2-VAE latents.
+"""Collect SD2 VAE latents for gallery entrance walks, random starts and coverage tours.
 
-Every episode starts at the entrance (bottom rug, facing up) so t=0 is the reset view, and hangs 10 random pictures
-in the frames. Picture pool (training only): random viewport crops of the 10 official Tuxemon towns (journey-like
-snapshots), the public-domain painting tiles of core_set pieces, random colour fields. Each picture is also encoded
-on its own (as the 80x48 px interior the engine will pin) -> art_latents, so training can put exactly what the engine
-pins into the memory input.
+The release recipe uses the same 13 frame interiors in every episode: nine exhibition works
+and four Tuxemon paintings. Each interior also has its own latent for training memory pins.
+The collector writes latents.npy (E,T,4,32,48), art_latents.npy (E,13,4,6,10), meta.npz,
+info.json, frame images and previews under data/gallery_dataset/.
 
-Output: data/gallery_dataset/{latents.npy (E,T,4,32,48) fp16, meta.npz, art_latents.npy (E,10,4,6,10), info.json}
-python -u scripts/collect_gallery_data.py
+EPS=128 STEPS=300 SEED=2026 FIXED_ART=exhibits GALLERY_PAD=1 python -u scripts/collect_gallery_data.py
 """
 from __future__ import annotations
 
