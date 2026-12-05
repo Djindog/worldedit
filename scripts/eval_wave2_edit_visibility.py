@@ -43,25 +43,18 @@ def rollout(engine, theme, prompt, enabled):
         kwargs.update(z_pinned=None, m_pinned=None)
         return translate(*args, **kwargs)
 
-    localize = engine.editor.localize_object
-    mask_png = io.BytesIO()
-
-    def capture_mask(*args, **kwargs):
-        mask_px, box, method = localize(*args, **kwargs)
-        Image.fromarray(mask_px).save(mask_png, format="PNG")
-        return mask_px, box, method
-
     guidance = nullcontext() if enabled else patch.object(engine, "_translate", ablate)
     with guidance:
         if not cross:
             engine.set_world_architecture(PROMPTS.get(theme, theme))
-        with patch.object(engine.editor, "localize_object", capture_mask):
-            edited = engine.edit_object(prompt, seed=42, override_box_px=SHOP)
+        edited = engine.edit_region(prompt, SHOP, seed=42)
+        mask_png = io.BytesIO()
+        Image.fromarray(edited["footprint_px"]).save(mask_png, format="PNG")
         initial = (engine.set_world_architecture(PROMPTS["winter_alpine"])["frame"]
                    if cross else edited["frame"])
         canon = engine._decode_canonical(engine.hist[0])
-        # Record the committed latent footprint as well as the pixel-space SAM mask.
-        mask = engine.memory.query_pinned(mask_player=False)[1][0, 0].bool().cpu().numpy()
+        # Record the committed latent footprint as well as the pixel-space edit footprint.
+        mask = engine.memory.query_display_pinned(engine.active_arch, mask_player=False)[1][0, 0].bool().cpu().numpy()
         box = tuple(map(int, edited["box_px"]))
         origin = (engine.memory.cam_x, engine.memory.cam_y)
         path, off, frames = [], [], {"edit": initial}
@@ -71,7 +64,7 @@ def rollout(engine, theme, prompt, enabled):
             result = engine.step(action)
             elapsed += perf_counter() - start  # step synchronizes the display decode.
             path.append(result["cam_pos"])
-            if engine.memory.query_pinned(mask_player=False)[1].max().item() == 0:
+            if engine.memory.query_display_pinned(engine.active_arch, mask_player=False)[1].max().item() == 0:
                 off.append(step)
                 if step <= 28:
                     frames["offscreen"] = result["frame"]
@@ -87,7 +80,7 @@ def rollout(engine, theme, prompt, enabled):
                        editor_rgb_edit_psnr=psnr(edited["canon_frame"], initial, box),
                        canonical_edit_psnr=psnr(canon, initial, box),
                        canonical_revisit_psnr=psnr(final, result["frame"], box))
-        assert "sam" in edited["loc_method"] and mask.any()
+        assert edited["footprint_px"].any() and mask.any()
         assert path[-1] == origin and all(i in off for i in range(20, 29)), (origin, path, off)
         return metrics, frames
 

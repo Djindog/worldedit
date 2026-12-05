@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 from statistics import mean
 from time import perf_counter
-from unittest.mock import patch
 
 os.environ["CUDNN_CONV_WSCAP_DBG"] = "256"
 
@@ -40,29 +39,11 @@ CONFIGS = {
 
 
 def timed_edit(engine, prompt, steps, candidates):
-    run = engine.editor.edit_object
-    masks = []
-
-    def capture(**kwargs):
-        result = run(**kwargs)
-        masks.append(result["mask_px"])
-        return result
-
-    with patch.object(engine.editor, "edit_object", capture):
-        torch.cuda.synchronize()
-        start = perf_counter()
-        edited = engine.edit_object(prompt, seed=SEED, override_box_px=SHOP,
-                                    num_steps=steps, num_candidates=candidates)
-        torch.cuda.synchronize()
-        seconds = perf_counter() - start
-
-    mask, = masks
-    mask = np.asarray(mask)
-    if mask.max() <= 1:
-        mask = mask.astype(np.uint8) * 255
-    foreground = mask > 127
-    assert "sam" in edited["loc_method"] and foreground.any(), edited["loc_method"]
-    return edited, foreground, seconds
+    torch.cuda.synchronize()
+    start = perf_counter()
+    edited = engine.edit_region(prompt, SHOP, seed=SEED, num_steps=steps, num_candidates=candidates)
+    torch.cuda.synchronize()
+    return edited, edited["footprint_px"], perf_counter() - start
 
 
 def ortho_hv_ratio(crop):
@@ -164,10 +145,10 @@ def main():
         engine.reset(seed=SEED)
         switch(engine, "chinese_imperial")
         torch.cuda.synchronize()
-        warm = engine.edit_object(PUMPKIN, seed=SEED, override_box_px=SHOP,
+        warm = engine.edit_region(PUMPKIN, SHOP, seed=SEED,
                                   num_steps=steps, num_candidates=candidates)
         torch.cuda.synchronize()
-        assert engine.editor._lora_attached and "sam" in warm["loc_method"]
+        assert engine.editor._lora_attached and warm["footprint_px"].any()
         score_crop(clip, processor, engine.editor, warm, PUMPKIN)
     print("Warmup complete for both candidate counts and both crop evaluators.", flush=True)
 
@@ -187,7 +168,7 @@ def main():
             row = dict(arch=arch, active_arch=edited["active_arch"], edit=prompt,
                        target_desc=edited["target_desc"], config=name, num_steps=steps,
                        num_candidates=candidates, box_px=box, localization=edited["loc_method"],
-                       sam_foreground_pixels=int(mask.sum()), total_sec=seconds, **scores,
+                       footprint_pixels=int(mask.sum()), total_sec=seconds, **scores,
                        revisit_psnr=psnr(initial, revisit, box),
                        border_harmony_mae=border_mae(before, initial, box, mask),
                        offscreen_20_to_28=path["offscreen_20_to_28"],
@@ -203,7 +184,7 @@ def main():
     report = dict(track="w5_track3_edit_speed", seed=SEED, shop=SHOP, actions=ACTIONS,
                   stage1_mode=engine.stage1_mode, world_num_steps=engine.num_steps,
                   compile_fast_path=True, gpu=torch.cuda.get_device_name(engine.device),
-                  timing="CUDA-synchronized wall time around engine.edit_object only. Both batch sizes prewarmed.",
+                  timing="CUDA-synchronized wall time around engine.edit_region only. Both batch sizes prewarmed.",
                   speedup_pct_vs_A="Percent reduction in mean wall time relative to A.",
                   crop="Initial displayed edited frame cropped to the edit result box_px, right/bottom exclusive.",
                   openclip_model=CLIP_ID, openclip_revision=CLIP_REV,

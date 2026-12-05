@@ -327,7 +327,7 @@ def edits(film, engine):
                 assert not edited["is_small_prop"] and engine._z_trans_prev is not None
             records[case_id] = dict(architecture=arch, prompt=prompt, input_box_px=box, box_px=edited["box_px"],
                                     mode=mode, time_sec=elapsed, invert_steps=32, inv_loss=edited["inv_loss"],
-                                    candidates=2 if mode == "swap" else 1, localization=edited["loc_method"])
+                                    candidates=edited["num_candidates"], localization=edited["loc_method"])
             badges = [f"Mode  {mode}", f"Edit  {elapsed:.2f} s · wait cut"]
             s.hold(scene(section, title, f"{world}\nEdit pinned to world memory.", badges, edited["frame"]), 1.35)
             def detail(frame):

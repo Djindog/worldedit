@@ -40,7 +40,7 @@ def main() -> None:
     engine.reset(seed=42, use_memory=True)
     for a in [1] * 6 + [4] * 6:
         engine.step(a)
-    ed = engine.edit_object("Turn the house on the right into a medieval stone fortress", seed=42)
+    ed = engine.edit_region("Turn the house on the right into a medieval stone fortress", box_px=(226, 114, 378, 244), seed=42)
     print(f"Phase 2 fortress edit done in {ed['total_sec']}s", flush=True)
     canon_t0 = engine.current_canon_rgb.copy()
     canon_t0_hd = cv2.resize(canon_t0, (768, 512), interpolation=cv2.INTER_NEAREST)

@@ -27,29 +27,15 @@ def switch(engine, arch):
 
 
 def edit(engine, prompt):
-    # Capture the editor's SAM result without a second localization or SDXL pass.
-    run = engine.editor.edit_object
-    masks = []
-
-    def capture(**kwargs):
-        result = run(**kwargs)
-        mask = np.asarray(result["mask_px"])
-        if mask.max() <= 1:
-            mask = mask.astype(np.uint8) * 255
-        masks.append(mask > 127)
-        return result
-
-    with patch.object(engine.editor, "edit_object", capture):
-        edited = engine.edit_object(prompt, seed=SEED, override_box_px=SHOP)
-    assert "sam" in edited["loc_method"] and masks[0].any()
-    return edited, masks[0]
+    edited = engine.edit_region(prompt, SHOP, seed=SEED)
+    return edited, edited["footprint_px"]
 
 
 def border_mae(before, after, box, foreground):
     x0, y0, x1, y1 = box
     region = np.s_[y0:y1, x0:x1]
     wall = ~foreground[region]
-    assert wall.any(), "No background pixels inside SAM box"
+    assert wall.any(), "No background pixels inside the selection"
     delta = after[region].astype(np.float32) - before[region]
     return float(np.abs(delta[wall]).mean())
 

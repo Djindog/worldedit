@@ -1,12 +1,29 @@
-# Checkpoint release packaging
+# WorldEdit v0.2.3 checkpoints
 
-Checkpoint weights are distributed as GitHub Release assets. Git contains source,
-the small Tuxemon input assets, checkpoint metadata, and dependency pins. Generated
-datasets and experiment outputs stay local. No Git LFS setup is needed.
+The default Strategy C UI loads four team checkpoint bundles. Each archive is smaller than 2 GiB. The build writes them to `dist/releases/m26/`. The filename includes the first 16 characters of the archive's SHA-256.
 
-## Build the assets
+| Group | Files installed under `checkpoints/` |
+| --- | --- |
+| Stage 1 | `world_model/world_model_papertown_ncc_mem.pt` |
+| Stage 2 v3.5 | `pixel_translator_v3_1/translator_best.pt` |
+| Native 128×192 decoder | `vae_decoder_pixelart/decoder_strategy_c_native128_fp16.pt` |
+| SDXL edit adapter | `sdxl_ortho_lora/adapter_model.safetensors`, `sdxl_ortho_lora/adapter_config.json` |
 
-From the project directory, using Python 3.10 or newer:
+## Install the town and museum
+
+From a fresh checkout of the v0.2.3 tag, download the five team checkpoint archives and their two manifests from the [v0.2.3 release](https://github.com/Djindog/worldedit/releases/tag/v0.2.3).
+
+```bash
+set -e
+gh release download v0.2.3 -R Djindog/worldedit -D release-downloads/v0.2.3
+python scripts/checkpoints.py install --assets release-downloads/v0.2.3
+(cd release-downloads/v0.2.3 && sha256sum -c GALLERY_SHA256SUMS)
+tar -xf release-downloads/v0.2.3/worldedit-gallery-world-model.tar
+```
+
+The installer verifies the four town archives against `SHA256SUMS`. The gallery archive installs `checkpoints/gallery_world_model/world_model_gallery.pt` for the M doorway. Existing v0.2.1 town weights and v0.2.2 gallery weights are compatible. Install the external model snapshots using the [setup instructions](REPRODUCIBILITY.md).
+
+## Build the town bundles from the trained workspace
 
 ```bash
 python scripts/checkpoints.py check
@@ -14,50 +31,17 @@ python scripts/checkpoints.py build
 python scripts/checkpoints.py verify
 ```
 
-The build writes the following assets into the ignored `dist/releases/` directory:
+For distribution, use the four tar files listed in the generated `dist/releases/m26/SHA256SUMS` and that exact manifest. The manifest is published locally after all archives are complete. Older release archives can coexist in `dist/releases/`.
 
-| Asset | Contents |
-| --- | --- |
-| `worldedit-world-model.tar` | World-model weights and training log |
-| `worldedit-vae-decoder-pixelart.tar` | Current decoder, Paper Town backup, recorded metrics |
-| `worldedit-odometry.tar` | Odometry weights and recorded metrics |
-| `worldedit-sdxl-ortho-lora.tar` | Current adapter, step-300 adapter, configuration, model cards |
-| `worldedit-pixelart-lora.tar` | Earlier SD2 adapter and metadata; optional for current inference |
-| `SHA256SUMS` | SHA-256 checksums of all bundled archives |
+## Install on another machine
 
-Archives preserve `checkpoints/<directory>/...` paths. Packaging includes every
-file in each checkpoint directory and does not modify the weights. Uncompressed
-tar avoids a long compression step. Every archive must be smaller than GitHub's
-[2 GiB per-asset limit](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
-Rerun the build after changing weights or checkpoint metadata.
-
-## Publish when ready
-
-Create the `worldedit` repository and push the source separately. Create a release
-for the chosen source tag, then attach the five tar files and `SHA256SUMS` from
-`dist/releases/`. The automatically generated source ZIP does not contain weights.
-No publishing command runs as part of the packaging scripts.
-
-## Download and install
-
-Download all files listed in `SHA256SUMS` from the same release into a local
-`release-downloads/` directory. Keep the asset names unchanged. Then run:
+Place the manifest and its four tar files together in `release-downloads/`. From the matching source checkout, run
 
 ```bash
 python scripts/checkpoints.py install --assets release-downloads
 python scripts/checkpoints.py check
 ```
 
-The installer verifies all checksums and archive paths before installing files.
-It rejects conflicting existing files; `--overwrite` explicitly allows replacing
-them. `verify --assets release-downloads` checks the downloads without installing.
-Use assets from a trusted release; checksums detect corruption and do not establish
-publisher identity.
+The installer verifies each archive checksum, its exact set of member files, and existing destination conflicts. Use `--root PATH` to install into a different project directory. To intentionally replace conflicting files, use `--overwrite`. Use `verify --assets release-downloads` for an archive-only check.
 
-The four inference bundles are required. The earlier SD2 LoRA is optional: to omit
-it, omit both its archive and its line in the local `SHA256SUMS`. Training data in
-`data/papertown_dataset/` and `data/sdxl_ortho_lora_dataset/` is generated by the
-existing collection scripts and is not part of these checkpoint releases.
-
-Pretrained SD2/SDXL weights are downloaded separately with
-`python scripts/download_pretrained.py`. They are not rebundled in these assets.
+Install the project dependencies and prepare the external model caches separately. The UI uses SD2 and SDXL, and the editing modes use additional pretrained vision models. See the [setup instructions](REPRODUCIBILITY.md).

@@ -33,7 +33,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from src.world_engine import WorldEditEngine
-from src.gallery_world import ART_DIR, BLOCKED_MSG
+from src.gallery_world import ART_DIR, BLOCKED_MSG, is_mart_door
 from ui.record_popup import PopupRecorder
 from src.region_edit import capture_region_view, prepare_region_edit, finish_region_edit, region_prompt
 
@@ -133,9 +133,18 @@ def _inside_gallery():
     return gallery is not None and gallery.inside
 
 
-def _gallery_fields():
+def _can_enter_gallery(canon):
+    if engine.gallery.inside or not engine.gallery.available():
+        return False
+    if canon is None:
+        return None
+    return is_mart_door(canon, engine.memory.player_vx, engine.memory.player_vy, loose=True)
+
+
+def _gallery_fields(canon):
     g = engine.gallery
     return {"inside_gallery": g.inside, "can_look": g.inside and g.looking_at() is not None,
+            "can_enter_gallery": _can_enter_gallery(canon),
             "at_exit": g.inside and g.at_exit(), "gallery_clamp": g.clamp}
 
 
@@ -156,14 +165,15 @@ def _state_payload(show_canon: bool = False):
         "recording": recording_active,
         "pending_job": pending_region_job,
     }
-    payload.update(_gallery_fields())
+    canon = None if _inside_gallery() else engine._decode_canonical(engine.hist[0])
+    payload.update(_gallery_fields(canon))
     if _inside_gallery():
         mem = engine.gallery.memory
         payload.update(cam_pos=[mem.cam_x, mem.cam_y], active_arch="Museum", active_style=None,
                        stage1_mode="gallery_ncc_no_odom")
     if show_canon:
         payload["canon_frame"] = (payload["frame"] if _inside_gallery()
-                                  else encode_frame_b64(engine._decode_canonical(engine.hist[0])))
+                                  else encode_frame_b64(canon))
     return payload
 
 
@@ -192,9 +202,11 @@ def _reset_and_encode(req: ResetReq):
         "active_arch": res.get("active_arch", "original"),
         "active_style": res["active_style"],
         "worldmem_attn": res.get("worldmem_attn", False),
+        "seed": engine.world_seed,
+        "recording": recording_active,
         "use_memory": req.use_memory,
         "edits": [],
-        **_gallery_fields(),
+        **_gallery_fields(res["canon_frame"]),
         "strategy_c": engine.use_strategy_c,
         "stage1_mode": engine.stage1_mode,
         "memory_mode": engine.memory_mode,
@@ -222,7 +234,7 @@ def _movement_payload(res, show_canon):
         "cam_pos": list(res["cam_pos"]),
         "moved": res["moved"],
         "stage1_mode": res.get("stage1_mode", engine.stage1_mode),
-        **_gallery_fields(),
+        **_gallery_fields(res["canon_frame"]),
         "gallery_event": res.get("gallery_event"),
         "active_arch": res.get("active_arch", "original"),
         "active_style": res["active_style"],
@@ -261,6 +273,17 @@ async def gallery_enter():
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=409)
         return JSONResponse(_movement_payload(res, True))
+
+
+@app.get("/api/gallery/entry-hint")
+async def gallery_entry_hint():
+    # Styled walks can omit the canonical frame. Studio asks once movement settles
+    # instead of swapping decoders and checking the door on every styled step.
+    async with engine_lock:
+        if _inside_gallery() or not engine.gallery.available():
+            return {"can_enter_gallery": False}
+        canon = await asyncio.to_thread(engine._decode_canonical, engine.hist[0])
+        return {"can_enter_gallery": _can_enter_gallery(canon)}
 
 
 @app.get("/api/gallery/look")

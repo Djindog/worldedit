@@ -131,7 +131,7 @@ def main():
         engine.reset(seed=42)
         res = engine.set_world_architecture("chinese_imperial")
         t = perf_counter()
-        edit = engine.edit_object("orange pumpkin", seed=44, override_box_px=(6, 97, 32, 122))
+        edit = engine.edit_region("orange pumpkin", seed=44, box_px=(6, 97, 32, 122))
         metrics["edit_sec"] = round(perf_counter()-t, 3)
         assert len(engine.memory.edits) == 1 and engine._z_trans_prev is not None
         origin = engine.memory.cam_x, engine.memory.cam_y

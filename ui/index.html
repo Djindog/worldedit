@@ -23,7 +23,9 @@
       <span class="truncate" id="archVal">—</span><span class="slash">/</span><span class="truncate" id="styleVal">—</span>
     </div>
     <div id="stage"><div class="frames">
-      <figure><canvas id="mainCanvas" width="768" height="512" tabindex="0" aria-label="Live world. Drag to select an edit region."></canvas><figcaption>Current view</figcaption></figure>
+      <figure><canvas id="mainCanvas" width="768" height="512" tabindex="0" aria-label="Live world. Drag to select an edit region."></canvas><figcaption>Current view</figcaption>
+        <button type="button" id="museumAction" aria-keyshortcuts="E" hidden><kbd id="museumKey">E</kbd><span id="museumVerb">Enter museum</span></button>
+      </figure>
       <figure id="reference" hidden><img id="canonImg" alt="Canonical world at the current position"><figcaption>Canonical view</figcaption></figure>
     </div></div>
     <div class="navigation"><span>Navigate</span><div class="move-group" role="group" aria-label="Movement">
@@ -32,7 +34,7 @@
       <button data-action="2" title="Move down (S)" aria-label="Move down">↓</button>
       <button data-action="4" title="Move right (D)" aria-label="Move right">→</button>
       <button data-action="0" title="Advance one idle step">Idle</button>
-    </div><button id="museumAction" class="secondary" title="Stand at the door marked M, then press E">Enter museum (E)</button></div>
+    </div></div>
   </section>
   <aside aria-label="Inspector">
     <div class="tabs" role="tablist" aria-label="Inspector">

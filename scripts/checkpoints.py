@@ -9,23 +9,25 @@ import shutil
 import sys
 import tarfile
 import tempfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.paths import PROJECT_ROOT
 
+# Only the team weights opened by the default M26 runtime and its object editor.
 BUNDLES = {
-    name: f"worldedit-{name.replace('_', '-')}.tar"
-    for name in ("world_model", "vae_decoder_pixelart", "odometry", "sdxl_ortho_lora", "pixelart_lora")
+    "world_model": ("world_model_papertown_ncc_mem.pt",),
+    "pixel_translator_v3_1": ("translator_best.pt",),
+    "vae_decoder_pixelart": ("decoder_strategy_c_native128_fp16.pt",),
+    "sdxl_ortho_lora": ("adapter_model.safetensors", "adapter_config.json"),
 }
-REQUIRED = (
-    "world_model/world_model_best.pt",
-    "vae_decoder_pixelart/decoder_fp16.pt",
-    "odometry/odometry.pt",
-    "sdxl_ortho_lora/adapter_model.safetensors",
-    "sdxl_ortho_lora/adapter_config.json",
-)
+REQUIRED = tuple(f"{group}/{name}" for group, files in BUNDLES.items() for name in files)
+MAX_ASSET_BYTES = 2 * 1024**3
+
+
+def asset_name(group: str, digest: str) -> str:
+    return f"worldedit-{group.replace('_', '-')}-{digest[:16]}.tar"
 
 
 def sha256(path: Path) -> str:
@@ -49,62 +51,57 @@ def build(root: Path, assets: Path) -> None:
     check(root)
     assets.mkdir(parents=True, exist_ok=True)
     sums = []
-    for group, name in BUNDLES.items():
-        source = root / "checkpoints" / group
-        if not source.is_dir():
-            continue
-        destination = assets / name
-        temporary = destination.with_suffix(".tar.part")
-        try:
+    with tempfile.TemporaryDirectory(dir=assets) as scratch:
+        staging = Path(scratch)
+        for group, files in BUNDLES.items():
+            temporary = staging / f"{group}.tar"
             with tarfile.open(temporary, "w") as archive:
-                for path in sorted(source.rglob("*")):
-                    if path.is_symlink():
+                for filename in sorted(files):
+                    relative = Path("checkpoints") / group / filename
+                    path = root / relative
+                    if path.resolve() != root.resolve() / relative:
                         raise ValueError(f"Checkpoint bundles cannot contain symlinks: {path}")
-                    if not path.is_file() or "__pycache__" in path.parts:
-                        continue
-                    info = archive.gettarinfo(str(path), arcname=path.relative_to(root).as_posix())
-                    info.uid = info.gid = info.mtime = 0
-                    info.uname = info.gname = ""
-                    info.mode = 0o644
+                    info = tarfile.TarInfo(relative.as_posix())
+                    info.size = path.stat().st_size
+                    if archive.offset + info.size + tarfile.RECORDSIZE >= MAX_ASSET_BYTES:
+                        raise ValueError(f"Release asset must be smaller than 2 GiB: {group}")
                     with path.open("rb") as stream:
                         archive.addfile(info, stream)
-            if temporary.stat().st_size >= 2 * 1024**3:
-                raise ValueError(f"Release asset must be smaller than 2 GiB: {name}")
-            os.replace(temporary, destination)
-        finally:
-            temporary.unlink(missing_ok=True)
-        sums.append(f"{sha256(destination)}  {name}\n")
-        print(f"Built {destination} ({destination.stat().st_size:,} bytes)")
-    (assets / "SHA256SUMS").write_text("".join(sums), encoding="utf-8")
+            digest = sha256(temporary)
+            name = asset_name(group, digest)
+            # The published manifest always points to a complete generation.
+            os.replace(temporary, assets / name)
+            sums.append(f"{digest}  {name}\n")
+            print(f"Built {name} ({(assets / name).stat().st_size:,} bytes)")
+        manifest = staging / "SHA256SUMS"
+        manifest.write_text("".join(sums), encoding="utf-8")
+        os.replace(manifest, assets / manifest.name)
 
 
 def verified_assets(assets: Path) -> list[tuple[str, Path]]:
-    allowed = {name: group for group, name in BUNDLES.items()}
     selected = []
     seen = set()
     for line in (assets / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
         digest, name = line.split()
-        if name not in allowed or name in seen:
-            raise ValueError(f"Unknown or duplicate asset in SHA256SUMS: {name}")
-        seen.add(name)
+        group = next((key for key in BUNDLES if name == asset_name(key, digest)), None)
+        if group is None or group in seen:
+            raise ValueError(f"Unknown or duplicate M26 asset: {name}")
+        seen.add(group)
         path = assets / name
         if sha256(path) != digest:
             raise ValueError(f"SHA-256 mismatch: {name}")
-        group = allowed[name]
+        required = {f"checkpoints/{group}/{filename}" for filename in BUNDLES[group]}
         with tarfile.open(path, "r:") as archive:
-            members = set()
             for member in archive:
-                parts = PurePosixPath(member.name).parts
-                if (not member.isfile() or member.name.startswith("/") or ".." in parts
-                        or "\\" in member.name or len(parts) < 3
-                        or parts[:2] != ("checkpoints", group) or member.name in members):
+                if not member.isfile() or member.size <= 0 or member.name not in required:
                     raise ValueError(f"Invalid archive member: {member.name}")
-                members.add(member.name)
+                required.remove(member.name)
+        if required:
+            raise ValueError(f"Missing checkpoint files in {name}: {sorted(required)}")
         selected.append((group, path))
         print(f"Verified {name}")
-    required_bundles = {BUNDLES[name.split("/")[0]] for name in REQUIRED}
-    if not required_bundles <= seen:
-        raise ValueError("SHA256SUMS must include all four inference checkpoint bundles.")
+    if seen != set(BUNDLES):
+        raise ValueError(f"Missing M26 checkpoint bundles: {sorted(set(BUNDLES) - seen)}")
     return selected
 
 
@@ -140,7 +137,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["build", "verify", "install", "check"])
     parser.add_argument("--root", type=Path, default=PROJECT_ROOT, help="Project directory")
-    parser.add_argument("--assets", type=Path, default=PROJECT_ROOT / "dist" / "releases",
+    parser.add_argument("--assets", type=Path, default=PROJECT_ROOT / "dist" / "releases" / "m26",
                         help="Directory containing release tar files and SHA256SUMS")
     parser.add_argument("--overwrite", action="store_true", help="Replace conflicting files on install")
     args = parser.parse_args()

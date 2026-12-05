@@ -22,7 +22,7 @@
       display: flex; align-items: center; justify-content: space-between;
     }
     header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.2px; }
-    .hud-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; font-size: 13px; }
+    .hud-pills { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; font-size: 13px; }
     #archVal { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
     .pill { white-space: nowrap; background: #212838; border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; color: var(--text); }
     .pill strong { color: var(--green); }
@@ -37,12 +37,13 @@
     #mainCanvas.styled { image-rendering: auto; }
     #canonImg { display: none; width: 384px; height: 256px; image-rendering: pixelated; border: 1px solid var(--border); border-radius: 8px; }
     .controls-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%; }
-    button {
+    button, .studio-link {
       background: #242c3e; color: var(--text); border: 1px solid var(--border);
       padding: 8px 14px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500;
       transition: background 0.12s, border-color 0.12s;
     }
-    button:hover { background: #2e3850; border-color: var(--accent); }
+    .studio-link { text-decoration: none; white-space: nowrap; }
+    button:hover, .studio-link:hover { background: #2e3850; border-color: var(--accent); }
     button.primary { background: #1f6feb; border-color: #388bfd; }
     button.primary:hover { background: #388bfd; }
     button.purple { background: #6e40c9; border-color: #8957e5; }
@@ -84,6 +85,7 @@
       <div class="pill">Arch: <strong id="archVal" title="original">original</strong></div>
       <div class="pill">Style: <strong id="styleVal">16-bit Pixel Art</strong></div>
       <div class="pill">Memory: <strong id="memVal">ON</strong> (<span id="memModeVal">soft_worldmem</span>)</div>
+      <a class="studio-link" href="/">Open Studio</a>
     </div>
   </header>
 

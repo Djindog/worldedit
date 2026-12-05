@@ -40,7 +40,7 @@ def label_frame(rgb: np.ndarray, title: str, target_wh: Tuple[int, int] = (384, 
 def run_mode(label: str, engine: WorldEditEngine, edit_prompt: str) -> Tuple[np.ndarray, float, float]:
     r0 = engine.reset(seed=42)
     f_before = r0["frame"].copy()
-    ed = engine.edit_object(edit_prompt, seed=42)
+    ed = engine.edit_region(edit_prompt, (226, 114, 378, 244), seed=42)
     f_edit = ed["frame"].copy()
     box = ed["box_px"]
 

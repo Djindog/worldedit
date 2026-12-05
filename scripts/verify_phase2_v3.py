@@ -1,11 +1,11 @@
 """Visual verification for Phase 2 v3 (Orthogonal Tuxemon LoRA + 1024x1024 RePaint Harmonization).
 
 Tests 5 diverse edits directly inside WorldEditEngine (zero real game frames):
-1. Right house -> futuristic science laboratory (checks strict 0-deg flat orthogonal view!)
-2. Right house -> medieval stone fortress
+1. Selected shop -> futuristic science laboratory (checks strict 0-deg flat orthogonal view!)
+2. Selected shop -> medieval stone fortress
 3. Small flower (box) -> pumpkin
 4. Small prop near road (box) -> red sports car
-5. Tree (box) -> giant red spotted mushroom
+5. Mart (box) -> futuristic laboratory
 """
 
 from __future__ import annotations
@@ -41,8 +41,8 @@ def main() -> None:
     engine.warmup()
 
     cases = [
-        ("01_house_to_lab", "Turn the house on the right into a futuristic science laboratory", None, 42),
-        ("02_house_to_fortress", "Turn the house on the right into a medieval stone fortress", None, 43),
+        ("01_house_to_lab", "Turn the house on the right into a futuristic science laboratory", (223, 160, 381, 253), 42),
+        ("02_house_to_fortress", "Turn the house on the right into a medieval stone fortress", (223, 160, 381, 253), 43),
         ("03_grass_to_pumpkin", "orange pumpkin", (236, 48, 280, 90), 44),
         ("04_road_to_red_car", "red sports car", (110, 148, 174, 200), 45),
         ("05_mart_to_cyber_lab", "futuristic science laboratory", (226, 114, 378, 244), 46),
@@ -55,7 +55,7 @@ def main() -> None:
             for a in [1] * 6 + [4] * 6:
                 engine.step(a)
         before = engine.current_canon_rgb.copy()
-        res = engine.edit_object(prompt=prompt, seed=seed, override_box_px=box)
+        res = engine.edit_region(prompt=prompt, seed=seed, box_px=box)
         after = res["frame"].copy()
         bx0, by0, bx1, by1 = res["box_px"]
 

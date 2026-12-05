@@ -6,14 +6,7 @@ The nine works use the original images and videos, with English titles, credits 
 
 ## Installation
 
-Install the outdoor M26 checkpoints first. The museum checkpoint is a separate [v0.2.2 release asset](https://github.com/Djindog/worldedit/releases/tag/v0.2.2). From the repository root:
-
-```bash
-mkdir -p release-downloads/v0.2.2
-gh release download v0.2.2 -R Djindog/worldedit -D release-downloads/v0.2.2
-(cd release-downloads/v0.2.2 && sha256sum -c SHA256SUMS)
-tar -xf release-downloads/v0.2.2/worldedit-gallery-world-model.tar
-```
+Follow the [release installation instructions](../RELEASES.md#install-the-town-and-museum) to install the outdoor M26 bundles and the gallery checkpoint from v0.2.3.
 
 The installed file is `checkpoints/gallery_world_model/world_model_gallery.pt` (1,732,214,066 bytes, SHA-256 `2f163e709721857004e3ea5172df3aed3e13f7781b3e6fafc673954c74e1530a`). Weights load on entry. The trained viewer classifier ships in `data/gallery_interactions.npz`.
 

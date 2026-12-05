@@ -79,7 +79,7 @@ def main() -> None:
 
     # Ablation 3 Baseline: Phase 2 Edit -> Walk Away 24 right + 24 left Revisit (Hard RePaint!)
     eng_v1.reset(seed=42)
-    e_v1 = eng_v1.edit_object("Turn the house on the right into a medieval stone fortress", seed=42)
+    e_v1 = eng_v1.edit_region("Turn the house on the right into a medieval stone fortress", box_px=(226, 114, 378, 244), seed=42)
     f_v1_edit_t0 = e_v1["frame"].copy()
     v1_walk_ms = []
     for act in [4] * 24 + [3] * 24:
@@ -111,7 +111,7 @@ def main() -> None:
         video_frames.append(label_frame(f_v2_orig, "WorldEdit v2: Canonical Paper Town (Original + Pixel Art)", (768, 512)))
 
     # --- Ablation 3 NEW: Same Phase 2 Edit with PURE WorldMem Cross-Attention (ZERO RePaint!) ---
-    e_v2 = eng_v2.edit_object("Turn the house on the right into a medieval stone fortress", seed=42)
+    e_v2 = eng_v2.edit_region("Turn the house on the right into a medieval stone fortress", box_px=(226, 114, 378, 244), seed=42)
     f_v2_edit_t0 = e_v2["frame"].copy()
     for _ in range(8):
         video_frames.append(label_frame(f_v2_edit_t0, "WorldMem Cross-Attn: Edited Fortress (ZERO RePaint!)", (768, 512)))

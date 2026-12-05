@@ -146,13 +146,33 @@ dd { margin: 0; text-align: right; }
   .shortcuts, footer > .divider:first-of-type, .seed-tag { display: none; }
   .appbar { gap: 8px; padding: 0 8px; }
 }
-#museumAction { margin-inline-start: 6px; }
-#artViewer { width: min(760px, 92vw); max-height: 90dvh; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); }
+#museumAction {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px;
+  white-space: nowrap; font-size: clamp(15px, 1.4vw, 21px); font-weight: 500;
+  background: rgb(17 17 17 / 76%); color: white; border: 1px solid #ffffff65;
+  border-radius: 8px; backdrop-filter: blur(4px);
+}
+#museumAction:hover { background: rgb(17 17 17 / 90%); }
+#museumAction kbd {
+  display: grid; place-items: center; width: 1.9em; height: 1.9em;
+  color: white; font-weight: 600; border: 1px solid #ffffff90; border-radius: 4px;
+}
+#artViewer {
+  width: calc(100vw - 24px); height: calc(100dvh - 24px); max-width: none; max-height: none;
+  padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text);
+}
+#artViewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 #artViewer::backdrop { background: #000c; }
-#artMedia { display: grid; place-items: center; background: var(--app); }
-#artMedia img, #artMedia video { display: block; max-width: 100%; max-height: 62dvh; object-fit: contain; }
-.art-caption { padding: 16px; }
+#artMedia { min-width: 0; min-height: 0; background: var(--app); }
+#artMedia img, #artMedia video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.art-caption { padding: 12px 16px; max-height: 35dvh; overflow: auto; }
 .art-caption h2 { font-size: 16px; }
 .art-caption p { margin: 6px 0 0; }
 #artCredit { color: var(--muted); }
 #closeArt { float: right; margin-left: 16px; }
+@media (min-width: 900px) and (min-aspect-ratio: 3/2) {
+  #artViewer.tall-art[open] { grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(200px, 18vw, 280px); }
+  .tall-art .art-caption { align-self: end; max-height: 100%; padding: 20px; }
+  .tall-art #closeArt { position: absolute; top: 16px; right: 16px; }
+}

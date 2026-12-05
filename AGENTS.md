@@ -3,7 +3,7 @@
 This file is auto-loaded at session start. Keep it strictly operational; read **`docs/ASTRA_HANDOFF.md`** first for current baselines, recent fixes, and proven dead ends.
 
 ## 1. Project Identity & Section 5.3 Rule (Non-Negotiable)
-- **Project:** CreativeGen WorldEdit — odometry-free interactive Paper Town world simulator & editor (`Stage 1 ncc_no_odom` + `SpatialMemoryBank` + `OpenVocabPixelTranslator v3.5` + `Native 128×192 Pixel-Grid Decoder` + `Fast Region Edit` + `Full Object Edit` + `Global Restyler`).
+- **Project:** CreativeGen WorldEdit — odometry-free interactive Paper Town world simulator & editor (`Stage 1 ncc_no_odom` + `SpatialMemoryBank` + `OpenVocabPixelTranslator v3.5` + `Native 128×192 Pixel-Grid Decoder` + `Fast Region Edit` + `Global Restyler`).
 - **CreativeGen Section 5.3 Compliance:** **NEVER** inject ground-truth map constants, `PaperTownSimulator` queries, coordinate table lookups, or hardcoded wall/collision bypass heuristics into inference (`src/world_engine.py`, `src/latent_ncc.py`, `src/spatial_memory.py`). Fix behavior via learned model weights or verified training/data recipes.
 
 ## 2. Protected Files & Workspace Hygiene

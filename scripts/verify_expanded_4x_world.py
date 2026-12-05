@@ -124,9 +124,9 @@ def main() -> None:
 
     # 4. Phase 2 Orthogonal Object Editing directly inside Cotton Town + Revisitation Persistence!
     te = time.perf_counter()
-    edit_info = engine.edit_object(
+    edit_info = engine.edit_region(
         prompt="replace with a glowing crystal observatory tower",
-        override_box_px=(48, 12, 168, 128),
+        box_px=(48, 12, 168, 128),
         seed=777,
     )
     edited_rgb = edit_info["frame"]

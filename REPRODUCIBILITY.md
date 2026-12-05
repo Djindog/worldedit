@@ -20,7 +20,7 @@ flowchart LR
     WM --> Z["Canonical World Latent z_t (4x32x48)"]
     Z --> DecP["Pixel-Art SD2 VAE Decoder (384x256, ~21.1 FPS)"]
     Z --> DecS["Style-Adapted Base SD2 VAE Decoder + HD Head (768x512 HD, ~20 FPS)"]
-    Edit["Phase 2: Dual Point/Box SAM (or GDINO) + Best-of-2 1024px Ortho-LoRA SDXL"] --> Mem
+    Edit["Phase 2: Box-guided Fast Region Edit + SAM + Ortho-LoRA SDXL"] --> Mem
     Style["Knob 2: PnP Structure-Locked Pure SDXL + VGG16 Perceptual/Gram Adaptation"] --> DecS
 ```
 
@@ -87,18 +87,15 @@ python scripts/download_pretrained.py --check
 
 ### 3.2 비생성 인식·손실 모델 사전 캐싱 (선택, 오프라인 실행 전 권장)
 
-SAM, GroundingDINO, CLIPSeg, VGG16은 최초 호출 시 자동으로 다운로드됩니다. 실행 중 네트워크 대기를 없애려면 아래 명령으로 미리 캐싱할 수 있습니다:
+SAM, CLIPSeg, VGG16은 최초 호출 시 자동으로 다운로드됩니다. 실행 중 네트워크 대기를 없애려면 아래 명령으로 미리 캐싱할 수 있습니다:
 
 ```bash
 python -u -c '
 import torchvision.models as M
 from transformers import (
-    AutoModelForZeroShotObjectDetection, AutoProcessor,
     CLIPSegForImageSegmentation, CLIPSegProcessor,
     SamModel, SamProcessor,
 )
-AutoProcessor.from_pretrained("IDEA-Research/grounding-dino-tiny")
-AutoModelForZeroShotObjectDetection.from_pretrained("IDEA-Research/grounding-dino-tiny")
 SamProcessor.from_pretrained("facebook/sam-vit-base")
 SamModel.from_pretrained("facebook/sam-vit-base")
 CLIPSegProcessor.from_pretrained("CIDAS/clipseg-rd64-refined")
@@ -116,18 +113,21 @@ print("Perception & VGG16 caches ready.")
 
 ### 4.1 체크포인트 설치 및 무결성 검증
 
-GitHub Release에서 `SHA256SUMS`와 아카이브 파일들을 `release-downloads/`에 내려받은 뒤([`RELEASES.md`](RELEASES.md) 참조):
+M26 배포본의 `SHA256SUMS`와 여기에 나열된 tar 4개를 `release-downloads/`에 둔다. 로컬에서 생성할 때의 기본 출력은 `dist/releases/m26/`이다. [배포 안내](RELEASES.md)
 
 ```bash
 python scripts/checkpoints.py install --assets release-downloads
 python scripts/checkpoints.py check
 ```
 
-필수 추론 체크포인트 4종이 확인되어야 합니다:
-1. `checkpoints/world_model/world_model_best.pt`
-2. `checkpoints/vae_decoder_pixelart/decoder_fp16.pt`
-3. `checkpoints/odometry/odometry.pt`
-4. `checkpoints/sdxl_ortho_lora/` (`adapter_model.safetensors`, `adapter_config.json`)
+현재 Strategy C UI에 필요한 팀 가중치는 다음과 같다.
+
+1. `checkpoints/world_model/world_model_papertown_ncc_mem.pt`
+2. `checkpoints/pixel_translator_v3_1/translator_best.pt`
+3. `checkpoints/vae_decoder_pixelart/decoder_strategy_c_native128_fp16.pt`
+4. `checkpoints/sdxl_ortho_lora/`의 `adapter_model.safetensors`, `adapter_config.json`
+
+아래의 과거 버전별 평가와 어블레이션은 해당 실험의 가중치와 데이터를 별도로 사용한다.
 
 ### 4.2 End-to-End 평가 · 어블레이션 · HD 쇼케이스 영상 재현 (`seed=42`)
 
@@ -139,8 +139,8 @@ python -u scripts/run_demo_and_eval.py
 
 | 파일 | 설명 |
 |---|---|
-| `outputs/demo/full_showcase.mp4` | 324프레임 HD(`768×560`) 전체 시연 영상 (Zero-shot 시작 → 탐색 → 중세 요새 편집 → 48스텝 동쪽 이동 → 미래형 연구소 편집 → 48스텝 복귀 → Clay/Watercolor/Cyberpunk HD 탐색 → 원본 픽셀아트 복귀) |
-| `outputs/demo/memory_ablation.png` | 96스텝 이탈 후 복귀 시 **WorldMem ON vs WorldMem OFF** 비교 이미지 |
+| `outputs/demo/full_showcase.mp4` | 278프레임 HD(`768×560`) 전체 시연 영상 (Zero-shot 시작 → 탐색 → 중세 요새 편집 → 28스텝 서쪽 이동 → 미래형 연구소 편집 → 28스텝 복귀 → Clay/Watercolor/Cyberpunk HD 탐색 → 원본 픽셀아트 복귀) |
+| `outputs/demo/memory_ablation.png` | 28스텝 이탈 및 28스텝 복귀 시 **WorldMem ON vs WorldMem OFF** 비교 이미지 |
 | `outputs/demo/style_comparison_grid.png` | 동일 월드 + 편집된 요새의 4종 스타일 **HD(`1536×1024`) 비교 그리드** |
 | `outputs/demo/03_edit1_before_after.png` | Phase 2 Edit #1 (`medieval fortress`) 편집 전/후 |
 | `outputs/demo/05_after_edit2_lab.png` | Phase 2 Edit #2 (`futuristic laboratory`) 결과 |
@@ -154,7 +154,7 @@ python -u ui/server.py --host 0.0.0.0 --port 7860 --steps 3
 
 브라우저에서 `http://localhost:7860` 에 접속합니다:
 - **탐색 (Phase 1):** `WASD` 또는 방향키(또는 화면 버튼)로 이동.
-- **오브젝트 편집 (Phase 2):** 캔버스에서 대상 물체(일부만 선택해도 듀얼 포인트/박스 SAM이 전체 객체로 자동 확장) 또는 빈 도로/잔디에 드래그 박스를 그린 뒤, 타겟 프롬프트(예: `giant red spotted mushroom`, `medieval stone fortress`, `futuristic science laboratory`, `red sports car`) 입력 후 **Apply Object Edit** 클릭. (박스를 그리지 않으면 자연어 기반 GroundingDINO+SAM으로 자동 탐지)
+- **영역 편집 (Phase 2)** — 캔버스에 박스를 그린 뒤 나타날 대상(예: `red sports car`)을 입력하고 **Apply Edit**를 누릅니다. 쇼케이스 스크립트는 같은 편집기에 화면상의 선택 박스를 전달합니다.
 - **전역 스타일 변환 (Phase 3):** 스타일 프롬프트 입력 또는 프리셋 칩(`Clay Diorama`, `Watercolor`, `Cyberpunk`, `Medieval Fantasy`, `Original Pixel Art`) 선택 후 **Adapt Style Decoder** 클릭 → 네이티브 `768×512` HD로 실시간 탐색.
 - **녹화 및 비교:** `Toggle WorldMem`, `Split Dual-Stream`, `● Record MP4`(`outputs/recordings/` 저장) 지원.
 
@@ -234,7 +234,7 @@ Step 7 완료 후, **섹션 4.2(`run_demo_and_eval.py`)** 및 **섹션 4.3(`ui/s
 | **Odometry (Cam / Player / Collision Recall)** | `99.47%` / `99.61%` / `95.58%` | ≥ `98%` / ≥ `98%` / ≥ `93%` |
 | **Canonical Exploration FPS (`384×256`)** | `21.1 FPS` (`47.41 ms/frame`) | ≥ `18 FPS` |
 | **HD Restyled Exploration FPS (`768×512`)** | `20.2 FPS` (`49.46 ms/frame`) | ≥ `16 FPS` |
-| **Phase 2 Edit (Warm, Best-of-2 `1024px` DPM++)** | **`6.86 s`** (콜드 1회차 `29.12 s`) | `5–10 s` |
+| **구버전 Full Object Edit (Warm, Best-of-2 `1024px` DPM++)** | **`6.86 s`** (콜드 1회차 `29.12 s`) | `5–10 s` |
 | **Phase 3 HD Style Switch (Warm, 2-Phase DPM++ PnP)** | **`20.99 s`** (Cyberpunk) / **`22.82 s`** (Watercolor) / `0.0 s` (복귀) | `18–26 s` |
 | **Peak GPU VRAM (Full Phase 1+2+3)** | **`16.84 GB`** | ≤ `19.0 GB` |
 
@@ -296,5 +296,5 @@ python -u scripts/verify_ablation3_3way.py          # Ablation 3: Hard RePaint v
 상세 원저작권 및 라이선스 전문은 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)를 따릅니다.
 
 - **허용 사전학습 생성 모델:** `Manojb/stable-diffusion-2-base`, `stabilityai/stable-diffusion-xl-base-1.0` (외부 LoRA·ControlNet·IP-Adapter·LCM/Turbo·외부 업스케일러 미사용).
-- **허용 비생성 모델:** `IDEA-Research/grounding-dino-tiny`, `facebook/sam-vit-base`, `CIDAS/clipseg-rd64-refined`, `torchvision.models.vgg16` (유휴 시 CPU 대기).
+- **허용 비생성 모델:** `facebook/sam-vit-base`, `CIDAS/clipseg-rd64-refined`, `torchvision.models.vgg16` (유휴 시 CPU 대기).
 - **오프라인 학습 에셋:** Tuxemon (`commit 4e63c45b436d372daae9f802bb5efa44232fe151`), `data/tuxemon_assets/ATTRIBUTIONS.md` 및 `data/tuxemon_assets/LICENSE` 원문 보존.

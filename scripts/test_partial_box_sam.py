@@ -1,12 +1,4 @@
-"""Visual verification of Semantic Object-Aware Partial-Box SAM Expansion.
-
-Tests the exact user feedback case:
-  1. Small partial box covering ONLY the inner center of a pine tree -> "giant red spotted mushroom"
-     (must expand to replace the ENTIRE pine tree with ZERO leftover tree branches behind the mushroom!)
-  2. Half-size partial box inside the Blue Mart -> "futuristic science laboratory"
-  3. Half-size partial box inside the upper wooden house -> "medieval stone fortress"
-  4. Box on empty dirt road -> "red sports car" (must NOT expand onto road!)
-"""
+"""Compare partial user selections, Fast Region Edit footprints and rendered results."""
 
 from __future__ import annotations
 
@@ -48,26 +40,21 @@ def main() -> None:
             engine.step(a)
         before = engine.current_canon_rgb.copy()
 
-        # Run full edit_object (with mask inspect)
-        py0, px0, py1, px1 = engine.memory._player_box_in_viewport(pad=1)
-        p_box = (px0 * 8, py0 * 8, px1 * 8, py1 * 8)
-        raw_res = engine.editor.edit_object(before, prompt, player_box_px=p_box, override_box_px=ubox, seed=seed)
-        # Also run through SD2 VAE encode->decode so we inspect the EXACT live engine output!
-        z_ed = engine._encode_rgb(raw_res["edited_rgb"])
-        m4 = raw_res["mask_lat"].to(engine.device)[None, None].to(engine.dtype)
-        z_m = z_ed * m4 + engine.hist[0] * (1.0 - m4)
-        after = engine._decode_canonical(z_m)
+        result = engine.edit_region(prompt, ubox, seed=seed)
+        after = result["frame"]
 
         # Panel 1: Before + Yellow User Box
         p1 = before.copy()
         cv2.rectangle(p1, (ubox[0], ubox[1]), (ubox[2], ubox[3]), (255, 220, 40), 2)
 
-        # Panel 2: Expanded SAM Mask Overlay (Cyan) + Yellow User Box + Green Expanded Box
+        # Panel 2: cyan edit footprint with its green bounds and the yellow user box.
         p2 = before.copy().astype(np.float32)
-        mk = raw_res["mask_px"]
+        mk = result["footprint_px"]
         p2[mk] = p2[mk] * 0.45 + np.array([40, 220, 255], dtype=np.float32) * 0.55
         p2 = p2.clip(0, 255).astype(np.uint8)
-        ex0, ey0, ex1, ey1 = raw_res["box_px"]
+        ys, xs = np.nonzero(mk)
+        bounds = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+        ex0, ey0, ex1, ey1 = bounds
         cv2.rectangle(p2, (ex0, ey0), (ex1, ey1), (80, 255, 120), 1)
         cv2.rectangle(p2, (ubox[0], ubox[1]), (ubox[2], ubox[3]), (255, 220, 40), 2)
 
@@ -75,14 +62,14 @@ def main() -> None:
         draw = ImageDraw.Draw(row)
         draw.text(
             (8, 5),
-            f"{tag} | user_box={ubox} -> expanded={raw_res['box_px']} | {raw_res['loc_method']} | {raw_res['total_sec']}s",
+            f"{tag} | user_box={ubox} -> footprint={bounds} | {result['loc_method']} | {result['total_sec']}s",
             fill=(235, 240, 248),
         )
         row.paste(Image.fromarray(p1), (4, 24))
         row.paste(Image.fromarray(p2), (392, 24))
         row.paste(Image.fromarray(after), (780, 24))
         rows.append(row)
-        print(f"  [{tag}] user={ubox} -> expanded={raw_res['box_px']} ({raw_res['loc_method']}, {raw_res['total_sec']}s)", flush=True)
+        print(f"  [{tag}] user={ubox} -> footprint={bounds} ({result['loc_method']}, {result['total_sec']}s)", flush=True)
 
     grid = Image.new("RGB", (rows[0].width, sum(r.height + 6 for r in rows) + 6), (12, 14, 18))
     y = 6

@@ -14,13 +14,15 @@ The M doorway connects the town to the separate gallery-world v0.2.2 checkpoint.
 
 
 ### Active Runtime Stack & Artifacts (`0fcaaa0`)
+Studio overlays the E and F actions at the center of the live canvas when the museum door or a frame is actionable. Activating the prompt hides it immediately. The artwork viewer fits the original image or video to the browser window and places the caption beside tall works on wide screens. [Entrance prompt](../outputs/museum_ui/enter.png) · [Artwork viewer](../outputs/museum_ui/artwork.png).
+
 | Component | Active Artifact / Entrypoint | Exact Size / Hash / Notes |
 |---|---|---|
 | **Stage 1 World Model** (`ncc_no_odom`) | `checkpoints/world_model/world_model_papertown_ncc_mem.pt` | `1,732,153,450` B · SHA-256 `8493a005b54ce4a10153ac99eb5eadeb38b33dea3009843f9106fdbe0b080b5b` (M26 EMA step 500, built on M25 Run 4 EMA step 1250 `ad671072...`) |
 | **Stage 2 Translator** (v3.5) | `checkpoints/pixel_translator_v3_1/translator_best.pt` | `1,732,142,194` B · Resolved via `src/paths.py::strategy_c_translator_path()` |
 | **Pixel-Art Decoder** (Wave 9 Native 128×192) | `checkpoints/vae_decoder_pixelart/decoder_strategy_c_native128_fp16.pt` | `99,481,850` B · Resolved via `src/paths.py::strategy_c_decoder_path()` (fallback `decoder_strategy_c_w8_fp16.pt`) |
 | **North-Exit Shard** (leak-audited) | `data/papertown_dataset/north_border_exit_shard.npz` | `97,134,100` B · `(64, 123, 4, 32, 48)` `float16` · SHA-256 `aece6800f1481df5f56437e3a95d68eb88afb275195c90c407d9967728deb7f4` (`leak_audit_passed: true`) |
-| **Live UI Daemon** (`:7860`) | `ui/server.py --port 7860` (`ui/index.html`) | CUDA Graphs enabled · `original` + Strategy C themes + Region/Object edits + global style |
+| **Live UI Daemon** (`:7860`) | `ui/server.py --port 7860` (`ui/index.html`) | Transient unit `worldedit-ui-7860.service` · CUDA Graphs enabled · `original` + Strategy C themes + Fast Region Edit + global style |
 
 ### Current Verified Baselines (After M26 Promotion)
 | Suite | Key Metrics | Evidence File |
@@ -31,14 +33,40 @@ The M doorway connects the town to the separate gallery-world v0.2.2 checkpoint.
 | **Live 9-Route Verification** | **9/9 PASS**: 5/5 north (`U35+D35` seeds `42/2/123`, `idle3`, `l4_r4`) reach `346` & return `371–372`; west/east/south pass; roof collision `U16+L16+D10` blocked at `[224, 352]` | `outputs/stage1_north_fix/stage1_start_fix_eval.json` |
 | **Live `:7860` HTTP Throughput** | `original`: **21.6 FPS** (`46.3 ms/step`), `edo_sakura`: **21.8 FPS** (`46.0 ms/step`, `0.27s` switch); both complete `U35+D35` `[232,368] -> 346 -> [232,371]` | Live HTTP audit (`2026-12-05`) |
 | **Fast Region Edit Audit (13 cases)** | All `red car` wide (`80×36`, `96×40`, `104×40`), tall (`38×76`), square (`56×48`), `winter_alpine`, props & swaps clean; box revisit `22.17–37.08 dB` | `outputs/region_edit_audit/audit_metrics.json` |
-| **Offline Test Suite** | **`pytest -q`: 168 passed** | `tests/` |
+| **Offline Test Suite** | **`pytest -q`: 181 passed** with Studio and Gallery World integrated (168 at M26 promotion) | `tests/` |
+
+### Studio and classic interfaces
+
+The Studio header uses the WorldEdit name alone. In Architecture and Medium, the **+ New architecture** and **+ New medium** buttons focus the custom prompt. Each tab restores its last custom draft after browsing presets. Apply sends the draft through the existing architecture or style endpoint.
+
+The default page at `/` serves the live Studio workspace. Edit, Architecture and Medium keep independent drafts. Presets fill a prompt and the corresponding Apply button sends it to the engine. The Edit tab requires a viewport box. Session settings contain seed, reset, memory and dual-stream controls. The footer opens Diagnostics. A request to `GET /api/state?show_canon=true` supplies a synchronized reference image when dual-stream is first enabled, without advancing the world.
+
+Architecture shows four featured themes alongside the full preset selector. Medium shows fixed previews of all four styles. The WebP thumbnails in [ui/studio/previews](../ui/studio/previews/) come from the [recorded showcase matrix](showcase/strategy_c_v3_1_4x3_matrix.jpg) and a one-time Oil Painting render on Original at seed 42 and strength 0.72. Pixel Art shares the Original thumbnail. Edit has five text-only shortcuts. Each Apply button has a movement FPS notice that is highlighted while its task runs. [Inspector screenshots](../outputs/studio_ui/preset_panels.png).
+
+**Quick rollback:** choose **More options → Open classic interface** or open `/classic` on the same host. The **Open Studio** button in the classic header returns to `/` in the same running session. The preserved page is [ui/classic.html](../ui/classic.html), SHA-256 `c292bcec57d2867b4fe103b269fae3fbb81c1230a4056f70ed2b2eadf24bfea3`. Copying that file over `ui/index.html` also restores the default page on the next reload. [Studio screenshot](../outputs/studio_ui/studio_1440x900.png) · [Three viewport measurements](../outputs/studio_ui/layouts.json).
+
+### Packaging and mixed-edit display (2026-12-05)
+
+- The M26 release builder includes the deployed Stage 1, v3.5 translator, native decoder and the SDXL editor adapter (weights and config). Use `dist/releases/m26/SHA256SUMS` to identify the four archives. Verification also checks the exact required files inside each archive. A clean installation matched all five source file hashes and ran the default engine with the separate offline pretrained cache. [Release guide](../RELEASES.md) · [Installed file hashes](../outputs/m26_release_edit_qa/installed_files.json).
+- The original display now composites visible theme edits per cell. Native original edits own their cells, and the player is excluded. Edit completion, stepping, architecture switching and style refresh all preserve this behavior. A real `edo_sakura` car and a separate `original` fountain were visible together immediately and after a theme round trip. The pre-switch and post-return original frames matched exactly in that case. [Visual comparison](../outputs/m26_release_edit_qa/mixed_edits.png).
+
+### Walking during local region edits
+
+In the Strategy C UI, box-guided region edits capture the current generated surface, player exclusion and relative camera origin. SDXL generation and latent fitting use a background worker. Its private pixel-art VAE keeps inversion independent of the live decoder. The commit writes only masked cells at the captured origin and refreshes their intersection with the current viewport. A world reset invalidates the pending result.
+
+The browser sends `POST /api/edit` with `background: true`, enables walking after the 202 acknowledgment and retrieves completion with `GET /api/edit/{job}`. Frame IDs order HTTP and WebSocket responses. The synchronous API remains available without the flag. Architecture/medium changes are serialized with region generation. Browser checks exercised W/S walking during generation in `original` and `edo_sakura`, offscreen completion and return, plus a reset while an edit was pending. [Walk and return](../outputs/walking_region_edit/walk_and_return.png) · [Browser measurements](../outputs/walking_region_edit/browser.json) · [Reset check](../outputs/walking_region_edit/reset_check.json).
+
+### UI session continuity, style settings and recording
+
+- Reloading Studio sends `POST /api/reset` with the server defaults (original Paper Town, seed 42, spatial memory enabled). It clears edits, invalidates pending edit results and exits the museum. Ordinary navigation, including opening another tab or switching interfaces, joins the current session. The shared reset preserves an active recording.
+- Medium sessions now distinguish architecture, prompt, seed and strength. The UI slider spans the restyler’s supported `0.66–0.74` range. A watercolor check generated three distinct configurations and reproduced the first encoded frame exactly on reuse. [Render comparison](../outputs/ui_continuity/watercolor.png) · [Settings and timings](../outputs/ui_continuity/styles.json).
+- Stopping a recording detaches the frame buffer under the engine lock. Resizing and MP4 encoding run on a worker while movement continues. In a browser run the saved video contained 121 frames, and eight movement responses arrived during saving. [Browser measurements](../outputs/ui_continuity/browser.json).
 
 ### Codebase Role Map
 - **Core Runtime & Memory:** `src/world_engine.py`, `src/world_model.py`, `src/latent_ncc.py`, `src/spatial_memory.py`, `src/paths.py`, `src/tuxemon_sim.py` (offline eval/data generation ONLY; never call at inference!)
 - **Translation & Rendering:** `src/pixel_translator.py`, `src/native_pixel_decoder.py`, `src/global_restyler.py` (protected), `src/open_vocab_arch.py`
 - **Editing:**
-  - **Fast Region Edit (`src/region_edit.py`):** Used when a bounding box is provided (`edit_mode="auto"`/`"region"`, `region:` prefix). Runs SDXL inpainting + latent inversion (~8–12s) and pins the edit into spatial memory without touching `src/object_editor.py`.
-  - **Full Object Edit (`src/object_editor.py`, protected):** Used for text-only global/semantic edits without a box (Grounded-SAM localization + 2×20 Best-of-2 HQ pass, or `hq:` / `object:` prefix).
+  - **Fast Region Edit** is the sole Phase 2 edit path. Select a box and describe the target. Synchronous and background requests use the same generator and masked latent fit. Boxed `auto`, `region` and the `region:` prefix are compatible. Text-only requests, `edit_mode="object"`, `object:` and `hq:` return HTTP 400. The shared prompt parser, SAM, SDXL LoRA and candidate scoring remain in `src/object_editor.py`. The showcase supplies its own viewport selections. The seed-42 run edited a shop and a western building, returned to show both edits, and produced a 278-frame MP4. [Showcase frames](../outputs/region_only/showcase.png) · [Demo metrics](../outputs/region_only/demo/eval_metrics.json).
 - **UI & Server:** `ui/server.py`, `ui/index.html` (`resolve_edit_request`, `/api/reset`, `/api/step`, `/api/edit`, `/api/arch`, `/api/style`).
 - **Recent Scripts Added (`8a657f1`..`0fcaaa0`):**
   - `scripts/eval_region_edit_audit.py` — 13-case visual & metric audit for Fast Region Edit (`outputs/region_edit_audit/`).
@@ -96,11 +124,28 @@ The M doorway connects the town to the separate gallery-world v0.2.2 checkpoint.
 
 ```bash
 # 0. Standard environment
+### Experimental Stage 1 collisions after region placement (2026-12-05)
+
+M26 remains deployed. Two isolated continuations started from the M26 hash above. Offline scenes paired identical starting positions and actions across a solid prop, an empty road and a traversable marking. The object first appeared in the newest history frame. Training mixed these scenes with canonical starts and archive/border/north replay. Neither candidate changes inference code. Both store only the updated tensors as overlays under `outputs/stage1_edit_collision_pilot/`.
+
+| Candidate | First attempted entry on held-out synthetic scenes (one-step probe) | Actual editor and original-map checks |
+|---|---|---|
+| 320 steps, frame loss, 64 training triplets | Solid stops 0/16 for both M26 and candidate. Both passed 16/16 empty and marked roads. | With seed 42, the candidate traveled just one step north on both the empty road and the car approach. It passed through the crate and failed both north-return and roof routes. |
+| 640 steps, additional training loss on background displacement, 112 training triplets | Solid stops increased from 1/24 to 3/24. Both passed all 24 empty and all 24 marked roads. Starts/directions were held out from the first test set. | With the same generated reset and red car edit, M26 advanced all 12 steps through the car. The candidate advanced 7, held for 5, then reversed 3. Empty road advanced 12. A fresh candidate reset/edit at the same seed reproduced the stop. The crate remained traversable. The candidate stopped early at the bench and stalled alongside the car on the detour. North return passed, while the roof route ended at [231, 362] (M26 [224, 352]). |
+
+On the original 240-step held-out suite, the 640-step candidate scored 14.84 dB, 175/240 camera deltas and 10/10 collisions. The M26 baseline is 34.51 dB, 240/240 and 10/10. All 24 candidate starts had the canonical nearest spawn and averaged 49.76 dB. [Held-out metrics](../outputs/stage1_edit_collision_pilot/motion/original_routes.json) · [24-seed sheet](../outputs/stage1_edit_collision_pilot/motion/starts_24.png).
+
+These experiments cover `original` edits. For translated themes, `_commit_surface_edit` currently stores the visible edit separately from the canonical history used for movement. The car result is specific to one placement and seed. Inspect the matched empty-road, direct approach and detour PNGs together before interpreting a stop.
+
+Reproduce with [the training script](../scripts/experiment_stage1_edit_collision.py) (`generate`, then `train`) and [the actual editor evaluation](../scripts/eval_stage1_edit_collision.py). Use `--motion` for the second experiment after generating the first dataset. The second experiment also supports `original-routes --motion` in the training script. [Training metrics](../outputs/stage1_edit_collision_pilot/motion/training.json) · [Engine traces](../outputs/stage1_edit_collision_pilot/motion/runtime.json) · [Car approach](../outputs/stage1_edit_collision_pilot/motion/car_direct.png) · [Car detour](../outputs/stage1_edit_collision_pilot/motion/car_bypass.png).
+
+---
+
 export CUDNN_CONV_WSCAP_DBG=256 HF_HUB_OFFLINE=1
 cd /root/creativegen/worldedit
 
-# 1. Offline unit tests (168 passed expected)
-/root/creativegen/.venv/bin/pytest -q
+# 1. Offline unit tests (181 passed expected)
+/root/creativegen/.venv/bin/python -m pytest -q
 
 # 2. Check GPU before stopping/starting server or running GPU scripts
 nvidia-smi --query-gpu=index,pid,memory.used,memory.free --format=csv,noheader

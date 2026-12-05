@@ -1,0 +1,75 @@
+{
+  "display_wall/False": {
+    "final_offset": [
+      0,
+      -64
+    ],
+    "reference_offset": [
+      0,
+      -64
+    ],
+    "final_error": 0,
+    "mean_error": 0.0,
+    "guard_steps": 0,
+    "targets": [
+      8,
+      10
+    ]
+  },
+  "display_wall/True": {
+    "final_offset": [
+      0,
+      -64
+    ],
+    "reference_offset": [
+      0,
+      -64
+    ],
+    "final_error": 0,
+    "mean_error": 0.0,
+    "guard_steps": 22,
+    "targets": [
+      8,
+      10
+    ]
+  },
+  "west_wall/False": {
+    "final_offset": [
+      -400,
+      -40
+    ],
+    "reference_offset": [
+      -264,
+      -40
+    ],
+    "final_error": 136,
+    "mean_error": 21.636363636363637,
+    "guard_steps": 0,
+    "targets": [
+      8,
+      9,
+      10,
+      11,
+      12
+    ]
+  },
+  "west_wall/True": {
+    "final_offset": [
+      -264,
+      -40
+    ],
+    "reference_offset": [
+      -264,
+      -40
+    ],
+    "final_error": 0,
+    "mean_error": 0.0,
+    "guard_steps": 34,
+    "targets": [
+      9,
+      10,
+      11,
+      12
+    ]
+  }
+}

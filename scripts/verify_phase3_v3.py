@@ -43,7 +43,7 @@ def main() -> None:
 
     # Build a rich session with a Phase 2 edited fortress so we also verify Phase 2+3 composition!
     engine.reset(seed=42, use_memory=True)
-    ed = engine.edit_object("Turn the house on the right into a medieval stone fortress", seed=43)
+    ed = engine.edit_region("Turn the house on the right into a medieval stone fortress", box_px=(226, 114, 378, 244), seed=43)
     print(f"Phase 2 fortress edit done in {ed['total_sec']}s", flush=True)
     canon_t0 = engine.current_canon_rgb.copy()
 

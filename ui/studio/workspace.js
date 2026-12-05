@@ -52,7 +52,8 @@ const actions = {ArrowUp:1, KeyW:1, ArrowDown:2, KeyS:2, ArrowLeft:3, KeyA:3, Ar
 const taskLabels = {edit:'Apply edit', arch:'Apply architecture', style:'Apply medium'};
 let isBusy = true, regionPending = false, inFlight = false, showCanon = false;
 let operation = 'load', worldGeneration = 0, lastFrameId = 0, lastCamera = null;
-let inMuseum = false, canLook = false, galleryRequest = false;
+let inMuseum = false, canLook = false, canEnter = false, galleryRequest = false;
+let entryHintTimer;
 let activeArch = '', activeStyle = null, recording = false, recordRequest = false, memoryRequest = false;
 let useMemory = true, memoryMode = '', ws = null, inFlightSince = 0;
 let lastFrameImg = new Image(), customBox = null, drag = null, selectedCamera = null, selectedArch = null;
@@ -94,7 +95,9 @@ function controls() {
     button.textContent = busy ? {edit:'Generating edit…', arch:'Applying architecture…', style:'Applying medium…'}[kind] : taskLabels[kind];
     button.setAttribute('aria-busy', busy);
   }
-  $('museumAction').disabled = galleryRequest || isBusy || regionPending || (inMuseum && !canLook);
+  const action = $('museumAction');
+  action.disabled = galleryRequest || isBusy || regionPending || $('artViewer').open || (inMuseum ? !canLook : canEnter === false);
+  action.hidden = action.disabled || (!inMuseum && canEnter !== true);
   $('clearRegion').disabled = !customBox;
   $('resetBtn').disabled = isBusy;
   $('resetBtn').textContent = operation === 'reset' ? 'Resetting…' : 'Reset world';
@@ -225,6 +228,7 @@ $('clearRegion').onclick = () => clearBox();
 function acceptFrame(d) {
   if (!Number.isSafeInteger(d.frame_id) || d.frame_id < lastFrameId) return false;
   lastFrameId = d.frame_id;
+  clearTimeout(entryHintTimer);
   if ('inside_gallery' in d) {
     const changed = d.inside_gallery !== inMuseum;
     inMuseum = d.inside_gallery;
@@ -233,8 +237,10 @@ function acceptFrame(d) {
     document.querySelector('.tabs').hidden = inMuseum;
     for (const tab of tabs) $(tab.getAttribute('aria-controls')).hidden = inMuseum || tab.getAttribute('aria-selected') !== 'true';
     $('worldName').textContent = inMuseum ? 'Museum' : 'Paper Town';
-    $('museumAction').textContent = inMuseum ? 'View artwork (F)' : 'Enter museum (E)';
-    $('museumAction').title = inMuseum ? 'Stand below a picture frame to view it' : 'Stand at the door marked M, then press E';
+    const key = inMuseum ? 'F' : 'E';
+    $('museumKey').textContent = key;
+    $('museumVerb').textContent = inMuseum ? 'View artwork' : 'Enter museum';
+    $('museumAction').setAttribute('aria-keyshortcuts', key);
     $('galleryBounds').checked = !!d.gallery_clamp;
     if (changed) {
       pressed.clear();
@@ -242,8 +248,17 @@ function acceptFrame(d) {
       if (!inMuseum && $('artViewer').open) $('artViewer').close();
       status(inMuseum ? 'Entered the museum' : 'Returned to Paper Town');
     }
-    controls();
   }
+  canEnter = d.can_enter_gallery ?? null;
+  if (!inMuseum && canEnter === null) {
+    entryHintTimer = setTimeout(async () => {
+      try {
+        const hint = await request('/api/gallery/entry-hint');
+        if (d.frame_id === lastFrameId) { canEnter = hint.can_enter_gallery; controls(); }
+      } catch { /* Keep the manual E shortcut available if the hint is unavailable. */ }
+    }, 180);
+  }
+  controls();
   if (d.stage1_mode) $('motionMode').textContent = d.stage1_mode;
   if ((drag || customBox) && ((d.cam_pos && lastCamera && d.cam_pos.some((v,i)=>v!==lastCamera[i])) ||
       (d.active_arch && d.active_arch !== activeArch))) clearBox(true);
@@ -283,9 +298,11 @@ function showMemory(data) {
   if ('strategy_c' in data) $('modeSetting').hidden = data.strategy_c;
 }
 function setConnection(text, state) { $('connection').textContent = text; $('connection').dataset.state = state; }
-async function loadWorld() {
+async function loadWorld(resetOnReload = false) {
   try {
-    const state = await request('/api/state');
+    if (resetOnReload) status('Resetting world…', 'busy');
+    const state = resetOnReload ? await request('/api/reset', {}) : await request('/api/state');
+    resetOnReload = false;
     acceptFrame(state); showMemory(state); showEdits(state.edits);
     $('seedInput').value = state.seed; $('sessionSeed').textContent = 'Seed '+state.seed;
     recording = state.recording;
@@ -300,7 +317,7 @@ async function loadWorld() {
     if (state.pending_job != null) resumeRegion(state.pending_job, worldGeneration);
   } catch (error) {
     failure('Load world', error);
-    setTimeout(loadWorld, 2000);
+    setTimeout(() => loadWorld(resetOnReload), 2000);
   }
 }
 function connectWS() {
@@ -427,6 +444,14 @@ $('museumAction').onclick = async () => {
       const art = await request('/api/gallery/look');
       const video = /\.(mp4|webm)$/i.test(art.media || '');
       const media = document.createElement(video ? 'video' : 'img');
+      const viewer = $('artViewer');
+      viewer.classList.remove('tall-art');
+      media.addEventListener(video ? 'loadedmetadata' : 'load', () => {
+        if (media.parentElement === $('artMedia')) {
+          const ratio = video ? media.videoWidth / media.videoHeight : media.naturalWidth / media.naturalHeight;
+          viewer.classList.toggle('tall-art', ratio <= 1.3);
+        }
+      }, {once:true});
       if (video) { media.controls = true; media.autoplay = true; media.loop = true; media.muted = true; media.playsInline = true; }
       else media.alt = art.title;
       media.src = art.media || art.image;
@@ -442,6 +467,7 @@ $('museumAction').onclick = async () => {
 $('closeArt').onclick = () => $('artViewer').close();
 $('artViewer').onclose = () => {
   $('artMedia').replaceChildren();
+  controls();
   request('/api/gallery/look_close', {}).catch(error => failure('Close viewer', error));
 };
 $('galleryBounds').onchange = async e => {
@@ -452,4 +478,5 @@ $('galleryBounds').onchange = async e => {
   catch (error) { toggle.checked = !enabled; failure('Room-boundary assist', error); }
   finally { toggle.disabled = false; }
 };
-controls(); connectWS(); loadWorld();
+controls(); connectWS();
+loadWorld(performance.getEntriesByType('navigation')[0]?.type === 'reload');

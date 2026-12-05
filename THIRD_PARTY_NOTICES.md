@@ -36,7 +36,7 @@ These weights are obtained from their original providers by the corresponding
 libraries, rather than redistributed in this repository:
 
 - [SAM ViT Base](https://huggingface.co/facebook/sam-vit-base)
-- [Grounding DINO Tiny](https://huggingface.co/IDEA-Research/grounding-dino-tiny)
+- [Grounding DINO Tiny](https://huggingface.co/IDEA-Research/grounding-dino-tiny) (historical text-only editor)
 - [CLIPSeg RD64 Refined](https://huggingface.co/CIDAS/clipseg-rd64-refined)
 - [torchvision VGG16](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.vgg16.html)
 

@@ -3,7 +3,7 @@
 Verifies ALL CreativeGen — WorldEdit deliverables (spec.md Sections 6 & 8):
   1. Zero-shot start frame generation (zero real frames at inference).
   2. Smooth action-conditioned exploration + collision fidelity + compiled FPS benchmark.
-  3. Phase 2 Natural Language Object Editing (5-10s) + Pixel-Art Style Consistency.
+  3. Phase 2 box-guided Fast Region Edit + Pixel-Art Style Consistency.
   4. Persistent Spatial Memory Revisitation Test: walk away until edited object leaves screen
      completely, then return — comparing WorldMem ON vs WorldMem OFF baseline!
   5. Multi-edit retention (second independent edit at another location).
@@ -82,7 +82,7 @@ def main() -> None:
         video_frames.append(annotate_frame(res0["frame"], "1. Zero-Shot Start (Pure Noise -> SD2 World Model)", f"Seed={seed} | Zero real frames"))
 
     # Walk cleanly onto the main horizontal dirt road with Mart & houses framed
-    intro_actions = [UP] * 6 + [RIGHT] * 6
+    intro_actions = [UP] * 3 + [DOWN] * 3
     for a in intro_actions:
         r = engine.step(a)
         step_latencies.append(r["latency_ms"])
@@ -92,11 +92,12 @@ def main() -> None:
     Image.fromarray(before_edit1).save(os.path.join(out_dir, "02_before_edit1.png"))
 
     # ------------------------------------------------------------------
-    # 2. Phase 2 — Natural Language Object Edit #1
+    # 2. Phase 2 — Fast Region Edit #1
     # ------------------------------------------------------------------
-    edit1_prompt = "Turn the house on the right into a medieval fortress"
+    edit1_prompt = "replace this building with a medieval stone fortress"
+    edit1_box = (245, 126, 383, 234)  # Demo selection on the generated shop.
     print(f"Running Edit #1: {edit1_prompt}")
-    ed1 = engine.edit_object(edit1_prompt, seed=seed)
+    ed1 = engine.edit_region(edit1_prompt, edit1_box, seed=seed)
     after_edit1 = ed1["frame"].copy()
     Image.fromarray(after_edit1).save(os.path.join(out_dir, "03_after_edit1_fortress.png"))
     Image.fromarray(np.concatenate([before_edit1, after_edit1], axis=1)).save(
@@ -112,21 +113,21 @@ def main() -> None:
         )
 
     # ------------------------------------------------------------------
-    # 3. Walk FAR EAST along main road (Fortress leaves screen 100%!) -> Edit #2 -> Return!
+    # 3. Walk WEST along main road (Fortress leaves screen 100%!) -> Edit #2 -> Return!
     # ------------------------------------------------------------------
-    walk_away = [RIGHT] * 48
+    walk_away = [LEFT] * 28
     for a in walk_away:
         r = engine.step(a)
         step_latencies.append(r["latency_ms"])
-        video_frames.append(annotate_frame(r["frame"], "3. Exploring Far East (Fortress Off-Screen)", f"{r['fps']} FPS | Pose={r['cam_pos']}"))
+        video_frames.append(annotate_frame(r["frame"], "3. Exploring West (Fortress Off-Screen)", f"{r['fps']} FPS | Pose={r['cam_pos']}"))
 
     away_frame = engine.current_canon_rgb.copy()
     Image.fromarray(away_frame).save(os.path.join(out_dir, "04_far_away_location.png"))
 
-    # Second independent edit at the far-east house!
-    edit2_prompt = "Make the house on the right look like a futuristic laboratory"
+    # Second independent edit at the western house!
+    edit2_prompt = "replace this house with a futuristic laboratory"
     print(f"Running Edit #2: {edit2_prompt}")
-    ed2 = engine.edit_object(edit2_prompt, seed=seed + 7)
+    ed2 = engine.edit_region(edit2_prompt, (148, 127, 332, 238), seed=seed + 7)
     Image.fromarray(ed2["frame"]).save(os.path.join(out_dir, "05_after_edit2_lab.png"))
     for _ in range(18):
         video_frames.append(
@@ -137,8 +138,8 @@ def main() -> None:
             )
         )
 
-    # Walk all the way BACK WEST along main road to the medieval fortress!
-    walk_back = [LEFT] * 48
+    # Walk all the way BACK EAST along main road to the medieval fortress!
+    walk_back = [RIGHT] * 28
     for a in walk_back:
         r = engine.step(a)
         step_latencies.append(r["latency_ms"])
@@ -147,7 +148,7 @@ def main() -> None:
     revisit_mem_on = engine.current_canon_rgb.copy()
     Image.fromarray(revisit_mem_on).save(os.path.join(out_dir, "06_revisit_worldmem_ON.png"))
     for _ in range(18):
-        video_frames.append(annotate_frame(revisit_mem_on, "5. Revisitation Verified: Fortress Persists!", "WorldMem ON (Long-Term Persistent Spatial Memory)"))
+        video_frames.append(annotate_frame(revisit_mem_on, "5. Returning to the First Edit", "WorldMem ON (Long-Term Persistent Spatial Memory)"))
 
     # ------------------------------------------------------------------
     # 4. Phase 3 — Global World Restyling (Multiple Styles + Exploration + Edits Preserved!)
@@ -196,7 +197,7 @@ def main() -> None:
     engine.reset(seed=seed, use_memory=False)
     for a in intro_actions:
         engine.step(a)
-    ed_off = engine.edit_object(edit1_prompt, seed=seed)
+    ed_off = engine.edit_region(edit1_prompt, edit1_box, seed=seed)
     after_edit_off = ed_off["frame"].copy()
     # Disable memory writes/reads while walking away & back
     engine.use_memory = False
@@ -207,8 +208,8 @@ def main() -> None:
     ablation_grid = np.concatenate(
         [
             annotate_frame(after_edit1, "Edited Frame (t=edit)", "Medieval Fortress"),
-            annotate_frame(revisit_mem_on, "Revisit: WorldMem ON", "Fortress Persisted!"),
-            annotate_frame(revisit_mem_off, "Revisit: WorldMem OFF (Baseline)", "Reverted / Forgotten"),
+            annotate_frame(revisit_mem_on, "Revisit: WorldMem ON", "Same edit and return route"),
+            annotate_frame(revisit_mem_off, "Revisit: WorldMem OFF (Baseline)", "Same edit and return route"),
         ],
         axis=1,
     )

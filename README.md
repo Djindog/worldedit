@@ -10,7 +10,7 @@ Walk through Paper Town, change the architecture with a prompt, replace a shop w
 
 1. **Canonical movement.** `WorldModel_v1_ZeroOdom` advances the SD2 latent with three rectified-flow steps. In `ncc_no_odom` mode, a protected probe and latent normalized cross-correlation (NCC) estimate camera and player displacement. The engine retrieves and writes spatial memory at the estimated pose without loading a learned odometry checkpoint.
 2. **Knob 1 · Architecture.** The v3.5 PixelTranslator conditions on 77 SD2 OpenCLIP text tokens. A four-step semantic world switch changes the buildings, and two-step recurrent translation carries that architecture through the walk. Movement history stays in the canonical stream. The Wave 9 decoder renders the translated latent on the native pixel grid.
-3. **Phase 2 · Architecture-Aware Fast Region Editing.** Drag a box and describe the target. On the active architecture, the editor can place a prop on open ground, swap a framed building, or overlap part of a larger object. It blends the seam with a Bayer dither, refines the selected latent cells for 32 steps and pins them at their world position for the return walk. For the full `ObjectEditor` 2×20 HQ edit, choose **Full Object Edit** in the dropdown or prefix the prompt with `hq:`. Auto mode also uses the full editor for text-only requests.
+3. **Phase 2 · Architecture-Aware Fast Region Editing.** Drag a box and describe the target. On the active architecture, the editor can place a prop on open ground, swap a framed building, or overlap part of a larger object. It blends the seam with a Bayer dither, refines the selected latent cells for 32 steps and pins them at their world position for the return walk.
 4. **Knob 2 · Surface medium.** `GlobalWorldRestyler` renders the chosen architecture and visible edits through an adapted decoder at 768×512. The same scene can be explored in pixel art, watercolor or clay.
 
 - **Waves 1–3** established the dual stream, made NCC the default, improved edit recall and shortened translated walks to two steps.
@@ -51,7 +51,7 @@ src/
   spatial_memory.py                    Canonical memory and architecture-specific edit pins
   pixel_translator.py                  Recurrent text-conditioned architecture translator
   native_pixel_decoder.py              Native-grid pixel-art head and nearest-neighbor display scaling
-  object_editor.py                     Localization, RePaint and candidate ranking
+  object_editor.py                     Prompt parsing, box-guided SAM, RePaint and candidate ranking
   region_edit.py                       Box-guided placement, swaps, overlap and masked latent inversion
   global_restyler.py                   HD surface-medium decoder adaptation
   world_engine.py                      Noise start, walking, translation and edit recall
@@ -85,7 +85,7 @@ python scripts/download_pretrained.py
 
 Install the team checkpoint bundles following the release guide. The active Wave 9 pipeline uses the promoted Stage 1 weights at `checkpoints/world_model/world_model_papertown_ncc_mem.pt`, the v3.5 translator at step 55,000 in `checkpoints/pixel_translator_v3_1/translator_best.pt`, and the native decoder at `checkpoints/vae_decoder_pixelart/decoder_strategy_c_native128_fp16.pt`. The engine selects this decoder through `src/paths.py::strategy_c_decoder_path()`. Region editing uses the team SDXL Orthogonal LoRA. [Checkpoint resolution](src/paths.py) · [Decoder path tests](tests/test_strategy_c_paths.py) · [RELEASES.md](RELEASES.md) · [REPRODUCIBILITY.md](REPRODUCIBILITY.md)
 
-Run the unit suite with `python -m pytest -q`. To reproduce the offline OOD and edit-speed evaluations on a configured machine with the Paper Town data and weights, run:
+Run the unit suite with `python -m pytest -q`. To run the offline OOD and current Fast Region Edit speed evaluations on a configured machine with the Paper Town data and weights, run:
 
 ```bash
 python scripts/eval_wave5_stage1_ood_stress.py
@@ -98,4 +98,8 @@ To launch the live UI, run:
 python ui/server.py --host 0.0.0.0 --port 7860 --steps 3
 ```
 
-Open `http://localhost:7860`. For low-latency WebSocket streaming, reset and step encode 4:4:4 Q96 JPEGs on the engine worker and use `ws_per_message_deflate=False`. Walk with WASD or the arrow keys, choose an architecture and surface medium independently, and select a region to edit. Source, training-asset and checkpoint attributions are collected in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Open `http://localhost:7860` for Studio. Choose **More options → Open classic interface** (or `/classic`) to use the previous layout in the same session. Choose **Open Studio** in the classic header to return. At the blue building marked **M**, press **E** at the door to enter the [museum](docs/GALLERY.md). In Studio, presets update the input and **Apply** executes the selected task. For low-latency WebSocket streaming, reset and step encode 4:4:4 Q96 JPEGs on the engine worker and use `ws_per_message_deflate=False`. Walk with WASD or the arrow keys, choose an architecture and surface medium independently, and select a region to edit. Source, training-asset and checkpoint attributions are collected in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+For a local region edit, drag a box, enter the prompt and click **Apply Edit**. Once the log says “Region anchored,” WASD and the arrow keys are available during generation. The edit appears at the selected world location even if you have walked offscreen. Reset discards an unfinished edit from the previous world. Architecture switches and surface-medium changes still run as foreground operations.
+
+Reloading Studio resets the shared world to Paper Town at seed 42, with the original architecture, pixel art and spatial memory enabled. A new tab joins the current world. Moving the camera or switching architecture clears an unsubmitted selection. Draw a new box before applying the edit. The surface medium cache uses architecture, prompt, seed and strength. You can keep walking while **Stop & Save MP4** encodes a recording.

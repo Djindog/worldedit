@@ -1,31 +1,11 @@
-"""Phase 2 (v3): Orthogonal Tuxemon LoRA + Native 1024x1024 RePaint Harmonized Object Editor.
-
-Key Quality Upgrades (v3):
-1. Team-Trained SDXL Orthogonal Pixel-Art LoRA (`checkpoints/sdxl_ortho_lora`):
-   - Trained from scratch on 544 curated rendered scenes across 9 official Tuxemon CC BY-SA 4.0 towns.
-   - Enforces Tuxemon's strict 0-degree flat front-facing orthogonal GBA RPG perspective
-     (horizontal rooflines, vertical walls, ZERO diagonal/isometric tilt!) and authentic 16-bit shading.
-   - Shared cleanly with Phase 3 on the single SDXL UNet (`global_restyler.py` uses `disable_adapter()`).
-2. Native 1024x1024 SDXL Blended Latent Diffusion + RePaint Jump-Back Harmonization:
-   - Full SDXL native resolution (1024x1024, 34 steps) for unmistakable, crisp object identity.
-   - RePaint jump-back resampling passes reconcile the mask boundary with the surrounding Paper Town
-     village (grass, roads, shadows, lighting) for strong visual consistency!
-3. First-Class Bounding Box + SAM UX + Non-Generative NL Fallback (GroundingDINO+SAM+CLIPSeg):
-   - Supports tiny props (flowers, trash bins, signs >=12px) up to large buildings (houses -> labs/fortresses).
-   - Clean 2x native Tuxemon pixel-grid alignment without muddy median-cut dithering.
-
-Strict CreativeGen Rule Compliance:
-- Perception: ONLY allowed non-generative models (SAM-vit-base, GroundingDINO-tiny, CLIPSeg), CPU-staged.
-- Generation: ONLY shared allowed `stabilityai/stable-diffusion-xl-base-1.0` + our team-trained PEFT LoRA.
-"""
+"""Prompt parsing, box-guided SAM, SDXL inpainting and candidate ranking for Fast Region Edit."""
 
 from __future__ import annotations
 
 import os
 import re
-import time
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -35,8 +15,6 @@ from peft import PeftModel
 from peft.tuners.lora import LoraLayer
 from PIL import Image
 from transformers import (
-    AutoModelForZeroShotObjectDetection,
-    AutoProcessor,
     CLIPSegForImageSegmentation,
     CLIPSegProcessor,
     SamModel,
@@ -136,29 +114,6 @@ def parse_edit_prompt(prompt: str, has_user_box: bool = False) -> ParsedEditComm
     )
 
 
-def _spatial_score(cx: float, cy: float, w: int, h: int, hint: Optional[str]) -> float:
-    nx, ny = cx / max(w, 1), cy / max(h, 1)
-    if hint == "right":
-        return nx
-    if hint == "left":
-        return 1.0 - nx
-    if hint == "top":
-        return 1.0 - ny
-    if hint == "bottom":
-        return ny
-    if hint == "top-right":
-        return 0.5 * (nx + (1.0 - ny))
-    if hint == "top-left":
-        return 0.5 * ((1.0 - nx) + (1.0 - ny))
-    if hint == "bottom-right":
-        return 0.5 * (nx + ny)
-    if hint == "bottom-left":
-        return 0.5 * ((1.0 - nx) + ny)
-    if hint == "center":
-        return 1.0 - min(1.0, ((nx - 0.5) ** 2 + (ny - 0.5) ** 2) ** 0.5 * 2.0)
-    return 0.5
-
-
 def _set_peft_lora_scale(unet: torch.nn.Module, scale: float) -> None:
     for m in unet.modules():
         if isinstance(m, LoraLayer):
@@ -167,7 +122,7 @@ def _set_peft_lora_scale(unet: torch.nn.Module, scale: float) -> None:
 
 
 class NaturalLanguageObjectEditor:
-    """Orthogonal-LoRA Contextual 1024x1024 SDXL RePaint Object Editor (Box+SAM primary + NL fallback)."""
+    """Shared perception and rendering components for selected-region edits."""
 
     def __init__(
         self,
@@ -184,8 +139,6 @@ class NaturalLanguageObjectEditor:
         self.ortho_lora_scale = ortho_lora_scale
         self._lora_attached = False
 
-        self._gdino_proc = None
-        self._gdino_model = None
         self._clipseg_proc = None
         self._clipseg_model = None
         self._sam_proc = None
@@ -224,150 +177,12 @@ class NaturalLanguageObjectEditor:
             self._sam_proc = SamProcessor.from_pretrained("facebook/sam-vit-base")
             self._sam_model = SamModel.from_pretrained("facebook/sam-vit-base").eval()
 
-    def _ensure_gdino_cpu(self) -> None:
-        if self._gdino_model is None:
-            self._gdino_proc = AutoProcessor.from_pretrained("IDEA-Research/grounding-dino-tiny")
-            self._gdino_model = AutoModelForZeroShotObjectDetection.from_pretrained(
-                "IDEA-Research/grounding-dino-tiny"
-            ).eval()
-
     def _ensure_clipseg_cpu(self) -> None:
         if self._clipseg_model is None:
             self._clipseg_proc = CLIPSegProcessor.from_pretrained("CIDAS/clipseg-rd64-refined")
             self._clipseg_model = CLIPSegForImageSegmentation.from_pretrained(
                 "CIDAS/clipseg-rd64-refined"
             ).eval()
-
-    @torch.no_grad()
-    def localize_object(
-        self,
-        image_rgb: np.ndarray,
-        cmd: ParsedEditCommand,
-        player_box_px: Optional[Tuple[int, int, int, int]] = None,
-        override_box_px: Optional[Tuple[int, int, int, int]] = None,
-    ) -> Tuple[np.ndarray, Tuple[int, int, int, int], str]:
-        H, W = image_rgb.shape[:2]
-        pil_img = Image.fromarray(image_rgb)
-
-        # Primary UX: User-drawn bounding box *indicates* the target object (even if drawn smaller than the full object!)
-        if override_box_px is not None:
-            x0, y0, x1, y1 = override_box_px
-            x0, y0 = max(0, int(x0)), max(0, int(y0))
-            x1, y1 = min(W, int(x1)), min(H, int(y1))
-            box = (x0, y0, x1, y1)
-            mask, exp_box, sam_tag = self._sam_segment_indicated_object(pil_img, image_rgb, box)
-            mask = self._exclude_player(mask, player_box_px)
-            return mask, exp_box, sam_tag
-
-        # NL-only fallback: GroundingDINO + SAM (spec.md 2.2 compliance)
-        self._ensure_gdino_cpu()
-        query = cmd.source_query.lower()
-        query_text = f"{query}." if not cmd.ref_object else f"{query}. {cmd.ref_object.lower()}."
-
-        self._gdino_model.to(self.device)
-        inputs = self._gdino_proc(images=pil_img, text=query_text, return_tensors="pt").to(self.device)
-        outputs = self._gdino_model(**inputs)
-        self._gdino_model.to("cpu")
-
-        results = self._gdino_proc.post_process_grounded_object_detection(
-            outputs, inputs.input_ids, threshold=0.18, text_threshold=0.16, target_sizes=[(H, W)]
-        )[0]
-        lbl_key = "text_labels" if "text_labels" in results else "labels"
-
-        candidates: List[Tuple[float, Tuple[int, int, int, int]]] = []
-        ref_centers: List[Tuple[float, float]] = []
-
-        large_nouns = ("house", "building", "mart", "shop", "store", "home", "roof", "castle", "fortress", "lab", "barn", "pond", "lake")
-        is_large_query = any(w in query for w in large_nouns)
-        min_area = 0.030 if is_large_query else 0.002
-        min_dim = 40 if is_large_query else 12
-
-        for score, box_t, lbl in zip(results["scores"], results["boxes"], results[lbl_key]):
-            x0, y0, x1, y1 = [int(round(v)) for v in box_t.tolist()]
-            x0, y0 = max(0, x0), max(0, y0)
-            x1, y1 = min(W, x1), min(H, y1)
-            bw, bh = x1 - x0, y1 - y0
-            area_frac = (bw * bh) / float(H * W)
-            if area_frac < min_area or area_frac > 0.60 or bw < min_dim or bh < min_dim:
-                continue
-            lbl_l = str(lbl).lower()
-            if cmd.ref_object and cmd.ref_object.lower() in lbl_l and query not in lbl_l:
-                ref_centers.append((0.5 * (x0 + x1), 0.5 * (y0 + y1)))
-            else:
-                candidates.append((float(score.item()), (x0, y0, x1, y1)))
-
-        if candidates:
-            best_box = candidates[0][1]
-            best_total = -1e9
-            for conf, (x0, y0, x1, y1) in candidates:
-                cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
-                sp = _spatial_score(cx, cy, W, H, cmd.spatial_hint)
-                ref_bonus = 0.0
-                if ref_centers:
-                    min_d = min(((cx - rx) ** 2 + (cy - ry) ** 2) ** 0.5 for rx, ry in ref_centers)
-                    ref_bonus = max(0.0, 1.0 - min_d / max(W, H))
-                w_sp = 1.15 if cmd.spatial_hint else 0.0
-                w_ref = 0.9 if ref_centers else 0.0
-                total = conf + w_sp * sp + w_ref * ref_bonus
-                if total > best_total:
-                    best_total = total
-                    best_box = (x0, y0, x1, y1)
-
-            mask = self._sam_segment_box(pil_img, best_box, clamp_to_box=True)
-            bx0, by0, bx1, by1 = best_box
-            if mask.sum() < 0.25 * max(1, (bx1 - bx0) * (by1 - by0)):
-                mask = np.zeros((H, W), dtype=bool)
-                mask[by0:by1, bx0:bx1] = True
-            mask = self._exclude_player(mask, player_box_px)
-            return mask, best_box, f"gdino({len(candidates)} cands)+sam"
-
-        # CLIPSeg tight peak fallback
-        self._ensure_clipseg_cpu()
-        self._clipseg_model.to(self.device)
-        cs_in = self._clipseg_proc(text=[query], images=[pil_img], return_tensors="pt").to(self.device)
-        cs_out = self._clipseg_model(**cs_in)
-        self._clipseg_model.to("cpu")
-
-        prob = torch.sigmoid(cs_out.logits).squeeze().float().cpu().numpy()
-        prob = cv2.resize(prob, (W, H), interpolation=cv2.INTER_LINEAR)
-        if cmd.spatial_hint:
-            yy, xx = np.mgrid[0:H, 0:W]
-            sp_map = np.vectorize(lambda x, y: _spatial_score(x, y, W, H, cmd.spatial_hint))(xx, yy)
-            prob = prob * (0.4 + 0.6 * sp_map)
-
-        thr = max(0.35, float(np.percentile(prob, 92)))
-        bin_mask = (prob >= thr).astype(np.uint8)
-        num_lbls, lbl_img, stats, centroids = cv2.connectedComponentsWithStats(bin_mask)
-        best_comp = None
-        best_cscore = -1e9
-        for cid in range(1, num_lbls):
-            area = stats[cid, cv2.CC_STAT_AREA]
-            if area < 0.002 * H * W or area > 0.35 * H * W:
-                continue
-            cx, cy = centroids[cid]
-            sc = float(prob[lbl_img == cid].mean()) + (
-                0.8 * _spatial_score(cx, cy, W, H, cmd.spatial_hint) if cmd.spatial_hint else 0.0
-            )
-            if sc > best_cscore:
-                best_cscore = sc
-                best_comp = cid
-
-        if best_comp is not None:
-            x0 = int(stats[best_comp, cv2.CC_STAT_LEFT])
-            y0 = int(stats[best_comp, cv2.CC_STAT_TOP])
-            bw = int(stats[best_comp, cv2.CC_STAT_WIDTH])
-            bh = int(stats[best_comp, cv2.CC_STAT_HEIGHT])
-            best_box = (x0, y0, min(W, x0 + bw), min(H, y0 + bh))
-            mask = cv2.morphologyEx((lbl_img == best_comp).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
-            mask = self._exclude_player(mask, player_box_px)
-            return mask, best_box, "clipseg_fallback"
-
-        cx0 = W * 5 // 8 if cmd.spatial_hint == "right" else (W // 8 if cmd.spatial_hint == "left" else W * 3 // 8)
-        best_box = (cx0, H // 4, min(W - 8, cx0 + 96), min(H - 8, H // 4 + 96))
-        mask = np.zeros((H, W), dtype=bool)
-        mask[best_box[1] : best_box[3], best_box[0] : best_box[2]] = True
-        mask = self._exclude_player(mask, player_box_px)
-        return mask, best_box, "spatial_fallback"
 
     @torch.no_grad()
     def _sam_segment_indicated_object(
@@ -540,62 +355,6 @@ class NaturalLanguageObjectEditor:
         ys, xs = np.where(best_mask)
         exp_box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1) if len(ys) > 0 else box
         return best_mask, exp_box, best_tag
-
-    @torch.no_grad()
-    def _sam_segment_box(
-        self, pil_img: Image.Image, box: Tuple[int, int, int, int], clamp_to_box: bool = True
-    ) -> np.ndarray:
-        self._ensure_sam_cpu()
-        H, W = pil_img.height, pil_img.width
-        x0, y0, x1, y1 = box
-        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-
-        self._sam_model.to(self.device)
-        inputs = self._sam_proc(
-            pil_img,
-            input_boxes=[[[x0, y0, x1, y1]]],
-            input_points=[[[cx, cy]]],
-            input_labels=[[1]],
-            return_tensors="pt",
-        ).to(self.device)
-        outputs = self._sam_model(**inputs)
-        self._sam_model.to("cpu")
-
-        masks = self._sam_proc.image_processor.post_process_masks(
-            outputs.pred_masks.cpu(),
-            inputs["original_sizes"].cpu(),
-            inputs["reshaped_input_sizes"].cpu(),
-        )[0][0]
-        box_m = np.zeros((H, W), dtype=bool)
-        box_m[y0:y1, x0:x1] = True
-        best_mask = None
-        best_iou = -1.0
-        for k in range(masks.shape[0]):
-            mk = masks[k].numpy() > 0.5
-            inter = (mk & box_m).sum()
-            union = max(1, (mk | box_m).sum())
-            iou = inter / float(union)
-            if iou > best_iou:
-                best_iou = iou
-                best_mask = mk
-        mask = best_mask if best_mask is not None else box_m
-        if clamp_to_box:
-            # Clamp strictly to box (1px tolerance) so SAM never bleeds into adjacent fences or wooden signs!
-            pad_m = np.zeros((H, W), dtype=bool)
-            pad_m[max(0, y0 - 1) : min(H, y1 + 1), max(0, x0 - 1) : min(W, x1 + 1)] = True
-            mask = mask & pad_m
-        return mask
-
-    def _exclude_player(
-        self, mask: np.ndarray, player_box_px: Optional[Tuple[int, int, int, int]]
-    ) -> np.ndarray:
-        if player_box_px is None:
-            return mask
-        H, W = mask.shape
-        px0, py0, px1, py1 = player_box_px
-        out = mask.copy()
-        out[max(0, py0) : min(H, py1), max(0, px0) : min(W, px1)] = False
-        return out
 
     @torch.no_grad()
     def _sdxl_blended_inpaint_candidates(
@@ -775,127 +534,3 @@ class NaturalLanguageObjectEditor:
         delta_l = np.clip((l_ring_mean - l_rec_mean) * 0.22, -14.0, 14.0)
         rec_lab[:, :, 0] = np.clip(rec_lab[:, :, 0] + delta_l, 0.0, 255.0)
         return cv2.cvtColor(rec_lab.astype(np.uint8), cv2.COLOR_LAB2RGB)
-
-    @torch.no_grad()
-    def edit_object(
-        self,
-        image_rgb: np.ndarray,
-        prompt: str,
-        player_box_px: Optional[Tuple[int, int, int, int]] = None,
-        override_box_px: Optional[Tuple[int, int, int, int]] = None,
-        num_steps: int = 20,
-        strength: float = 0.94,
-        guidance_scale: float = 10.5,
-        seed: int = 42,
-        num_candidates: int = 2,
-        shared_vae=None,
-    ) -> Dict[str, object]:
-        """Run Box+SAM (or NL fallback) + Best-of-3 CLIP-Ranked 1024x1024 Orthogonal-LoRA RePaint."""
-        t0 = time.perf_counter()
-        has_box = override_box_px is not None
-        cmd = parse_edit_prompt(prompt, has_user_box=has_box)
-        mask, box, loc_method = self.localize_object(
-            image_rgb, cmd, player_box_px=player_box_px, override_box_px=override_box_px
-        )
-        t_loc = time.perf_counter() - t0
-
-        H, W = image_rgb.shape[:2]
-        ys, xs = np.where(mask)
-        if len(ys) > 0:
-            x0, x1 = int(xs.min()), int(xs.max()) + 1
-            y0, y1 = int(ys.min()), int(ys.max()) + 1
-        else:
-            x0, y0, x1, y1 = box
-        bw, bh = max(12, x1 - x0), max(12, y1 - y0)
-        obj_max = max(bw, bh)
-        is_small_prop = obj_max < 76
-
-        side = int(max(64, min(H, obj_max * 1.85)))
-        side = side - (side % 2)
-        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-        cx0 = max(0, min(W - side, cx - side // 2))
-        cy0 = max(0, min(H - side, cy - side // 2))
-        cx0 -= cx0 % 2
-        cy0 -= cy0 % 2
-        cx1, cy1 = cx0 + side, cy0 + side
-
-        ctx_rgb = image_rgb[cy0:cy1, cx0:cx1].copy()
-        ctx_mask = mask[cy0:cy1, cx0:cx1].astype(np.float32)
-
-        target_low = cmd.target_desc.lower()
-        wants_character = any(w in target_low for w in ("person", "character", "npc", "knight", "wizard", "robot", "cat", "dog", "monster", "pokemon", "tuxemon", "hero", "guard", "villager", "statue"))
-        no_char_neg = "" if wants_character else "person, human, character, npc, boy, girl, face, legs, shoes, clothes, "
-
-        if is_small_prop:
-            pos_prompt = (
-                f"txm_ortho_rpg, a single vibrant unmistakable {cmd.target_desc} resting on the ground, "
-                "inanimate 2d GBA RPG pixel art object, flat front-facing orthogonal top-down view, "
-                "bold clear silhouette, crisp 1px dark outline, clean flat shading, zero isometric tilt"
-            )
-            neg_prompt = (
-                f"{no_char_neg}isometric, diagonal angle, 3/4 tilted, rotated, vanishing point, "
-                "empty ground, bare dirt, plain grass, giant field, many objects, multiple, "
-                "photorealistic, 3d render, blurry, muddy, low contrast, text, watermark"
-            )
-            cfg = max(guidance_scale, 11.5)
-        else:
-            pos_prompt = (
-                f"txm_ortho_rpg, a single bold unmistakable {cmd.target_desc} filling the building footprint, "
-                "flat front-facing orthogonal 2d GBA RPG pixel art architecture, "
-                "straight horizontal top edge, vertical front facade, zero isometric tilt, crisp dark outlines"
-            )
-            neg_prompt = (
-                f"{no_char_neg}isometric, diagonal angle, 3/4 tilted building, angled wall, rotated roof, "
-                "empty ground, plain grass, sprite sheet, tileset, multiple copies, grid, sky, clouds, "
-                "photorealistic, 3d render, blurry, muddy, text, watermark"
-            )
-            cfg = max(guidance_scale, 10.5)
-
-        cands_1024 = self._sdxl_blended_inpaint_candidates(
-            context_rgb=ctx_rgb,
-            context_mask=ctx_mask,
-            pos_prompt=pos_prompt,
-            neg_prompt=neg_prompt,
-            num_steps=num_steps,
-            guidance_scale=cfg,
-            seed=seed,
-            num_candidates=num_candidates,
-        )
-        rec_1024, best_k, best_sc = self._select_best_candidate(cands_1024, ctx_mask, cmd.target_desc)
-
-        # Crisp 16-bit Tuxemon pixel-art snap: flatten noisy micro-grain while keeping 1px dark outlines razor sharp!
-        native_side = max(16, side // 2)
-        rec_2x = cv2.resize(rec_1024, (native_side * 2, native_side * 2), interpolation=cv2.INTER_AREA)
-        rec_2x = cv2.bilateralFilter(rec_2x, d=5, sigmaColor=28, sigmaSpace=3)
-        rec_native = cv2.resize(rec_2x, (native_side, native_side), interpolation=cv2.INTER_AREA)
-        rec_native = cv2.addWeighted(rec_native, 1.32, cv2.GaussianBlur(rec_native, (0, 0), 0.55), -0.32, 0)
-
-        ctx_native = cv2.resize(ctx_rgb, (native_side, native_side), interpolation=cv2.INTER_AREA)
-        mask_native = cv2.resize(ctx_mask, (native_side, native_side), interpolation=cv2.INTER_LINEAR)
-        rec_native = self._harmonize_luminance_to_surround(rec_native, ctx_native, mask_native)
-
-        rec_ctx = cv2.resize(rec_native, (side, side), interpolation=cv2.INTER_NEAREST)
-
-        # Clean 3px feather on mask boundary so edited object integrates naturally onto grass/road
-        alpha = cv2.GaussianBlur(ctx_mask, (3, 3), 0).clip(0.0, 1.0)[..., None]
-        blended_ctx = (
-            rec_ctx.astype(np.float32) * alpha + ctx_rgb.astype(np.float32) * (1.0 - alpha)
-        ).clip(0, 255).astype(np.uint8)
-
-        edited_rgb = image_rgb.copy()
-        edited_rgb[cy0:cy1, cx0:cx1] = blended_ctx
-
-        mask_lat_full = cv2.resize(mask.astype(np.float32), (W // 8, H // 8), interpolation=cv2.INTER_AREA) > 0.12
-
-        elapsed = time.perf_counter() - t0
-        return {
-            "edited_rgb": edited_rgb,
-            "mask_px": mask,
-            "mask_lat": torch.from_numpy(mask_lat_full),
-            "box_px": (x0, y0, x1, y1),
-            "parsed": cmd,
-            "loc_method": f"{loc_method}[best={best_k}/{len(cands_1024)}]",
-            "is_small_prop": is_small_prop,
-            "loc_sec": round(t_loc, 2),
-            "total_sec": round(elapsed, 2),
-        }
